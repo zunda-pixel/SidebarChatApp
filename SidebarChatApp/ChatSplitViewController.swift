@@ -27,8 +27,8 @@ final class ChatSplitViewController: UIViewController {
             self?.alignDetailTitle()
         }
 
-        separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
         columns.axis = .horizontal
+        columns.spacing = 1
         columns.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(columns)
         NSLayoutConstraint.activate([
@@ -41,6 +41,18 @@ final class ChatSplitViewController: UIViewController {
         addChild(list)
         columns.addArrangedSubview(list.view)
         list.didMove(toParent: self)
+
+        separator.backgroundColor = .separator
+        separator.isUserInteractionEnabled = false
+        separator.isHidden = true
+        separator.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(separator)
+        NSLayoutConstraint.activate([
+            separator.leadingAnchor.constraint(equalTo: list.view.trailingAnchor),
+            separator.widthAnchor.constraint(equalToConstant: 1),
+            separator.topAnchor.constraint(equalTo: view.topAnchor),
+            separator.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
 
         list.onSelectionChange = { [weak self] title in
             if let title {
@@ -98,8 +110,7 @@ final class ChatSplitViewController: UIViewController {
 
         let conversation = makeDetail()
         addChild(conversation)
-        separator.backgroundColor = .separator
-        columns.addArrangedSubview(separator)
+        separator.isHidden = false
         columns.addArrangedSubview(conversation.view)
         conversation.view.widthAnchor.constraint(equalTo: columns.widthAnchor, multiplier: 0.58).isActive = true
         conversation.didMove(toParent: self)
@@ -109,7 +120,7 @@ final class ChatSplitViewController: UIViewController {
     private func closeConversation() {
         guard let detail else { return }
         detail.willMove(toParent: nil)
-        separator.removeFromSuperview()
+        separator.isHidden = true
         detail.view.removeFromSuperview()
         detail.removeFromParent()
         self.detail = nil
