@@ -38,7 +38,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
         attachList(to: self)
 
-        separator.backgroundColor = .separator
+        separator.backgroundColor = .opaqueSeparator
         separator.isUserInteractionEnabled = false
         separator.isHidden = true
         separator.translatesAutoresizingMaskIntoConstraints = false
@@ -120,6 +120,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         alignDetailTitle()
+        alignSeparator()
     }
 
     private func alignDetailTitle() {
@@ -132,10 +133,16 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             detailTitle.trailingAnchor.constraint(lessThanOrEqualTo: margins.trailingAnchor)
         ]
         NSLayoutConstraint.activate(detailTitleConstraints)
+    }
 
-        let position = separator.trailingAnchor.constraint(equalTo: detail.view.leadingAnchor)
+    private func alignSeparator() {
+        guard detail != nil, list.parent === listColumn, list.view.isDescendant(of: view),
+              separatorPosition?.isActive != true else { return }
+
+        let position = separator.centerXAnchor.constraint(equalTo: list.view.trailingAnchor)
         position.isActive = true
         separatorPosition = position
+        view.bringSubviewToFront(separator)
         separator.isHidden = false
     }
 
@@ -184,9 +191,11 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         ])
         split.didMove(toParent: self)
         attachList(to: listColumn)
+
         detail = conversation
         split.view.layoutIfNeeded()
         alignDetailTitle()
+        alignSeparator()
     }
 
     private func closeConversation() {
