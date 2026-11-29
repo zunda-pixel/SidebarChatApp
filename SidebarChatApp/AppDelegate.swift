@@ -17,7 +17,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         tabs.mode = .tabSidebar
         tabs.tabs = [
             UITab(title: "チャット", image: UIImage(systemName: "bubble.left"), identifier: "chat") { _ in
-                UINavigationController(rootViewController: ChatSplitViewController())
+                let navigation = UINavigationController(navigationBarClass: ChatNavigationBar.self, toolbarClass: nil)
+                navigation.viewControllers = [ChatSplitViewController()]
+                return navigation
             }
         ]
         tabs.sidebar.preferredLayout = .tile
