@@ -101,8 +101,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     ) {
         let transition = UUID()
         sidebarTransition = transition
-        animator.addAnimations { [weak self] in
-            guard let self, sidebarTransition == transition, !sidebar.isHidden else { return }
+        if !sidebar.isHidden {
             clearConversation()
             view.layoutIfNeeded()
         }
@@ -197,8 +196,11 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     private func closeConversation() {
         pendingConversation = nil
-        clearConversation()
-        tabBarController?.sidebar.isHidden = false
+        guard let sidebar = tabBarController?.sidebar, sidebar.isHidden else {
+            clearConversation()
+            return
+        }
+        sidebar.isHidden = false
     }
 
     private func clearConversation() {
