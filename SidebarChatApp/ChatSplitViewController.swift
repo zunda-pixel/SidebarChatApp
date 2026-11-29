@@ -190,6 +190,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detailTitle.alpha = 1
         detailPreview.alpha = 1
         separator.isHidden = false
+        separator.alpha = 1
         split.preferredPrimaryColumnWidthFraction = 0.42
         alignDetailTitle()
         alignSeparator()
@@ -210,6 +211,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         conversationIsSelected = false
         detailTitle.alpha = 0
         detailPreview.alpha = 0
+        separator.alpha = 0
         split.preferredPrimaryColumnWidthFraction = 1
     }
 
