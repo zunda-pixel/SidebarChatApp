@@ -8,7 +8,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private let list = ChatListViewController()
     private let detailTitle = UILabel()
     private let detailPreview = UILabel()
-    private var detail: UIViewController?
+    private let detail = UIViewController()
+    private var conversationIsSelected = false
     private var pendingConversation: String?
     private var sidebarTransition: UUID?
     private var detailTitleConstraints: [NSLayoutConstraint] = []
@@ -18,6 +19,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        view.clipsToBounds = true
         navigationItem.title = "会話一覧"
         navigationItem.style = .editor
 
@@ -25,7 +27,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         split.preferredDisplayMode = .oneBesideSecondary
         split.displayModeButtonVisibility = .never
         split.presentsWithGesture = false
-        split.preferredPrimaryColumnWidthFraction = 0.42
+        split.preferredPrimaryColumnWidthFraction = 1
+        split.minimumSecondaryColumnWidth = 0
         split.minimumPrimaryColumnWidth = 0
         split.maximumPrimaryColumnWidth = .greatestFiniteMagnitude
         split.traitOverrides.horizontalSizeClass = .regular
@@ -36,7 +39,38 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         primary.setNavigationBarHidden(true, animated: false)
         split.setViewController(primary, for: .primary)
 
-        attachList(to: self)
+        configureDetail()
+        let secondary = UINavigationController(rootViewController: detail)
+        secondary.setNavigationBarHidden(true, animated: false)
+        split.setViewController(secondary, for: .secondary)
+
+        addChild(split)
+        split.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(split.view)
+        NSLayoutConstraint.activate([
+            split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            split.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        split.didMove(toParent: self)
+        listColumn.addChild(list)
+        list.view.translatesAutoresizingMaskIntoConstraints = false
+        listColumn.view.addSubview(list.view)
+        NSLayoutConstraint.activate([
+            list.view.leadingAnchor.constraint(equalTo: listColumn.view.leadingAnchor),
+            list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor),
+            list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
+            list.view.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
+        ])
+        list.didMove(toParent: listColumn)
+
+        detailTitle.font = .preferredFont(forTextStyle: .headline)
+        detailTitle.adjustsFontForContentSizeCategory = true
+        detailTitle.accessibilityTraits.insert(.header)
+        detailTitle.translatesAutoresizingMaskIntoConstraints = false
+        detailTitle.isHidden = true
+        view.addSubview(detailTitle)
 
         separator.backgroundColor = .opaqueSeparator
         separator.isUserInteractionEnabled = false
@@ -58,33 +92,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         }
     }
 
-    private func attachList(to parent: UIViewController) {
-        if list.parent != nil {
-            list.willMove(toParent: nil)
-            list.view.removeFromSuperview()
-            list.removeFromParent()
-        }
-        parent.addChild(list)
-        let bounds = parent.view.bounds
-        let insets = parent.view.safeAreaInsets
-        list.view.frame = bounds.inset(by: UIEdgeInsets(
-            top: parent === self ? insets.top : 0,
-            left: 0,
-            bottom: 0,
-            right: 0
-        ))
-        list.view.translatesAutoresizingMaskIntoConstraints = false
-        parent.view.addSubview(list.view)
-        let listTop = parent === self ? view.safeAreaLayoutGuide.topAnchor : parent.view.topAnchor
-        NSLayoutConstraint.activate([
-            list.view.leadingAnchor.constraint(equalTo: parent.view.leadingAnchor),
-            list.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor),
-            list.view.topAnchor.constraint(equalTo: listTop),
-            list.view.bottomAnchor.constraint(equalTo: parent.view.bottomAnchor)
-        ])
-        list.didMove(toParent: parent)
-    }
-
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         guard !hasAppeared else { return }
@@ -101,8 +108,13 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     ) {
         let transition = UUID()
         sidebarTransition = transition
-        if !sidebar.isHidden {
-            clearConversation()
+        animator.addAnimations { [weak self] in
+            guard let self, sidebarTransition == transition else { return }
+            if sidebar.isHidden {
+                showPendingConversation()
+            } else {
+                clearConversation()
+            }
             view.layoutIfNeeded()
         }
         animator.addCompletion { [weak self] in
@@ -110,6 +122,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             sidebarTransition = nil
             if sidebar.isHidden {
                 showPendingConversation()
+            }
+            if !conversationIsSelected {
+                hideDetail()
             }
         }
     }
@@ -127,26 +142,25 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func alignDetailTitle() {
-        guard let detail, detail.view.isDescendant(of: view),
-              detailTitleConstraints.isEmpty else { return }
+        guard detail.view.isDescendant(of: view), detailTitleConstraints.isEmpty else { return }
         let margins = detail.view.layoutMarginsGuide
         detailTitleConstraints = [
             detailTitle.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: -34),
             detailTitle.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
-            detailTitle.trailingAnchor.constraint(lessThanOrEqualTo: margins.trailingAnchor)
+            detailTitle.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -20)
         ]
         NSLayoutConstraint.activate(detailTitleConstraints)
+        detailPreview.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40).isActive = true
     }
 
     private func alignSeparator() {
-        guard detail != nil, list.parent === listColumn, list.view.isDescendant(of: view),
+        guard list.view.isDescendant(of: view),
               separatorPosition?.isActive != true else { return }
 
         let position = separator.centerXAnchor.constraint(equalTo: list.view.trailingAnchor)
         position.isActive = true
         separatorPosition = position
         view.bringSubviewToFront(separator)
-        separator.isHidden = false
     }
 
     private func selectConversation(_ title: String) {
@@ -157,39 +171,24 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             }
             return
         }
-        showConversation(title)
+        guard !conversationIsSelected else {
+            showConversation(title)
+            return
+        }
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            self.showConversation(title)
+            self.view.layoutIfNeeded()
+        }
     }
 
     private func showConversation(_ title: String) {
         detailTitle.text = title
         detailPreview.text = "\(title)のプレビュー"
-        guard detail == nil else { return }
-
-        detailTitle.font = .preferredFont(forTextStyle: .headline)
-        detailTitle.adjustsFontForContentSizeCategory = true
-        detailTitle.accessibilityTraits.insert(.header)
-        detailTitle.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(detailTitle)
-        let conversation = makeDetail()
-        let secondary = UINavigationController(rootViewController: conversation)
-        secondary.setNavigationBarHidden(true, animated: false)
-        split.setViewController(secondary, for: .secondary)
-
-        addChild(split)
-        split.view.translatesAutoresizingMaskIntoConstraints = false
-        view.insertSubview(split.view, belowSubview: separator)
-        NSLayoutConstraint.activate([
-            split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            split.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-        split.didMove(toParent: self)
-        view.layoutIfNeeded()
-        split.view.layoutIfNeeded()
-        attachList(to: listColumn)
-
-        detail = conversation
+        conversationIsSelected = true
+        detailTitle.isHidden = false
+        detailPreview.isHidden = false
+        separator.isHidden = false
+        split.preferredPrimaryColumnWidthFraction = 0.42
         alignDetailTitle()
         alignSeparator()
     }
@@ -198,6 +197,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         pendingConversation = nil
         guard let sidebar = tabBarController?.sidebar, sidebar.isHidden else {
             clearConversation()
+            hideDetail()
             return
         }
         sidebar.isHidden = false
@@ -205,41 +205,38 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     private func clearConversation() {
         list.clearSelection()
-        guard detail != nil else { return }
-        NSLayoutConstraint.deactivate(detailTitleConstraints)
-        detailTitleConstraints.removeAll()
-        separatorPosition?.isActive = false
-        separatorPosition = nil
-        separator.isHidden = true
-        attachList(to: self)
-        split.willMove(toParent: nil)
-        split.view.removeFromSuperview()
-        split.removeFromParent()
-        split.setViewController(nil, for: .secondary)
-        self.detail = nil
-        detailTitle.removeFromSuperview()
+        conversationIsSelected = false
+        split.preferredPrimaryColumnWidthFraction = 1
     }
 
-    private func makeDetail() -> UIViewController {
-        let detail = UIViewController()
+    private func hideDetail() {
+        detailTitle.isHidden = true
+        detailPreview.isHidden = true
+        separator.isHidden = true
+    }
+
+    private func configureDetail() {
         detail.view.backgroundColor = .systemBackground
+        detail.view.clipsToBounds = true
 
         detailPreview.font = .preferredFont(forTextStyle: .body)
         detailPreview.adjustsFontForContentSizeCategory = true
         detailPreview.textColor = .secondaryLabel
         detailPreview.textAlignment = .center
         detailPreview.numberOfLines = 0
+        detailPreview.isHidden = true
         detailPreview.translatesAutoresizingMaskIntoConstraints = false
         detail.view.addSubview(detailPreview)
 
         let safeArea = detail.view.safeAreaLayoutGuide
         let margins = detail.view.layoutMarginsGuide
+        let centerPreview = detailPreview.centerXAnchor.constraint(equalTo: margins.centerXAnchor)
+        centerPreview.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            detailPreview.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
-            detailPreview.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            centerPreview,
+            detailPreview.leadingAnchor.constraint(greaterThanOrEqualTo: margins.leadingAnchor),
             detailPreview.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
         ])
-        return detail
     }
 }
 
