@@ -170,7 +170,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         let listLayer = list.view.layer.presentation() ?? list.view.layer
         let windowLayer = window.layer.presentation() ?? window.layer
         let location = listLayer.convert(point, from: windowLayer)
-        guard listLayer.bounds.contains(location), let row = list.tableView.indexPathForRow(at: location),
+        guard listLayer.bounds.contains(location), let row = list.collectionView.indexPathForItem(at: location),
               !sidebar.isHidden || row == list.selectedRow else { return nil }
         return row
     }
@@ -215,27 +215,27 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func updateScrollIndicator(show: Bool = false) {
-        guard let table = list.tableView else { return }
+        guard let scrollView = list.collectionView else { return }
         guard !conversationIsSelected, let window = edgeScrollIndicator.window,
-              window.bounds.maxX - table.convert(table.bounds, to: window).maxX > 6 else {
-            table.showsVerticalScrollIndicator = true
+              window.bounds.maxX - scrollView.convert(scrollView.bounds, to: window).maxX > 6 else {
+            scrollView.showsVerticalScrollIndicator = true
             hideEdgeScrollIndicator?.cancel()
             edgeScrollIndicator.alpha = 0
             return
         }
 
-        table.showsVerticalScrollIndicator = false
-        let viewport = table.convert(table.bounds, to: window)
-        let insets = table.adjustedContentInset
+        scrollView.showsVerticalScrollIndicator = false
+        let viewport = scrollView.convert(scrollView.bounds, to: window)
+        let insets = scrollView.adjustedContentInset
         let trackHeight = viewport.height - insets.top - insets.bottom - 6
-        let scrollRange = table.contentSize.height + insets.top + insets.bottom - viewport.height
+        let scrollRange = scrollView.contentSize.height + insets.top + insets.bottom - viewport.height
         guard trackHeight > 0, scrollRange > 0 else {
             edgeScrollIndicator.alpha = 0
             return
         }
 
         let thumbHeight = min(trackHeight, max(24, trackHeight * viewport.height / (viewport.height + scrollRange)))
-        let progress = min(1, max(0, (table.contentOffset.y + insets.top) / scrollRange))
+        let progress = min(1, max(0, (scrollView.contentOffset.y + insets.top) / scrollRange))
         edgeScrollIndicator.frame = CGRect(
             x: window.bounds.maxX - 6,
             y: viewport.minY + insets.top + 3 + (trackHeight - thumbHeight) * progress,
@@ -458,11 +458,12 @@ private final class ConversationTransitionControl: UIControl {
     }
 }
 
-private final class ConversationTitleCell: UITableViewCell {
+private final class ConversationTitleCell: UICollectionViewCell {
     let titleLabel = UILabel()
 
-    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        super.init(style: style, reuseIdentifier: reuseIdentifier)
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
         titleLabel.font = .preferredFont(forTextStyle: .body)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -473,8 +474,19 @@ private final class ConversationTitleCell: UITableViewCell {
             titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
+        let separator = UIView()
+        separator.backgroundColor = .separator
+        separator.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(separator)
+        NSLayoutConstraint.activate([
+            separator.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            separator.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+            separator.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            separator.heightAnchor.constraint(equalToConstant: 1 / max(1, traitCollection.displayScale))
+        ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
+        automaticallyUpdatesBackgroundConfiguration = false
     }
 
     @available(*, unavailable)
@@ -483,7 +495,7 @@ private final class ConversationTitleCell: UITableViewCell {
     }
 }
 
-private final class ChatListViewController: UITableViewController {
+private final class ChatListViewController: UICollectionViewController {
     private let chats = (1...20).map { "サンプルチャット \($0)" }
     private(set) var selectedRow: IndexPath?
     var onSelectionChange: ((String?) -> Void)?
@@ -495,7 +507,7 @@ private final class ChatListViewController: UITableViewController {
 
     func toggleSelection(at row: IndexPath) {
         setSelectedRow(selectedRow == row ? nil : row)
-        onSelectionChange?(selectedRow.map { chats[$0.row] })
+        onSelectionChange?(selectedRow.map { chats[$0.item] })
     }
 
     func clearSelection() {
@@ -507,60 +519,74 @@ private final class ChatListViewController: UITableViewController {
         let changedRows = [selectedRow, row].compactMap { $0 }
         selectedRow = row
         for indexPath in changedRows {
-            if let cell = tableView.cellForRow(at: indexPath) {
+            if let cell = collectionView.cellForItem(at: indexPath) {
                 updateSelection(of: cell, at: indexPath)
             }
         }
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        tableView.estimatedRowHeight = 0
-        updateRowHeight()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
-            (controller: ChatListViewController, _) in
-            controller.updateRowHeight()
-        }
-        tableView.contentInsetAdjustmentBehavior = .never
-        tableView.topEdgeEffect.style = .soft
-        tableView.backgroundColor = conversationPaneBackground
-        tableView.register(ConversationTitleCell.self, forCellReuseIdentifier: "Chat")
+    private let cellRegistration = UICollectionView.CellRegistration<ConversationTitleCell, String> {
+        cell, _, title in
+        cell.titleLabel.text = title
+        cell.accessibilityLabel = title
     }
 
-    private func updateRowHeight() {
-        tableView.rowHeight = ceil(UIFontMetrics(forTextStyle: .body).scaledValue(
-            for: 53, compatibleWith: traitCollection
-        ))
+    init() {
+        let configuration = UICollectionViewCompositionalLayoutConfiguration()
+        configuration.contentInsetsReference = .none
+        let layout = UICollectionViewCompositionalLayout(sectionProvider: { _, environment in
+            let height = ceil(UIFontMetrics(forTextStyle: .body).scaledValue(
+                for: 53, compatibleWith: environment.traitCollection
+            ))
+            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height))
+            let item = NSCollectionLayoutItem(layoutSize: size)
+            let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
+            return NSCollectionLayoutSection(group: group)
+        }, configuration: configuration)
+        super.init(collectionViewLayout: layout)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+            (controller: ChatListViewController, _) in
+            controller.collectionView.collectionViewLayout.invalidateLayout()
+        }
+        collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.topEdgeEffect.style = .soft
+        collectionView.backgroundColor = conversationPaneBackground
     }
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         let topInset = view.safeAreaInsets.top
-        if tableView.contentInset.top != topInset {
-            let offset = tableView.contentOffset.y + tableView.contentInset.top
-            tableView.contentInset.top = topInset
-            tableView.contentOffset.y = offset - topInset
-            tableView.verticalScrollIndicatorInsets.top = topInset
+        if collectionView.contentInset.top != topInset {
+            let offset = collectionView.contentOffset.y + collectionView.contentInset.top
+            collectionView.contentInset.top = topInset
+            collectionView.contentOffset.y = offset - topInset
+            collectionView.verticalScrollIndicatorInsets.top = topInset
         }
-        tableView.contentInset.bottom = view.safeAreaInsets.bottom
+        collectionView.contentInset.bottom = view.safeAreaInsets.bottom
     }
 
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+    override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         chats.count
     }
 
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "Chat", for: indexPath)
-        let title = chats[indexPath.row]
-        (cell as? ConversationTitleCell)?.titleLabel.text = title
-        cell.accessibilityLabel = title
-        cell.selectionStyle = .none
-        cell.automaticallyUpdatesBackgroundConfiguration = false
+    override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        let cell = collectionView.dequeueConfiguredReusableCell(
+            using: cellRegistration, for: indexPath, item: chats[indexPath.item]
+        )
         updateSelection(of: cell, at: indexPath)
         return cell
     }
 
-    private func updateSelection(of cell: UITableViewCell, at indexPath: IndexPath) {
+    private func updateSelection(of cell: UICollectionViewCell, at indexPath: IndexPath) {
         let isSelected = indexPath == selectedRow
         var background = UIBackgroundConfiguration.clear()
         if isSelected {
@@ -574,8 +600,8 @@ private final class ChatListViewController: UITableViewController {
         }
     }
 
-    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: false)
+    override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: false)
         toggleSelection(at: indexPath)
     }
 }
