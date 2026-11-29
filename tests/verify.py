@@ -146,13 +146,36 @@ class Journey:
             require(all(abs(old["y"] - new["y"]) <= 1 for old, new in zip(before, rows)),
                     f"Scrolled rows shifted after the conversation was {state}")
 
-    def exercise(self):
+    def verify_overlay_selection(self, expanded=False):
+        prefix = "expanded-overlay" if expanded else "overlay"
+
+        def overlay(entries):
+            self.detail([item for item in entries if item.get("label") != "Hide Sidebar"], expanded)
+            return self.element(entries, "Hide Sidebar", "Button")
+
+        def closed(entries):
+            require(not any(item.get("label") == "Hide Sidebar" for item in entries),
+                    "The overlay must close")
+            if not expanded:
+                self.element(entries, "Toggle sidebar", "Button")
+            return self.detail(entries, expanded)
+
+        before = self.wait(f"{prefix}-before", closed)
+        self.run("swipe", "24,285", "310,285", "--duration", "0.4")
+        time.sleep(self.settle)
+        self.tap(self.wait(f"{prefix}-open", overlay))
+        after = self.wait(f"{prefix}-closed", closed)
+        require(before == after, "The detail toolbar moved during the overlay transition")
+
+    def exercise(self, native_overlay=False):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))
         self.tap(row)
         button = self.wait("02-detail", self.detail)
         self.tap(button)
         expanded_button = self.wait("03-expanded", lambda entries: self.detail(entries, True))
         require(abs(button["x"] - expanded_button["x"]) <= 4, "Keep the size button in place")
+        if native_overlay:
+            self.verify_overlay_selection(expanded=True)
         self.tap(expanded_button)
         self.wait("04-restored", self.detail)
         self.run("screenshot", "--output", str(self.output / "detail.png"))
@@ -162,6 +185,8 @@ class Journey:
             row = self.wait(f"06-cleared-{repeat}", lambda entries: self.list_only(entries, True))
             self.tap(row)
             self.wait(f"07-reselected-{repeat}", self.detail)
+        if native_overlay:
+            self.verify_overlay_selection()
         self.tap(self.wait("08-toggle", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
         self.wait("09-sidebar-clears-selection", lambda entries: self.list_only(entries, True))
         self.verify_scrolled_rows()
@@ -173,6 +198,7 @@ def main():
     parser.add_argument("--device", help="Booted iPhone Duo simulator UDID with the app open")
     parser.add_argument("--output", type=Path, default=Path("/tmp/sidebar-chat-verification"))
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--native-overlay", action="store_true", help="Also test UIKit edge gestures")
     parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
     parser.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
@@ -192,7 +218,7 @@ def main():
             if args.rows_only:
                 journey.verify_scrolled_rows()
             else:
-                journey.exercise()
+                journey.exercise(native_overlay=args.native_overlay)
         finally:
             if recording and recording.poll() is None:
                 recording.send_signal(signal.SIGINT)

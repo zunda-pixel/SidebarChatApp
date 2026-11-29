@@ -144,12 +144,19 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         updateListSidebarButton()
     }
 
-    private func updateListSidebarButton() {
-        guard let tabBarController else { return }
-        let group = tabBarController.sidebar.isHidden
-            ? sidebarToggleBarButtonItemGroup(for: tabBarController)
-            : nil
+    private lazy var tiledSidebarButtonGroup: UIBarButtonItemGroup = {
+        let native = tabBarController.flatMap(sidebarToggleBarButtonItemGroup(for:))?.barButtonItems.first
+        let button = UIBarButtonItem(
+            image: native?.image ?? UIImage(systemName: "sidebar.left"),
+            primaryAction: UIAction { [weak self] _ in self?.openTiledSidebar() }
+        )
+        button.accessibilityLabel = native?.accessibilityLabel ?? "Toggle sidebar"
+        return UIBarButtonItemGroup(barButtonItems: [button], representativeItem: nil)
+    }()
 
+    private func updateListSidebarButton() {
+        guard let sidebar = tabBarController?.sidebar else { return }
+        let group = sidebar.isHidden ? tiledSidebarButtonGroup : nil
         let item = listColumn.navigationItem
         if item.leadingItemGroups.first !== group {
             item.leadingItemGroups = group.map { [$0] } ?? []
@@ -165,7 +172,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     fileprivate func conversationRowDuringTransition(at point: CGPoint, in window: UIWindow) -> IndexPath? {
-        guard sidebarTransition != nil, let sidebar = tabBarController?.sidebar else { return nil }
+        guard sidebarTransition != nil, let sidebar = tabBarController?.sidebar,
+              sidebar.preferredLayout == .tile else { return nil }
 
         let listLayer = list.view.layer.presentation() ?? list.view.layer
         let windowLayer = window.layer.presentation() ?? window.layer
@@ -191,7 +199,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             updateListSidebarButton()
             if sidebar.isHidden {
                 showPendingConversation()
-            } else {
+            } else if sidebar.preferredLayout == .tile {
                 clearConversation()
             }
             view.layoutIfNeeded()
@@ -201,6 +209,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             sidebarTransition = nil
             if sidebar.isHidden {
                 showPendingConversation()
+                sidebar.preferredLayout = conversationIsSelected ? .overlap : .tile
             }
             if !conversationIsSelected {
                 hideDetail()
@@ -326,6 +335,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detail.navigationItem.title = title
         detailPreview.text = "\(title)のプレビュー"
         conversationIsSelected = true
+        if sidebarTransition == nil {
+            tabBarController?.sidebar.preferredLayout = .overlap
+        }
         updateScrollIndicator()
         detailPreview.isHidden = false
         separator.isHidden = false
@@ -370,6 +382,12 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             hideDetail()
             return
         }
+        openTiledSidebar()
+    }
+
+    private func openTiledSidebar() {
+        guard let sidebar = tabBarController?.sidebar, sidebar.isHidden else { return }
+        sidebar.preferredLayout = .tile
         sidebar.isHidden = false
     }
 

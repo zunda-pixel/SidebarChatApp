@@ -6,7 +6,7 @@ Select, deselect, scroll and toggle the sidebar in light and dark appearances.
 
 ## How to get to it (user POV)
 
-Open Chat. Tap the first row, tap it again, then select it with the sidebar open. Also open the sidebar directly while a conversation is selected.
+Open Chat. Tap the first row, tap it again, then select it with the sidebar open. Also open the tiled sidebar with its button while a conversation is selected. To open an overlay and keep the selection, swipe inward from the left edge. To include the edge gesture checks in the simulator journey, pass `--native-overlay`. The test swipes inward from 24 pt inside the left edge and checks that chat 1 and its detail remain selected while the overlay is open and after it closes, in both pane sizes. Simulator input can be delivered as a row tap. If that happens, use the physical-device procedure below.
 
 ## Driving it with sim-use
 
@@ -33,6 +33,10 @@ python3 tests/verify.py --soft-edge-screenshot /tmp/sidebar-soft-edge.png
 ```
 
 The screenshot check requires FFmpeg. The row highlight and blurred row text should be visible behind the navigation title. The test checks for the final digit of chat 1 next to the title at that height. The title and sidebar button should stay readable, and the effect should stop at the divider. Inspect the same state in dark appearance. At the initial scroll position, the first row should sit below the title.
+
+### System edge gesture on iPhone Duo
+
+On the physical iPhone Duo, select a conversation and swipe inward from the very left edge. Check that the sidebar overlays the existing panes and that any visible selection tint and the detail title stay present. Dismiss the overlay by tapping outside, then repeat with the detail expanded. After each dismissal, the same detail and size should remain. Use the toolbar sidebar button from the normal detail size to confirm that tiled opening still clears the selection.
 
 ## Gotchas
 
