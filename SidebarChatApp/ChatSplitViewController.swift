@@ -30,7 +30,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         split.maximumPrimaryColumnWidth = .greatestFiniteMagnitude
         split.traitOverrides.horizontalSizeClass = .regular
         if split.responds(to: #selector(UISplitViewController._setShowsSeparators(_:))) {
-            split._setShowsSeparators(true)
+            split._setShowsSeparators(false)
         }
         let primary = UINavigationController(rootViewController: listColumn)
         primary.setNavigationBarHidden(true, animated: false)
@@ -65,14 +65,22 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             list.removeFromParent()
         }
         parent.addChild(list)
+        let bounds = parent.view.bounds
+        let insets = parent.view.safeAreaInsets
+        list.view.frame = bounds.inset(by: UIEdgeInsets(
+            top: parent === self ? insets.top : 0,
+            left: 0,
+            bottom: insets.bottom,
+            right: 0
+        ))
         list.view.translatesAutoresizingMaskIntoConstraints = false
         parent.view.addSubview(list.view)
-        let layout = parent.view.safeAreaLayoutGuide
+        let listTop = parent === self ? view.safeAreaLayoutGuide.topAnchor : parent.view.topAnchor
         NSLayoutConstraint.activate([
             list.view.leadingAnchor.constraint(equalTo: parent.view.leadingAnchor),
             list.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor),
-            list.view.topAnchor.constraint(equalTo: layout.topAnchor),
-            list.view.bottomAnchor.constraint(equalTo: parent.view.bottomAnchor)
+            list.view.topAnchor.constraint(equalTo: listTop),
+            list.view.bottomAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.bottomAnchor)
         ])
         list.didMove(toParent: parent)
     }
@@ -94,13 +102,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         let transition = UUID()
         sidebarTransition = transition
         animator.addAnimations { [weak self] in
-            guard let self, sidebarTransition == transition else { return }
-            if sidebar.isHidden {
-                showPendingConversation()
-            } else {
-                clearConversation()
-            }
-            navigationController?.view.layoutIfNeeded()
+            guard let self, sidebarTransition == transition, !sidebar.isHidden else { return }
+            clearConversation()
+            view.layoutIfNeeded()
         }
         animator.addCompletion { [weak self] in
             guard let self, sidebarTransition == transition else { return }
@@ -154,15 +158,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             }
             return
         }
-        guard detail == nil else {
-            showConversation(title)
-            return
-        }
-        view.layoutIfNeeded()
-        UIView.animate(withDuration: 0.25, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-            self.showConversation(title)
-            self.navigationController?.view.layoutIfNeeded()
-        }
+        showConversation(title)
     }
 
     private func showConversation(_ title: String) {
@@ -190,10 +186,11 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
+        view.layoutIfNeeded()
+        split.view.layoutIfNeeded()
         attachList(to: listColumn)
 
         detail = conversation
-        split.view.layoutIfNeeded()
         alignDetailTitle()
         alignSeparator()
     }
@@ -266,6 +263,7 @@ private final class ChatListViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.contentInsetAdjustmentBehavior = .never
         tableView.backgroundColor = .systemBackground
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Chat")
     }
