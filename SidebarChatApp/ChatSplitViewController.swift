@@ -1,22 +1,17 @@
 import UIKit
 
-final class ChatSplitViewController: UIViewController, UITabBarController.Sidebar.Delegate {
+final class ChatSplitViewController: UIViewController {
     private let columns = UIStackView()
     private let separator = UIView()
     private let list = ChatListViewController()
-    private let listItem = UINavigationItem(title: "会話一覧")
-    private lazy var sidebarButton = UIBarButtonItem(
-        image: UIImage(systemName: "sidebar.left"),
-        primaryAction: UIAction { [weak self] _ in
-            self?.tabBarController?.sidebar.isHidden = false
-        }
-    )
     private var detail: UINavigationController?
     private var hasAppeared = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        navigationItem.title = "会話一覧"
+        navigationItem.style = .editor
 
         separator.widthAnchor.constraint(equalToConstant: 1).isActive = true
         columns.axis = .horizontal
@@ -25,34 +20,13 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         NSLayoutConstraint.activate([
             columns.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             columns.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            columns.topAnchor.constraint(equalTo: view.topAnchor),
+            columns.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             columns.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
-        let listColumn = UIView()
-        columns.addArrangedSubview(listColumn)
-
-        let listBar = UINavigationBar()
-        listBar.translatesAutoresizingMaskIntoConstraints = false
-        listColumn.addSubview(listBar)
-
         addChild(list)
-        list.view.translatesAutoresizingMaskIntoConstraints = false
-        listColumn.addSubview(list.view)
-        NSLayoutConstraint.activate([
-            listBar.topAnchor.constraint(equalTo: listColumn.safeAreaLayoutGuide.topAnchor, constant: 16),
-            listBar.leadingAnchor.constraint(equalTo: listColumn.safeAreaLayoutGuide.leadingAnchor),
-            listBar.trailingAnchor.constraint(equalTo: listColumn.safeAreaLayoutGuide.trailingAnchor),
-            list.view.topAnchor.constraint(equalTo: listBar.bottomAnchor),
-            list.view.leadingAnchor.constraint(equalTo: listColumn.leadingAnchor),
-            list.view.trailingAnchor.constraint(equalTo: listColumn.trailingAnchor),
-            list.view.bottomAnchor.constraint(equalTo: listColumn.bottomAnchor)
-        ])
+        columns.addArrangedSubview(list.view)
         list.didMove(toParent: self)
-
-        sidebarButton.accessibilityLabel = "サイドバーを開く"
-        listItem.leftBarButtonItem = sidebarButton
-        listBar.items = [listItem]
 
         list.onSelectionChange = { [weak self] title in
             if let title {
@@ -67,21 +41,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         super.viewDidAppear(animated)
         guard !hasAppeared else { return }
         hasAppeared = true
-        guard let sidebar = tabBarController?.sidebar else { return }
-        sidebar.delegate = self
-        sidebar.isHidden = true
-        listItem.leftBarButtonItem = sidebar.isHidden ? sidebarButton : nil
-    }
-
-    func tabBarController(
-        _ tabBarController: UITabBarController,
-        sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
-        animator: any UITabBarController.Sidebar.Animating
-    ) {
-        animator.addCompletion { [weak self] in
-            guard let self else { return }
-            listItem.leftBarButtonItem = sidebar.isHidden ? sidebarButton : nil
-        }
+        tabBarController?.sidebar.isHidden = true
     }
 
     private func showConversation(_ title: String) {
