@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		13D81308783115C4818D8227 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE5F2B9D2B0D8BBF00ADC297 /* AppDelegate.swift */; };
 		F9A2B668D3B4BF22328BBE7B /* ChatSplitViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF445A9355C774F62D7631 /* ChatSplitViewController.swift */; };
+		A4D80B3E161748F6B7CAF005 /* UIKitCorePrivate in Frameworks */ = {isa = PBXBuildFile; productRef = A4D80B3E161748F6B7CAF004 /* UIKitCorePrivate */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -17,6 +18,17 @@
 		86FF445A9355C774F62D7631 /* ChatSplitViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSplitViewController.swift; sourceTree = "<group>"; };
 		EE5F2B9D2B0D8BBF00ADC297 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A4D80B3E161748F6B7CAF006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A4D80B3E161748F6B7CAF005 /* UIKitCorePrivate in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		2C49FD27501002C97F4D8525 /* SidebarChatApp */ = {
@@ -53,6 +65,7 @@
 			buildConfigurationList = 0006C03DBCC60F44F3587AFC /* Build configuration list for PBXNativeTarget "SidebarChatApp" */;
 			buildPhases = (
 				7FE679205A8FAC5DFC869B91 /* Sources */,
+				A4D80B3E161748F6B7CAF006 /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -60,6 +73,7 @@
 			);
 			name = SidebarChatApp;
 			packageProductDependencies = (
+				A4D80B3E161748F6B7CAF004 /* UIKitCorePrivate */,
 			);
 			productName = SidebarChatApp;
 			productReference = 0A53374BA79C68538004992A /* SidebarChatApp.app */;
@@ -85,6 +99,9 @@
 			);
 			mainGroup = 81AFFDBDC7E74F34CF33A31A;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A4D80B3E161748F6B7CAF003 /* XCRemoteSwiftPackageReference "UIKitCorePrivate" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 614CA588292330BFC3F0B507 /* Products */;
 			projectDirPath = "";
@@ -283,6 +300,24 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+/* Begin XCRemoteSwiftPackageReference section */
+		A4D80B3E161748F6B7CAF003 /* XCRemoteSwiftPackageReference "UIKitCorePrivate" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/zunda-pixel/UIKitCorePrivate";
+			requirement = {
+				kind = exactVersion;
+				version = 0.0.15;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A4D80B3E161748F6B7CAF004 /* UIKitCorePrivate */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A4D80B3E161748F6B7CAF003 /* XCRemoteSwiftPackageReference "UIKitCorePrivate" */;
+			productName = UIKitCorePrivate;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = CE4282DD6C009DD09682D7D7 /* Project object */;
 }

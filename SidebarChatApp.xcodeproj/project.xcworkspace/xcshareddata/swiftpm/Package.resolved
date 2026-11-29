@@ -1,0 +1,15 @@
+{
+  "originHash" : "0f7ea096af9404087ea047005e3854a8e6f18ea0cf279129f0faf6d946e75f24",
+  "pins" : [
+    {
+      "identity" : "uikitcoreprivate",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zunda-pixel/UIKitCorePrivate",
+      "state" : {
+        "revision" : "8343e715e505e15b67a20c140a95c775c4ac6a52",
+        "version" : "0.0.15"
+      }
+    }
+  ],
+  "version" : 3
+}
