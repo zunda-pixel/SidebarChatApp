@@ -14,6 +14,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private let listColumn = UIViewController()
     private let separator = UIView()
     private let list = ChatListViewController()
+    private let edgeScrollIndicator = UIView()
+    private var hideEdgeScrollIndicator: DispatchWorkItem?
     private let detailPreview = UILabel()
     private lazy var detailPreviewWidth = detailPreview.widthAnchor.constraint(
         lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40
@@ -101,6 +103,14 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             separator.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
+        edgeScrollIndicator.backgroundColor = .label.withAlphaComponent(0.4)
+        edgeScrollIndicator.layer.cornerRadius = 1.5
+        edgeScrollIndicator.isUserInteractionEnabled = false
+        edgeScrollIndicator.alpha = 0
+        list.onScroll = { [weak self] in
+            self?.updateScrollIndicator(show: true)
+        }
+
         list.onSelectionChange = { [weak self] title in
             if let title {
                 self?.selectConversation(title)
@@ -116,7 +126,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             transitionControl.frame = window.bounds
             transitionControl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             window.addSubview(transitionControl)
+            window.addSubview(edgeScrollIndicator)
         }
+        updateScrollIndicator()
         guard !hasAppeared else { return }
         hasAppeared = true
         guard let sidebar = tabBarController?.sidebar else { return }
@@ -140,6 +152,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         transitionControl.removeFromSuperview()
+        hideEdgeScrollIndicator?.cancel()
+        edgeScrollIndicator.alpha = 0
+        edgeScrollIndicator.removeFromSuperview()
     }
 
     fileprivate func conversationRowDuringTransition(at point: CGPoint, in window: UIWindow) -> IndexPath? {
@@ -192,9 +207,50 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         showConversation(title)
     }
 
+    private func updateScrollIndicator(show: Bool = false) {
+        guard let table = list.tableView else { return }
+        guard !conversationIsSelected, let window = edgeScrollIndicator.window,
+              window.bounds.maxX - table.convert(table.bounds, to: window).maxX > 6 else {
+            table.showsVerticalScrollIndicator = true
+            hideEdgeScrollIndicator?.cancel()
+            edgeScrollIndicator.alpha = 0
+            return
+        }
+
+        table.showsVerticalScrollIndicator = false
+        let viewport = table.convert(table.bounds, to: window)
+        let insets = table.adjustedContentInset
+        let trackHeight = viewport.height - insets.top - insets.bottom - 6
+        let scrollRange = table.contentSize.height + insets.top + insets.bottom - viewport.height
+        guard trackHeight > 0, scrollRange > 0 else {
+            edgeScrollIndicator.alpha = 0
+            return
+        }
+
+        let thumbHeight = min(trackHeight, max(24, trackHeight * viewport.height / (viewport.height + scrollRange)))
+        let progress = min(1, max(0, (table.contentOffset.y + insets.top) / scrollRange))
+        edgeScrollIndicator.frame = CGRect(
+            x: window.bounds.maxX - 6,
+            y: viewport.minY + insets.top + 3 + (trackHeight - thumbHeight) * progress,
+            width: 3,
+            height: thumbHeight
+        )
+
+        guard show else { return }
+        hideEdgeScrollIndicator?.cancel()
+        edgeScrollIndicator.layer.removeAllAnimations()
+        edgeScrollIndicator.alpha = 1
+        let hide = DispatchWorkItem { [weak self] in
+            UIView.animate(withDuration: 0.25) { self?.edgeScrollIndicator.alpha = 0 }
+        }
+        hideEdgeScrollIndicator = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: hide)
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         alignSeparator()
+        updateScrollIndicator()
         if detail.view.isDescendant(of: view), !detailPreviewWidth.isActive {
             detailPreviewWidth.isActive = true
         }
@@ -232,6 +288,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detail.navigationItem.title = title
         detailPreview.text = "\(title)のプレビュー"
         conversationIsSelected = true
+        updateScrollIndicator()
         detailPreview.isHidden = false
         detail.navigationController?.navigationBar.alpha = 1
         detailPreview.alpha = 1
@@ -297,6 +354,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private func clearConversation() {
         list.clearSelection()
         conversationIsSelected = false
+        updateScrollIndicator()
         detail.navigationController?.navigationBar.alpha = 0
         detailPreview.alpha = 0
         separator.alpha = 0
@@ -387,6 +445,11 @@ private final class ChatListViewController: UITableViewController {
     private let chats = (1...20).map { "サンプルチャット \($0)" }
     private(set) var selectedRow: IndexPath?
     var onSelectionChange: ((String?) -> Void)?
+    var onScroll: (() -> Void)?
+
+    override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        onScroll?()
+    }
 
     func toggleSelection(at row: IndexPath) {
         setSelectedRow(selectedRow == row ? nil : row)
