@@ -14,6 +14,24 @@ Run the scripted journey with recording. For timing checks, enable Simulator Slo
 
 Inspect intermediate frames. The three panes should slide together without a vertical jump, overlap, or temporary squeeze. Compare successive frames for apparent detail enlargement and premature title disappearance. The title and content should travel with the detail pane. The divider follows the list edge to the top and disappears when the detail closes. During expansion the list title and sidebar button travel with the list, and the right toolbar button remains available.
 
+### Selection slide regression
+
+Use a light-mode iPhone Duo simulator with the inner display open in landscape-left, default text size and Slow Animations enabled. Scroll to the top and open the sidebar with no conversation selected. The fifth row must be visible. Record this single selection and keep the settled result at the end.
+
+```sh
+output="$(mktemp -d /tmp/sidebar-selection.XXXXXX)"
+sim-use record-video --fps 60 --scale 0.5 --output "$output/selection.mp4" &
+recording=$!
+sleep 1
+sim-use tap --label 'サンプルチャット 5'
+sleep 5
+kill -INT "$recording"
+wait "$recording"
+python3 tests/verify_selection_video.py "$output/selection.mp4"
+```
+
+The check requires FFmpeg. It compares visible intermediate frames with the settled frame, using the selected row edge as the divider reference. It checks title width and leftward motion once the title fits onscreen, and compares the preview's vertical position and horizontal offset from the divider. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output.
+
 ## Gotchas
 
 Verify in the recording that the preview is visibly inside the right pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.

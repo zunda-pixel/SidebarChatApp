@@ -12,6 +12,6 @@ For every user-reported regression, add or extend a check in the same change as 
 | Opening or closing a conversation moves the panes horizontally. Keep rows clear of the title, scroll position steady, row spacing consistent and the bottom reachable. The divider stays flush with the list edge, reaches the top and leaves with the detail pane. | Recorded transition review |
 | Keep expansion controls in the right vertical toolbar. Slide the list, its title and its sidebar button together without squeezing the list. Keep the detail title with the detail pane. Allow reversing an in-flight toggle and selecting or deselecting during transitions. | Simulator assertions and recorded transition review |
 | Place the list scrollbar to the right of the vertical toolbar in the list-only layout. Match the original detail background across both panes in dark mode. | Visual review |
-| Preserve the visible detail content size during selection. Keep the outgoing detail title visible while it slides out. | Recorded transition review |
+| Keep the detail pane at its settled width and the preview at the same height during selection. The title enters intact from the right. Keep the outgoing title visible while it slides out. | Selection video assertions and recorded transition review |
 
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.

@@ -17,13 +17,17 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private let edgeScrollIndicator = UIView()
     private var hideEdgeScrollIndicator: DispatchWorkItem?
     private let detailPreview = UILabel()
+    private lazy var detailPreviewCenterY = detailPreview.centerYAnchor.constraint(
+        equalTo: listColumn.view.safeAreaLayoutGuide.centerYAnchor
+    )
     private lazy var detailPreviewWidth = detailPreview.widthAnchor.constraint(
         lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40
     )
     private let detail = UIViewController()
     private var detailIsExpanded = false
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
-    private var fixedListWidth: CGFloat?
+    private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+    private let listFraction: CGFloat = 0.42
     private lazy var detailSizeButton = UIBarButtonItem(
         image: nil,
         primaryAction: UIAction { [weak self] _ in self?.toggleDetailSize() }
@@ -76,7 +80,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         view.addSubview(split.view)
         NSLayoutConstraint.activate([
             splitLeading,
-            split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            splitTrailing,
             split.view.topAnchor.constraint(equalTo: view.topAnchor),
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
@@ -249,10 +253,34 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateColumnGeometry()
         alignSeparator()
         updateScrollIndicator()
         if detail.view.isDescendant(of: view), !detailPreviewWidth.isActive {
-            detailPreviewWidth.isActive = true
+            NSLayoutConstraint.activate([detailPreviewWidth, detailPreviewCenterY])
+        }
+    }
+
+    private func updateColumnGeometry() {
+        let fullWidth = view.window?.bounds.width ?? view.bounds.width
+        let listWidth = fullWidth * listFraction
+        let toolbarInset = view.safeAreaInsets.right
+        let detailWidth = max(0, fullWidth - listWidth - toolbarInset)
+        // In the list-only state, lay out the live detail column beyond the right edge.
+        if split.minimumSecondaryColumnWidth != detailWidth {
+            split.minimumSecondaryColumnWidth = detailWidth
+        }
+        let trailing = conversationIsSelected ? 0 : detailWidth
+        let primary = conversationIsSelected ? listWidth : max(0, view.bounds.width - toolbarInset)
+        if splitTrailing.constant != trailing {
+            splitTrailing.constant = trailing
+        }
+        if split.preferredPrimaryColumnWidth != primary {
+            split.preferredPrimaryColumnWidth = primary
+        }
+        let leading = detailIsExpanded ? -listWidth : 0
+        if splitLeading.constant != leading {
+            splitLeading.constant = leading
         }
     }
 
@@ -267,6 +295,13 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func selectConversation(_ title: String) {
+        // Lay out the native title while the already-sized detail column is still offscreen.
+        detail.navigationItem.title = title
+        detailPreview.text = "\(title)のプレビュー"
+        if !conversationIsSelected {
+            detailPreview.isHidden = false
+            detail.navigationController?.view.layoutIfNeeded()
+        }
         if let sidebar = tabBarController?.sidebar, sidebarTransition != nil || !sidebar.isHidden {
             pendingConversation = title
             if !sidebar.isHidden {
@@ -290,24 +325,16 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         conversationIsSelected = true
         updateScrollIndicator()
         detailPreview.isHidden = false
-        detail.navigationController?.navigationBar.alpha = 1
-        detailPreview.alpha = 1
         separator.isHidden = false
         separator.alpha = 1
         detail.navigationItem.rightBarButtonItem = detailSizeButton
-        split.preferredPrimaryColumnWidthFraction = 0.42
+        updateColumnGeometry()
         alignSeparator()
     }
 
     private func toggleDetailSize() {
         guard conversationIsSelected else { return }
         let expanded = !detailIsExpanded
-        if fixedListWidth == nil {
-            view.layoutIfNeeded()
-            let width = split.primaryColumnWidth
-            fixedListWidth = width
-            split.preferredPrimaryColumnWidth = width
-        }
         separator.isHidden = false
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.setDetailExpanded(expanded)
@@ -315,22 +342,14 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         } completion: { [weak self] finished in
             guard let self, finished, conversationIsSelected, detailIsExpanded == expanded else { return }
             separator.isHidden = expanded
-            if !expanded {
-                releaseListWidth()
-            }
         }
     }
 
     private func setDetailExpanded(_ expanded: Bool) {
         guard expanded != detailIsExpanded else { return }
         detailIsExpanded = expanded
-        splitLeading.constant = expanded ? -(fixedListWidth ?? 0) : 0
+        updateColumnGeometry()
         updateDetailSizeButton()
-    }
-
-    private func releaseListWidth() {
-        fixedListWidth = nil
-        split.preferredPrimaryColumnWidth = UISplitViewController.automaticDimension
     }
 
     private func updateDetailSizeButton() {
@@ -355,13 +374,10 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         list.clearSelection()
         conversationIsSelected = false
         updateScrollIndicator()
-        detail.navigationController?.navigationBar.alpha = 0
-        detailPreview.alpha = 0
         separator.alpha = 0
         detail.navigationItem.rightBarButtonItem = nil
         setDetailExpanded(false)
-        split.preferredPrimaryColumnWidthFraction = 1
-        releaseListWidth()
+        updateColumnGeometry()
     }
 
     private func hideDetail() {
@@ -385,14 +401,12 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
         updateDetailSizeButton()
 
-        let safeArea = detail.view.safeAreaLayoutGuide
         let margins = detail.view.layoutMarginsGuide
         let centerPreview = detailPreview.centerXAnchor.constraint(equalTo: margins.centerXAnchor)
         centerPreview.priority = .defaultHigh
         NSLayoutConstraint.activate([
             centerPreview,
-            detailPreview.leadingAnchor.constraint(greaterThanOrEqualTo: margins.leadingAnchor),
-            detailPreview.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
+            detailPreview.leadingAnchor.constraint(greaterThanOrEqualTo: margins.leadingAnchor)
         ])
     }
 }
