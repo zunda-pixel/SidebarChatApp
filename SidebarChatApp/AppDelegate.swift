@@ -22,7 +22,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         ]
         tabs.sidebar.preferredLayout = .tile
         tabs.sidebar.preferredPlacement = .sidebar
-        tabs.sidebar.isHidden = false
+        tabs.sidebar.isHidden = true
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = tabs
