@@ -16,6 +16,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private var separatorPosition: NSLayoutConstraint?
     private var hasAppeared = false
     private lazy var transitionControl = ConversationTransitionControl(chat: self)
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
@@ -111,17 +112,19 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         transitionControl.removeFromSuperview()
     }
 
-    fileprivate func canCancelSelection(at point: CGPoint, in window: UIWindow) -> Bool {
-        guard sidebarTransition != nil, tabBarController?.sidebar.isHidden == true else { return false }
+    fileprivate func conversationRowDuringTransition(at point: CGPoint, in window: UIWindow) -> IndexPath? {
+        guard sidebarTransition != nil, let sidebar = tabBarController?.sidebar else { return nil }
 
         let listLayer = list.view.layer.presentation() ?? list.view.layer
         let windowLayer = window.layer.presentation() ?? window.layer
         let location = listLayer.convert(point, from: windowLayer)
-        return listLayer.bounds.contains(location) && list.isSelectedRow(at: location)
+        guard listLayer.bounds.contains(location), let row = list.tableView.indexPathForRow(at: location),
+              !sidebar.isHidden || row == list.selectedRow else { return nil }
+        return row
     }
 
-    fileprivate func cancelConversationSelection() {
-        closeConversation()
+    fileprivate func toggleConversationSelection(at row: IndexPath) {
+        list.toggleSelection(at: row)
     }
 
     func tabBarController(
@@ -271,12 +274,13 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
 private final class ConversationTransitionControl: UIControl {
     private weak var chat: ChatSplitViewController?
+    private var trackedRow: IndexPath?
+    private var touchOrigin = CGPoint.zero
 
     init(chat: ChatSplitViewController) {
         self.chat = chat
         super.init(frame: .zero)
         isAccessibilityElement = false
-        addAction(UIAction { [weak chat] _ in chat?.cancelConversationSelection() }, for: .touchUpInside)
     }
 
     @available(*, unavailable)
@@ -285,19 +289,41 @@ private final class ConversationTransitionControl: UIControl {
     }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard let window else { return false }
-        return chat?.canCancelSelection(at: convert(point, to: window), in: window) == true
+        conversationRow(at: point) != nil
+    }
+
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        touchOrigin = touch.location(in: self)
+        trackedRow = conversationRow(at: touchOrigin)
+        return trackedRow != nil
+    }
+
+    override func continueTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        let point = touch.location(in: self)
+        return hypot(point.x - touchOrigin.x, point.y - touchOrigin.y) <= 10
+    }
+
+    override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
+        defer { trackedRow = nil }
+        guard let touch, let trackedRow, continueTracking(touch, with: event),
+              conversationRow(at: touch.location(in: self)) == trackedRow else { return }
+        chat?.toggleConversationSelection(at: trackedRow)
+    }
+
+    private func conversationRow(at point: CGPoint) -> IndexPath? {
+        guard let window else { return nil }
+        return chat?.conversationRowDuringTransition(at: convert(point, to: window), in: window)
     }
 }
 
 private final class ChatListViewController: UITableViewController {
     private let chats = (1...20).map { "サンプルチャット \($0)" }
-    private var selectedRow: IndexPath?
+    private(set) var selectedRow: IndexPath?
     var onSelectionChange: ((String?) -> Void)?
 
-    func isSelectedRow(at location: CGPoint) -> Bool {
-        guard let selectedRow else { return false }
-        return tableView.indexPathForRow(at: location) == selectedRow
+    func toggleSelection(at row: IndexPath) {
+        setSelectedRow(selectedRow == row ? nil : row)
+        onSelectionChange?(selectedRow.map { chats[$0.row] })
     }
 
     func clearSelection() {
@@ -359,7 +385,6 @@ private final class ChatListViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: false)
-        setSelectedRow(selectedRow == indexPath ? nil : indexPath)
-        onSelectionChange?(selectedRow.map { chats[$0.row] })
+        toggleSelection(at: indexPath)
     }
 }
