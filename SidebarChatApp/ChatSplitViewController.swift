@@ -6,15 +6,12 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private let listColumn = UIViewController()
     private let separator = UIView()
     private let list = ChatListViewController()
-    private let listTitleText = "会話一覧"
-    private let detailBar = UINavigationBar()
-    private let detailNavigationItem = UINavigationItem()
-    private var detailBarHeight: NSLayoutConstraint?
     private let detailPreview = UILabel()
+    private lazy var detailPreviewWidth = detailPreview.widthAnchor.constraint(
+        lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40
+    )
     private let detail = UIViewController()
     private var detailIsExpanded = false
-    private var sidebarButtonIsSliding = false
-    private var slidingListHeader: UIView?
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private var fixedListWidth: CGFloat?
     private lazy var detailSizeButton = UIBarButtonItem(
@@ -32,8 +29,10 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         view.clipsToBounds = true
-        navigationItem.title = listTitleText
-        navigationItem.style = .editor
+        listColumn.navigationItem.title = "会話一覧"
+        listColumn.navigationItem.style = .editor
+        detail.navigationItem.style = .editor
+        detail.navigationItem.titleAlignment = .leading
 
         split.preferredSplitBehavior = .tile
         split.preferredDisplayMode = .oneBesideSecondary
@@ -48,12 +47,16 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             split._setShowsSeparators(false)
         }
         let primary = UINavigationController(rootViewController: listColumn)
-        primary.setNavigationBarHidden(true, animated: false)
+        let listBarAppearance = UINavigationBarAppearance()
+        listBarAppearance.configureWithOpaqueBackground()
+        listBarAppearance.backgroundColor = .systemBackground
+        listBarAppearance.shadowColor = .clear
+        primary.navigationBar.standardAppearance = listBarAppearance
+        primary.navigationBar.scrollEdgeAppearance = listBarAppearance
         split.setViewController(primary, for: .primary)
 
         configureDetail()
         let secondary = UINavigationController(rootViewController: detail)
-        secondary.setNavigationBarHidden(true, animated: false)
         split.setViewController(secondary, for: .secondary)
 
         addChild(split)
@@ -62,7 +65,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         NSLayoutConstraint.activate([
             splitLeading,
             split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            split.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            split.view.topAnchor.constraint(equalTo: view.topAnchor),
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
@@ -72,23 +75,10 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         NSLayoutConstraint.activate([
             list.view.leadingAnchor.constraint(equalTo: listColumn.view.leadingAnchor),
             list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor),
-            list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
+            list.view.topAnchor.constraint(equalTo: listColumn.view.safeAreaLayoutGuide.topAnchor),
             list.view.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
         list.didMove(toParent: listColumn)
-
-        let detailBarAppearance = UINavigationBarAppearance()
-        detailBarAppearance.configureWithTransparentBackground()
-        detailBar.standardAppearance = detailBarAppearance
-        detailBar.scrollEdgeAppearance = detailBarAppearance
-        detailBar.compactAppearance = detailBarAppearance
-        detailNavigationItem.style = .editor
-        detailNavigationItem.titleAlignment = .leading
-        detailBar.items = [detailNavigationItem]
-        detailBar.isHidden = true
-        detailBar.isUserInteractionEnabled = false
-        detailBar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(detailBar)
 
         separator.backgroundColor = .opaqueSeparator
         separator.isUserInteractionEnabled = false
@@ -122,6 +112,24 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         guard let sidebar = tabBarController?.sidebar else { return }
         sidebar.isHidden = true
         sidebar.delegate = self
+        updateListSidebarButton()
+    }
+
+    private func updateListSidebarButton() {
+        guard let tabBarController else { return }
+        // Reuse UIKit's toggle item and give it to the list column's navigation bar.
+        let selector = NSSelectorFromString("_resolvedSidebarToggleBarButtonItemGroup")
+        var group: UIBarButtonItemGroup?
+        if tabBarController.sidebar.isHidden,
+           let style = visualStyle(of: tabBarController) as? NSObject,
+           style.responds(to: selector) {
+            group = style.perform(selector)?.takeUnretainedValue() as? UIBarButtonItemGroup
+        }
+
+        let item = listColumn.navigationItem
+        if item.leadingItemGroups.first !== group {
+            item.leadingItemGroups = group.map { [$0] } ?? []
+        }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -153,6 +161,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         sidebarTransition = transition
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
+            updateListSidebarButton()
             if sidebar.isHidden {
                 showPendingConversation()
             } else {
@@ -180,30 +189,10 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        alignDetailBar()
         alignSeparator()
-        updateSidebarButtonVisibility()
-    }
-
-    private func alignDetailBar() {
-        guard list.view.isDescendant(of: view), detail.view.isDescendant(of: view) else { return }
-        let height = navigationController?.navigationBar.bounds.height ?? 0
-        if let detailBarHeight {
-            if height > 0, detailBarHeight.constant != height {
-                detailBarHeight.constant = height
-            }
-            return
+        if detail.view.isDescendant(of: view), !detailPreviewWidth.isActive {
+            detailPreviewWidth.isActive = true
         }
-
-        let heightConstraint = detailBar.heightAnchor.constraint(equalToConstant: height > 0 ? height : 58)
-        NSLayoutConstraint.activate([
-            heightConstraint,
-            detailBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            detailBar.leadingAnchor.constraint(equalTo: list.view.trailingAnchor, constant: 20),
-            detailBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            detailPreview.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40)
-        ])
-        detailBarHeight = heightConstraint
     }
 
     private func alignSeparator() {
@@ -235,18 +224,16 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func showConversation(_ title: String) {
-        detailNavigationItem.title = title
+        detail.navigationItem.title = title
         detailPreview.text = "\(title)のプレビュー"
         conversationIsSelected = true
-        detailBar.isHidden = false
         detailPreview.isHidden = false
-        detailBar.alpha = 1
+        detail.navigationController?.navigationBar.alpha = 1
         detailPreview.alpha = 1
         separator.isHidden = false
         separator.alpha = 1
-        navigationItem.rightBarButtonItem = detailSizeButton
+        detail.navigationItem.rightBarButtonItem = detailSizeButton
         split.preferredPrimaryColumnWidthFraction = 0.42
-        alignDetailBar()
         alignSeparator()
     }
 
@@ -259,103 +246,22 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             fixedListWidth = width
             split.preferredPrimaryColumnWidth = width
         }
-        prepareSlidingListHeader()
-        sidebarButtonIsSliding = true
-        slidingListHeader?.isHidden = false
         separator.isHidden = false
-        navigationItem.title = nil
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.setDetailExpanded(expanded)
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
             guard let self, finished, conversationIsSelected, detailIsExpanded == expanded else { return }
             separator.isHidden = expanded
-            sidebarButtonIsSliding = false
-            slidingListHeader?.isHidden = true
-            updateSidebarButtonVisibility()
             if !expanded {
-                slidingListHeader?.removeFromSuperview()
-                slidingListHeader = nil
                 releaseListWidth()
-                navigationItem.title = listTitleText
             }
         }
-    }
-
-    private func prepareSlidingListHeader() {
-        guard slidingListHeader == nil, let bar = navigationController?.navigationBar,
-              let button = sidebarButtonViews(in: bar).leading,
-              let title = nativeListTitle(in: bar) else { return }
-        let buttonFrame = bar.convert(button.bounds, from: button)
-        let titleFrame = bar.convert(title.bounds, from: title)
-        let frameInBar = buttonFrame.union(titleFrame).integral
-        guard let snapshot = bar.resizableSnapshotView(from: frameInBar, afterScreenUpdates: false, withCapInsets: .zero) else { return }
-        let frameInView = view.convert(frameInBar, from: bar)
-        let listFrame = view.convert(list.view.bounds, from: list.view)
-        snapshot.isUserInteractionEnabled = false
-        snapshot.accessibilityElementsHidden = true
-        snapshot.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(snapshot)
-        NSLayoutConstraint.activate([
-            snapshot.leadingAnchor.constraint(equalTo: list.view.leadingAnchor, constant: frameInView.minX - listFrame.minX),
-            snapshot.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: frameInView.midY - view.safeAreaLayoutGuide.layoutFrame.minY),
-            snapshot.widthAnchor.constraint(equalToConstant: frameInView.width),
-            snapshot.heightAnchor.constraint(equalToConstant: frameInView.height)
-        ])
-        slidingListHeader = snapshot
-        view.layoutIfNeeded()
-    }
-
-    private func nativeListTitle(in bar: UINavigationBar) -> UIView? {
-        var pending = bar.subviews
-        while let candidate = pending.popLast() {
-            if candidate.accessibilityLabel == listTitleText, !candidate.bounds.isEmpty {
-                return candidate
-            }
-            pending.append(contentsOf: candidate.subviews)
-        }
-        return nil
-    }
-
-    private func updateSidebarButtonVisibility() {
-        guard let bar = navigationController?.navigationBar else { return }
-        let buttons = sidebarButtonViews(in: bar)
-        let hidden = detailIsExpanded || sidebarButtonIsSliding
-        buttons.leading?.isHidden = hidden
-        buttons.platter?.isHidden = hidden
-    }
-
-    private func sidebarButtonViews(in bar: UINavigationBar) -> (leading: UIView?, platter: UIView?) {
-        // UIKit draws the button content and its glass in separate views.
-        var pending = bar.subviews
-        var buttons: [UIView] = []
-        while let candidate = pending.popLast() {
-            if String(describing: type(of: candidate)) == "UIPlatformGlassInteractionView" {
-                buttons.append(candidate)
-            } else {
-                pending.append(contentsOf: candidate.subviews)
-            }
-        }
-
-        guard let leadingButton = buttons.first(where: {
-            bar.convert($0.bounds, from: $0).midX < bar.bounds.midX
-        }) else { return (nil, nil) }
-        guard buttons.count == 1 else { return (leadingButton, nil) }
-
-        var ancestor = leadingButton.superview
-        while let parent = ancestor, parent !== bar {
-            if String(describing: type(of: parent)) == "NavigationBarPlatterContainer" {
-                return (leadingButton, parent)
-            }
-            ancestor = parent.superview
-        }
-        return (leadingButton, nil)
     }
 
     private func setDetailExpanded(_ expanded: Bool) {
         guard expanded != detailIsExpanded else { return }
         detailIsExpanded = expanded
-        updateSidebarButtonVisibility()
         splitLeading.constant = expanded ? -(fixedListWidth ?? 0) : 0
         updateDetailSizeButton()
     }
@@ -386,22 +292,17 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private func clearConversation() {
         list.clearSelection()
         conversationIsSelected = false
-        detailBar.alpha = 0
+        detail.navigationController?.navigationBar.alpha = 0
         detailPreview.alpha = 0
         separator.alpha = 0
-        navigationItem.rightBarButtonItem = nil
-        sidebarButtonIsSliding = false
-        slidingListHeader?.removeFromSuperview()
-        slidingListHeader = nil
-        navigationItem.title = listTitleText
+        detail.navigationItem.rightBarButtonItem = nil
         setDetailExpanded(false)
-        updateSidebarButtonVisibility()
         split.preferredPrimaryColumnWidthFraction = 1
         releaseListWidth()
     }
 
     private func hideDetail() {
-        detailBar.isHidden = true
+        detail.navigationItem.title = nil
         detailPreview.isHidden = true
         separator.isHidden = true
     }
