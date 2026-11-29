@@ -16,6 +16,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private let detailTitle = UILabel()
     private let detailPreview = UILabel()
     private var detail: UIViewController?
+    private var pendingConversation: String?
+    private var sidebarTransition: UUID?
     private var detailTitleConstraints: [NSLayoutConstraint] = []
     private var hasAppeared = false
 
@@ -57,7 +59,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
         list.onSelectionChange = { [weak self] title in
             if let title {
-                self?.showConversation(title)
+                self?.selectConversation(title)
             } else {
                 self?.closeConversation()
             }
@@ -78,9 +80,21 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
         animator: any UITabBarController.Sidebar.Animating
     ) {
+        let transition = UUID()
+        sidebarTransition = transition
         animator.addAnimations { [weak self] in
-            guard !sidebar.isHidden else { return }
-            self?.clearConversation()
+            guard let self, !sidebar.isHidden else { return }
+            clearConversation()
+            if pendingConversation == nil {
+                list.clearSelection()
+            }
+        }
+        animator.addCompletion { [weak self] in
+            guard let self, sidebarTransition == transition else { return }
+            sidebarTransition = nil
+            guard sidebar.isHidden, let title = pendingConversation else { return }
+            pendingConversation = nil
+            showConversation(title)
         }
     }
 
@@ -103,8 +117,18 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         NSLayoutConstraint.activate(detailTitleConstraints)
     }
 
+    private func selectConversation(_ title: String) {
+        if let sidebar = tabBarController?.sidebar, sidebarTransition != nil || !sidebar.isHidden {
+            pendingConversation = title
+            if !sidebar.isHidden {
+                sidebar.isHidden = true
+            }
+            return
+        }
+        showConversation(title)
+    }
+
     private func showConversation(_ title: String) {
-        tabBarController?.sidebar.isHidden = true
         detailTitle.text = title
         detailPreview.text = "\(title)のプレビュー"
         guard detail == nil else { return }
@@ -123,15 +147,27 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         ]
 
         let conversation = makeDetail()
+        detailTitle.alpha = 0
+        conversation.view.alpha = 0
         addChild(conversation)
         separator.isHidden = false
         columns.addArrangedSubview(conversation.view)
         conversation.view.widthAnchor.constraint(equalTo: columns.widthAnchor, multiplier: 0.58).isActive = true
         conversation.didMove(toParent: self)
         detail = conversation
+
+        // Lay out the shared navigation bar before revealing either detail label.
+        navigationController?.view.layoutIfNeeded()
+        alignDetailTitle()
+        navigationController?.view.layoutIfNeeded()
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.detailTitle.alpha = 1
+            conversation.view.alpha = 1
+        }
     }
 
     private func closeConversation() {
+        pendingConversation = nil
         clearConversation()
         tabBarController?.sidebar.isHidden = false
     }
