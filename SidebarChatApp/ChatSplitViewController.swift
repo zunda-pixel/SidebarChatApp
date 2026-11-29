@@ -121,12 +121,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         navigationItem.centerItemGroups = [
             UIBarButtonItemGroup(barButtonItems: [titleItem], representativeItem: nil)
         ]
-        let closeButton = UIBarButtonItem(
-            systemItem: .close,
-            primaryAction: UIAction { [weak self] _ in self?.closeConversation() }
-        )
-        closeButton.accessibilityLabel = "会話を閉じる"
-        navigationItem.rightBarButtonItem = closeButton
 
         let conversation = makeDetail()
         addChild(conversation)
@@ -153,7 +147,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         self.detail = nil
         navigationItem.centerItemGroups = []
         detailTitle.removeFromSuperview()
-        navigationItem.rightBarButtonItem = nil
         list.clearSelection()
     }
 
