@@ -65,8 +65,11 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         paneBarAppearance.configureWithOpaqueBackground()
         paneBarAppearance.backgroundColor = conversationPaneBackground
         paneBarAppearance.shadowColor = .clear
-        primary.navigationBar.standardAppearance = paneBarAppearance
-        primary.navigationBar.scrollEdgeAppearance = paneBarAppearance
+        let listBarAppearance = UINavigationBarAppearance()
+        listBarAppearance.configureWithTransparentBackground()
+        primary.navigationBar.isTranslucent = true
+        primary.navigationBar.standardAppearance = listBarAppearance
+        primary.navigationBar.scrollEdgeAppearance = listBarAppearance
         split.setViewController(primary, for: .primary)
 
         configureDetail()
@@ -91,7 +94,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         NSLayoutConstraint.activate([
             list.view.leadingAnchor.constraint(equalTo: listColumn.view.leadingAnchor),
             list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor),
-            list.view.topAnchor.constraint(equalTo: listColumn.view.safeAreaLayoutGuide.topAnchor),
+            list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
             list.view.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
         list.didMove(toParent: listColumn)
@@ -455,6 +458,31 @@ private final class ConversationTransitionControl: UIControl {
     }
 }
 
+private final class ConversationTitleCell: UITableViewCell {
+    let titleLabel = UILabel()
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        titleLabel.font = .preferredFont(forTextStyle: .body)
+        titleLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(titleLabel)
+        NSLayoutConstraint.activate([
+            titleLabel.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
+            titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
+        ])
+        isAccessibilityElement = true
+        accessibilityTraits = .staticText
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
 private final class ChatListViewController: UITableViewController {
     private let chats = (1...20).map { "サンプルチャット \($0)" }
     private(set) var selectedRow: IndexPath?
@@ -494,8 +522,9 @@ private final class ChatListViewController: UITableViewController {
             controller.updateRowHeight()
         }
         tableView.contentInsetAdjustmentBehavior = .never
+        tableView.topEdgeEffect.style = .soft
         tableView.backgroundColor = conversationPaneBackground
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Chat")
+        tableView.register(ConversationTitleCell.self, forCellReuseIdentifier: "Chat")
     }
 
     private func updateRowHeight() {
@@ -506,6 +535,13 @@ private final class ChatListViewController: UITableViewController {
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
+        let topInset = view.safeAreaInsets.top
+        if tableView.contentInset.top != topInset {
+            let offset = tableView.contentOffset.y + tableView.contentInset.top
+            tableView.contentInset.top = topInset
+            tableView.contentOffset.y = offset - topInset
+            tableView.verticalScrollIndicatorInsets.top = topInset
+        }
         tableView.contentInset.bottom = view.safeAreaInsets.bottom
     }
 
@@ -515,10 +551,9 @@ private final class ChatListViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "Chat", for: indexPath)
-        var content = cell.defaultContentConfiguration()
-        content.text = chats[indexPath.row]
-        content.textProperties.numberOfLines = 1
-        cell.contentConfiguration = content
+        let title = chats[indexPath.row]
+        (cell as? ConversationTitleCell)?.titleLabel.text = title
+        cell.accessibilityLabel = title
         cell.selectionStyle = .none
         cell.automaticallyUpdatesBackgroundConfiguration = false
         updateSelection(of: cell, at: indexPath)

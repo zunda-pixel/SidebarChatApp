@@ -35,6 +35,24 @@ def source_rules(root):
     require(not failures, "\n".join(failures))
 
 
+def verify_soft_edge_screenshot(path):
+    # The final digit of chat 1 is to the right of the navigation title.
+    # Check local contrast at the title's height to detect a fully hidden row label.
+    width, height = 950, 668
+    pixels = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(path), "-vf", f"scale={width}:{height},format=gray",
+        "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+    ], timeout=15)
+    require(len(pixels) == width * height, "Expected one screenshot frame")
+    contrast = max(
+        max(pixels[y * width + 165:y * width + 177])
+        - min(pixels[y * width + 149:y * width + 162])
+        for y in range(48, 67)
+    )
+    require(contrast >= 16, "Chat 1 text is missing behind the navigation title")
+    print("Chat 1 text is visible behind the navigation title.")
+
+
 class Journey:
     def __init__(self, device, output, settle):
         self.device = device
@@ -155,10 +173,13 @@ def main():
     parser.add_argument("--device", help="Booted iPhone Duo simulator UDID with the app open")
     parser.add_argument("--output", type=Path, default=Path("/tmp/sidebar-chat-verification"))
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
     parser.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
     args = parser.parse_args()
     source_rules(args.source_root)
+    if args.soft_edge_screenshot:
+        verify_soft_edge_screenshot(args.soft_edge_screenshot)
     if args.device:
         require(args.settle >= 0, "--settle must be non-negative")
         journey = Journey(args.device, args.output.resolve(), args.settle)
