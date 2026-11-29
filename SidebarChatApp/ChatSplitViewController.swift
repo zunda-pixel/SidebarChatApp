@@ -9,7 +9,7 @@ final class ChatNavigationBar: UINavigationBar {
     }
 }
 
-final class ChatSplitViewController: UIViewController {
+final class ChatSplitViewController: UIViewController, UITabBarController.Sidebar.Delegate {
     private let columns = UIStackView()
     private let separator = UIView()
     private let list = ChatListViewController()
@@ -68,7 +68,20 @@ final class ChatSplitViewController: UIViewController {
         super.viewDidAppear(animated)
         guard !hasAppeared else { return }
         hasAppeared = true
-        tabBarController?.sidebar.isHidden = true
+        guard let sidebar = tabBarController?.sidebar else { return }
+        sidebar.isHidden = true
+        sidebar.delegate = self
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
+        animator: any UITabBarController.Sidebar.Animating
+    ) {
+        animator.addCompletion { [weak self] in
+            guard !sidebar.isHidden else { return }
+            self?.closeConversation()
+        }
     }
 
     override func viewDidLayoutSubviews() {
