@@ -78,9 +78,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
         animator: any UITabBarController.Sidebar.Animating
     ) {
-        animator.addCompletion { [weak self] in
+        animator.addAnimations { [weak self] in
             guard !sidebar.isHidden else { return }
-            self?.closeConversation()
+            self?.clearConversation()
         }
     }
 
@@ -138,6 +138,11 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func closeConversation() {
+        clearConversation()
+        tabBarController?.sidebar.isHidden = false
+    }
+
+    private func clearConversation() {
         guard let detail else { return }
         NSLayoutConstraint.deactivate(detailTitleConstraints)
         detailTitleConstraints.removeAll()
@@ -150,7 +155,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detailTitle.removeFromSuperview()
         navigationItem.rightBarButtonItem = nil
         list.clearSelection()
-        tabBarController?.sidebar.isHidden = false
     }
 
     private func makeDetail() -> UIViewController {
