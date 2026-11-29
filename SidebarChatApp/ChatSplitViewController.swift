@@ -15,7 +15,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private var detailTitleConstraints: [NSLayoutConstraint] = []
     private var separatorPosition: NSLayoutConstraint?
     private var hasAppeared = false
-
+    private lazy var transitionControl = ConversationTransitionControl(chat: self)
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
@@ -94,11 +94,34 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if let window = view.window {
+            transitionControl.frame = window.bounds
+            transitionControl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            window.addSubview(transitionControl)
+        }
         guard !hasAppeared else { return }
         hasAppeared = true
         guard let sidebar = tabBarController?.sidebar else { return }
         sidebar.isHidden = true
         sidebar.delegate = self
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        transitionControl.removeFromSuperview()
+    }
+
+    fileprivate func canCancelSelection(at point: CGPoint, in window: UIWindow) -> Bool {
+        guard sidebarTransition != nil, tabBarController?.sidebar.isHidden == true else { return false }
+
+        let listLayer = list.view.layer.presentation() ?? list.view.layer
+        let windowLayer = window.layer.presentation() ?? window.layer
+        let location = listLayer.convert(point, from: windowLayer)
+        return listLayer.bounds.contains(location) && list.isSelectedRow(at: location)
+    }
+
+    fileprivate func cancelConversationSelection() {
+        closeConversation()
     }
 
     func tabBarController(
@@ -246,10 +269,36 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 }
 
+private final class ConversationTransitionControl: UIControl {
+    private weak var chat: ChatSplitViewController?
+
+    init(chat: ChatSplitViewController) {
+        self.chat = chat
+        super.init(frame: .zero)
+        isAccessibilityElement = false
+        addAction(UIAction { [weak chat] _ in chat?.cancelConversationSelection() }, for: .touchUpInside)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard let window else { return false }
+        return chat?.canCancelSelection(at: convert(point, to: window), in: window) == true
+    }
+}
+
 private final class ChatListViewController: UITableViewController {
     private let chats = (1...20).map { "サンプルチャット \($0)" }
     private var selectedRow: IndexPath?
     var onSelectionChange: ((String?) -> Void)?
+
+    func isSelectedRow(at location: CGPoint) -> Bool {
+        guard let selectedRow else { return false }
+        return tableView.indexPathForRow(at: location) == selectedRow
+    }
 
     func clearSelection() {
         setSelectedRow(nil)
