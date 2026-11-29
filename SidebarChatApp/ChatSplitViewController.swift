@@ -1,9 +1,16 @@
 import UIKit
 
-final class ChatSplitViewController: UIViewController {
+final class ChatSplitViewController: UIViewController, UITabBarController.Sidebar.Delegate {
     private let columns = UIStackView()
     private let separator = UIView()
     private let list = ChatListViewController()
+    private let listItem = UINavigationItem(title: "会話一覧")
+    private lazy var sidebarButton = UIBarButtonItem(
+        image: UIImage(systemName: "sidebar.left"),
+        primaryAction: UIAction { [weak self] _ in
+            self?.tabBarController?.sidebar.isHidden = false
+        }
+    )
     private var detail: UINavigationController?
     private var hasAppeared = false
 
@@ -43,14 +50,7 @@ final class ChatSplitViewController: UIViewController {
         ])
         list.didMove(toParent: self)
 
-        let sidebarButton = UIBarButtonItem(
-            image: UIImage(systemName: "sidebar.left"),
-            primaryAction: UIAction { [weak self] _ in
-                self?.tabBarController?.sidebar.isHidden.toggle()
-            }
-        )
-        sidebarButton.accessibilityLabel = "サイドバーの表示を切り替える"
-        let listItem = UINavigationItem(title: "会話一覧")
+        sidebarButton.accessibilityLabel = "サイドバーを開く"
         listItem.leftBarButtonItem = sidebarButton
         listBar.items = [listItem]
 
@@ -67,7 +67,21 @@ final class ChatSplitViewController: UIViewController {
         super.viewDidAppear(animated)
         guard !hasAppeared else { return }
         hasAppeared = true
-        tabBarController?.sidebar.isHidden = true
+        guard let sidebar = tabBarController?.sidebar else { return }
+        sidebar.delegate = self
+        sidebar.isHidden = true
+        listItem.leftBarButtonItem = sidebar.isHidden ? sidebarButton : nil
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
+        animator: any UITabBarController.Sidebar.Animating
+    ) {
+        animator.addCompletion { [weak self] in
+            guard let self else { return }
+            listItem.leftBarButtonItem = sidebar.isHidden ? sidebarButton : nil
+        }
     }
 
     private func showConversation(_ title: String) {
