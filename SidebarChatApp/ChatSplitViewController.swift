@@ -1,15 +1,6 @@
 import UIKit
 import UIKitCorePrivate
 
-final class ChatNavigationBar: UINavigationBar {
-    var didLayout: (() -> Void)?
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        didLayout?()
-    }
-}
-
 final class ChatSplitViewController: UIViewController, UITabBarController.Sidebar.Delegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
@@ -29,9 +20,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         view.backgroundColor = .systemBackground
         navigationItem.title = "会話一覧"
         navigationItem.style = .editor
-        (navigationController?.navigationBar as? ChatNavigationBar)?.didLayout = { [weak self] in
-            self?.alignDetailTitle()
-        }
 
         split.preferredSplitBehavior = .tile
         split.preferredDisplayMode = .oneBesideSecondary
@@ -135,17 +123,16 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func alignDetailTitle() {
-        guard let detail, let navigationView = navigationController?.view,
-              detailTitle.isDescendant(of: navigationView),
-              detail.view.isDescendant(of: navigationView),
+        guard let detail, detail.view.isDescendant(of: view),
               detailTitleConstraints.isEmpty else { return }
-
         let margins = detail.view.layoutMarginsGuide
         detailTitleConstraints = [
+            detailTitle.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: -34),
             detailTitle.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
             detailTitle.trailingAnchor.constraint(lessThanOrEqualTo: margins.trailingAnchor)
         ]
         NSLayoutConstraint.activate(detailTitleConstraints)
+
         let position = separator.trailingAnchor.constraint(equalTo: detail.view.leadingAnchor)
         position.isActive = true
         separatorPosition = position
@@ -180,15 +167,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detailTitle.adjustsFontForContentSizeCategory = true
         detailTitle.accessibilityTraits.insert(.header)
         detailTitle.translatesAutoresizingMaskIntoConstraints = false
-        let titleContent = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 40))
-        titleContent.addSubview(detailTitle)
-        detailTitle.centerYAnchor.constraint(equalTo: titleContent.centerYAnchor).isActive = true
-        let titleItem = UIBarButtonItem(customView: titleContent)
-        titleItem.hidesSharedBackground = true
-        navigationItem.centerItemGroups = [
-            UIBarButtonItemGroup(barButtonItems: [titleItem], representativeItem: nil)
-        ]
-
+        view.addSubview(detailTitle)
         let conversation = makeDetail()
         let secondary = UINavigationController(rootViewController: conversation)
         secondary.setNavigationBarHidden(true, animated: false)
@@ -206,6 +185,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         split.didMove(toParent: self)
         attachList(to: listColumn)
         detail = conversation
+        split.view.layoutIfNeeded()
+        alignDetailTitle()
     }
 
     private func closeConversation() {
@@ -228,7 +209,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         split.removeFromParent()
         split.setViewController(nil, for: .secondary)
         self.detail = nil
-        navigationItem.centerItemGroups = []
         detailTitle.removeFromSuperview()
     }
 
