@@ -7,7 +7,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private let separator = UIView()
     private let list = ChatListViewController()
     private let listTitleText = "会話一覧"
-    private let detailTitle = UILabel()
+    private let detailBar = UINavigationBar()
+    private let detailNavigationItem = UINavigationItem()
+    private var detailBarHeight: NSLayoutConstraint?
     private let detailPreview = UILabel()
     private let detail = UIViewController()
     private var detailIsExpanded = false
@@ -22,7 +24,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private var conversationIsSelected = false
     private var pendingConversation: String?
     private var sidebarTransition: UUID?
-    private var detailTitleConstraints: [NSLayoutConstraint] = []
     private var separatorPosition: NSLayoutConstraint?
     private var hasAppeared = false
     private lazy var transitionControl = ConversationTransitionControl(chat: self)
@@ -76,12 +77,18 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         ])
         list.didMove(toParent: listColumn)
 
-        detailTitle.font = .preferredFont(forTextStyle: .headline)
-        detailTitle.adjustsFontForContentSizeCategory = true
-        detailTitle.accessibilityTraits.insert(.header)
-        detailTitle.translatesAutoresizingMaskIntoConstraints = false
-        detailTitle.isHidden = true
-        view.addSubview(detailTitle)
+        let detailBarAppearance = UINavigationBarAppearance()
+        detailBarAppearance.configureWithTransparentBackground()
+        detailBar.standardAppearance = detailBarAppearance
+        detailBar.scrollEdgeAppearance = detailBarAppearance
+        detailBar.compactAppearance = detailBarAppearance
+        detailNavigationItem.style = .editor
+        detailNavigationItem.titleAlignment = .leading
+        detailBar.items = [detailNavigationItem]
+        detailBar.isHidden = true
+        detailBar.isUserInteractionEnabled = false
+        detailBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(detailBar)
 
         separator.backgroundColor = .opaqueSeparator
         separator.isUserInteractionEnabled = false
@@ -173,20 +180,30 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        alignDetailTitle()
+        alignDetailBar()
         alignSeparator()
         updateSidebarButtonVisibility()
     }
 
-    private func alignDetailTitle() {
-        guard detail.view.isDescendant(of: view), detailTitleConstraints.isEmpty else { return }
-        detailTitleConstraints = [
-            detailTitle.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: -34),
-            detailTitle.leadingAnchor.constraint(equalTo: detail.view.layoutMarginsGuide.leadingAnchor),
-            detailTitle.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -20)
-        ]
-        NSLayoutConstraint.activate(detailTitleConstraints)
-        detailPreview.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40).isActive = true
+    private func alignDetailBar() {
+        guard list.view.isDescendant(of: view), detail.view.isDescendant(of: view) else { return }
+        let height = navigationController?.navigationBar.bounds.height ?? 0
+        if let detailBarHeight {
+            if height > 0, detailBarHeight.constant != height {
+                detailBarHeight.constant = height
+            }
+            return
+        }
+
+        let heightConstraint = detailBar.heightAnchor.constraint(equalToConstant: height > 0 ? height : 58)
+        NSLayoutConstraint.activate([
+            heightConstraint,
+            detailBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            detailBar.leadingAnchor.constraint(equalTo: list.view.trailingAnchor, constant: 20),
+            detailBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            detailPreview.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40)
+        ])
+        detailBarHeight = heightConstraint
     }
 
     private func alignSeparator() {
@@ -218,18 +235,18 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func showConversation(_ title: String) {
-        detailTitle.text = title
+        detailNavigationItem.title = title
         detailPreview.text = "\(title)のプレビュー"
         conversationIsSelected = true
-        detailTitle.isHidden = false
+        detailBar.isHidden = false
         detailPreview.isHidden = false
-        detailTitle.alpha = 1
+        detailBar.alpha = 1
         detailPreview.alpha = 1
         separator.isHidden = false
         separator.alpha = 1
         navigationItem.rightBarButtonItem = detailSizeButton
         split.preferredPrimaryColumnWidthFraction = 0.42
-        alignDetailTitle()
+        alignDetailBar()
         alignSeparator()
     }
 
@@ -281,7 +298,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         view.addSubview(snapshot)
         NSLayoutConstraint.activate([
             snapshot.leadingAnchor.constraint(equalTo: list.view.leadingAnchor, constant: frameInView.minX - listFrame.minX),
-            snapshot.centerYAnchor.constraint(equalTo: detailTitle.centerYAnchor, constant: frameInView.midY - detailTitle.center.y),
+            snapshot.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: frameInView.midY - view.safeAreaLayoutGuide.layoutFrame.minY),
             snapshot.widthAnchor.constraint(equalToConstant: frameInView.width),
             snapshot.heightAnchor.constraint(equalToConstant: frameInView.height)
         ])
@@ -369,7 +386,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private func clearConversation() {
         list.clearSelection()
         conversationIsSelected = false
-        detailTitle.alpha = 0
+        detailBar.alpha = 0
         detailPreview.alpha = 0
         separator.alpha = 0
         navigationItem.rightBarButtonItem = nil
@@ -384,7 +401,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func hideDetail() {
-        detailTitle.isHidden = true
+        detailBar.isHidden = true
         detailPreview.isHidden = true
         separator.isHidden = true
     }
