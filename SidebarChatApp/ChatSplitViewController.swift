@@ -4,7 +4,9 @@ final class ChatSplitViewController: UIViewController {
     private let columns = UIStackView()
     private let separator = UIView()
     private let list = ChatListViewController()
-    private var detail: UINavigationController?
+    private let detailTitle = UILabel()
+    private let detailPreview = UILabel()
+    private var detail: UIViewController?
     private var hasAppeared = false
 
     override func viewDidLoad() {
@@ -46,21 +48,31 @@ final class ChatSplitViewController: UIViewController {
 
     private func showConversation(_ title: String) {
         tabBarController?.sidebar.isHidden = true
-        let conversation = makeDetail(title: title)
-        if let detail {
-            detail.setViewControllers([conversation], animated: false)
-            return
-        }
+        detailTitle.text = title
+        detailPreview.text = "\(title)のプレビュー"
+        guard detail == nil else { return }
 
-        let navigation = UINavigationController(rootViewController: conversation)
-        addChild(navigation)
+        detailTitle.font = .preferredFont(forTextStyle: .headline)
+        detailTitle.adjustsFontForContentSizeCategory = true
+        detailTitle.accessibilityTraits.insert(.header)
+        navigationItem.centerItemGroups = [
+            UIBarButtonItemGroup(barButtonItems: [UIBarButtonItem(customView: detailTitle)], representativeItem: nil)
+        ]
+        let closeButton = UIBarButtonItem(
+            systemItem: .close,
+            primaryAction: UIAction { [weak self] _ in self?.closeConversation() }
+        )
+        closeButton.accessibilityLabel = "会話を閉じる"
+        navigationItem.rightBarButtonItem = closeButton
 
+        let conversation = makeDetail()
+        addChild(conversation)
         separator.backgroundColor = .separator
         columns.addArrangedSubview(separator)
-        columns.addArrangedSubview(navigation.view)
-        navigation.view.widthAnchor.constraint(equalTo: columns.widthAnchor, multiplier: 0.58).isActive = true
-        navigation.didMove(toParent: self)
-        detail = navigation
+        columns.addArrangedSubview(conversation.view)
+        conversation.view.widthAnchor.constraint(equalTo: columns.widthAnchor, multiplier: 0.58).isActive = true
+        conversation.didMove(toParent: self)
+        detail = conversation
     }
 
     private func closeConversation() {
@@ -70,36 +82,30 @@ final class ChatSplitViewController: UIViewController {
         detail.view.removeFromSuperview()
         detail.removeFromParent()
         self.detail = nil
+        navigationItem.centerItemGroups = []
+        navigationItem.rightBarButtonItem = nil
         list.clearSelection()
         tabBarController?.sidebar.isHidden = false
     }
 
-    private func makeDetail(title: String) -> UIViewController {
+    private func makeDetail() -> UIViewController {
         let detail = UIViewController()
-        detail.title = title
-        detail.navigationItem.rightBarButtonItem = UIBarButtonItem(
-            systemItem: .close,
-            primaryAction: UIAction { [weak self] _ in self?.closeConversation() }
-        )
-        detail.navigationItem.rightBarButtonItem?.accessibilityLabel = "会話を閉じる"
         detail.view.backgroundColor = .systemBackground
 
-        let label = UILabel()
-        label.text = "\(title)のプレビュー"
-        label.font = .preferredFont(forTextStyle: .body)
-        label.adjustsFontForContentSizeCategory = true
-        label.textColor = .secondaryLabel
-        label.textAlignment = .center
-        label.numberOfLines = 0
-        label.translatesAutoresizingMaskIntoConstraints = false
-        detail.view.addSubview(label)
+        detailPreview.font = .preferredFont(forTextStyle: .body)
+        detailPreview.adjustsFontForContentSizeCategory = true
+        detailPreview.textColor = .secondaryLabel
+        detailPreview.textAlignment = .center
+        detailPreview.numberOfLines = 0
+        detailPreview.translatesAutoresizingMaskIntoConstraints = false
+        detail.view.addSubview(detailPreview)
 
         let safeArea = detail.view.safeAreaLayoutGuide
         let margins = detail.view.layoutMarginsGuide
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
-            label.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
-            label.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
+            detailPreview.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            detailPreview.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            detailPreview.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
         ])
         return detail
     }
