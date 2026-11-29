@@ -16,6 +16,7 @@ final class ChatSplitViewController: UIViewController {
     private let detailTitle = UILabel()
     private let detailPreview = UILabel()
     private var detail: UIViewController?
+    private var detailTitleConstraints: [NSLayoutConstraint] = []
     private var hasAppeared = false
 
     override func viewDidLoad() {
@@ -76,26 +77,32 @@ final class ChatSplitViewController: UIViewController {
     }
 
     private func alignDetailTitle() {
-        guard let detail, let titleContainer = detailTitle.superview else { return }
+        guard let detail, let navigationView = navigationController?.view,
+              detailTitle.isDescendant(of: navigationView),
+              detail.view.isDescendant(of: navigationView),
+              detailTitleConstraints.isEmpty else { return }
 
-        // Keep the navigation bar's vertical alignment and follow the detail pane horizontally.
-        let leadingMargin = detail.view.layoutMarginsGuide.layoutFrame.minX
-        let titleLeading = detail.view.convert(CGPoint(x: leadingMargin, y: 0), to: titleContainer).x
-        let untransformedLeading = detailTitle.center.x - detailTitle.bounds.width / 2
-        detailTitle.transform = CGAffineTransform(translationX: titleLeading - untransformedLeading, y: 0)
+        let margins = detail.view.layoutMarginsGuide
+        detailTitleConstraints = [
+            detailTitle.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            detailTitle.trailingAnchor.constraint(lessThanOrEqualTo: margins.trailingAnchor)
+        ]
+        NSLayoutConstraint.activate(detailTitleConstraints)
     }
 
     private func showConversation(_ title: String) {
         tabBarController?.sidebar.isHidden = true
         detailTitle.text = title
         detailPreview.text = "\(title)のプレビュー"
-        view.setNeedsLayout()
         guard detail == nil else { return }
 
         detailTitle.font = .preferredFont(forTextStyle: .headline)
         detailTitle.adjustsFontForContentSizeCategory = true
         detailTitle.accessibilityTraits.insert(.header)
-        let titleContent = UIStackView(arrangedSubviews: [detailTitle])
+        detailTitle.translatesAutoresizingMaskIntoConstraints = false
+        let titleContent = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 40))
+        titleContent.addSubview(detailTitle)
+        detailTitle.centerYAnchor.constraint(equalTo: titleContent.centerYAnchor).isActive = true
         let titleItem = UIBarButtonItem(customView: titleContent)
         titleItem.hidesSharedBackground = true
         navigationItem.centerItemGroups = [
@@ -119,13 +126,15 @@ final class ChatSplitViewController: UIViewController {
 
     private func closeConversation() {
         guard let detail else { return }
+        NSLayoutConstraint.deactivate(detailTitleConstraints)
+        detailTitleConstraints.removeAll()
         detail.willMove(toParent: nil)
         separator.isHidden = true
         detail.view.removeFromSuperview()
         detail.removeFromParent()
         self.detail = nil
         navigationItem.centerItemGroups = []
-        detailTitle.transform = .identity
+        detailTitle.removeFromSuperview()
         navigationItem.rightBarButtonItem = nil
         list.clearSelection()
         tabBarController?.sidebar.isHidden = false
