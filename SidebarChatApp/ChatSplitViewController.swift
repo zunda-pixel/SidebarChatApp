@@ -487,9 +487,21 @@ private final class ChatListViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.estimatedRowHeight = 0
+        updateRowHeight()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+            (controller: ChatListViewController, _) in
+            controller.updateRowHeight()
+        }
         tableView.contentInsetAdjustmentBehavior = .never
         tableView.backgroundColor = conversationPaneBackground
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Chat")
+    }
+
+    private func updateRowHeight() {
+        tableView.rowHeight = ceil(UIFontMetrics(forTextStyle: .body).scaledValue(
+            for: 53, compatibleWith: traitCollection
+        ))
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -505,6 +517,7 @@ private final class ChatListViewController: UITableViewController {
         let cell = tableView.dequeueReusableCell(withIdentifier: "Chat", for: indexPath)
         var content = cell.defaultContentConfiguration()
         content.text = chats[indexPath.row]
+        content.textProperties.numberOfLines = 1
         cell.contentConfiguration = content
         cell.selectionStyle = .none
         cell.automaticallyUpdatesBackgroundConfiguration = false

@@ -103,6 +103,31 @@ class Journey:
                     "The preview must fit in the detail pane")
         return button
 
+    def verify_scrolled_rows(self):
+        chat = "サンプルチャット 14"
+
+        def layout(entries, selected):
+            rows = [self.element(entries, f"サンプルチャット {number}", "StaticText")
+                    for number in range(12, 19)]
+            headings = {item.get("label") for item in entries if item["role"] == "Heading"}
+            require((chat in headings) == selected, "Expected the conversation selection to change")
+            require(max(row["height"] for row in rows) - min(row["height"] for row in rows) <= 1,
+                    f"Scrolled rows have different heights: {[row['height'] for row in rows]}")
+            return rows
+
+        row = self.wait("rows-start", lambda entries: self.element(entries, CHAT, "StaticText"))
+        x = row["x"] + row["width"] / 2
+        self.run("swipe", f"{x},590", f"{x},195", "--duration", "0.25")
+        time.sleep(max(1, self.settle))
+        before = self.wait("rows-scrolled", lambda entries: layout(entries, False))
+        self.tap(before[2])
+        selected = self.wait("rows-selected", lambda entries: layout(entries, True))
+        self.tap(selected[2])
+        cleared = self.wait("rows-cleared", lambda entries: layout(entries, False))
+        for state, rows in (("selected", selected), ("cleared", cleared)):
+            require(all(abs(old["y"] - new["y"]) <= 1 for old, new in zip(before, rows)),
+                    f"Scrolled rows shifted after the conversation was {state}")
+
     def exercise(self):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))
         self.tap(row)
@@ -121,6 +146,7 @@ class Journey:
             self.wait(f"07-reselected-{repeat}", self.detail)
         self.tap(self.wait("08-toggle", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
         self.wait("09-sidebar-clears-selection", lambda entries: self.list_only(entries, True))
+        self.verify_scrolled_rows()
 
 
 def main():
@@ -129,6 +155,7 @@ def main():
     parser.add_argument("--device", help="Booted iPhone Duo simulator UDID with the app open")
     parser.add_argument("--output", type=Path, default=Path("/tmp/sidebar-chat-verification"))
     parser.add_argument("--record", action="store_true")
+    parser.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
     args = parser.parse_args()
     source_rules(args.source_root)
@@ -141,7 +168,10 @@ def main():
                 "record-video", "--fps", "60", "--output", str(journey.output / "transitions.mp4")
             ))
         try:
-            journey.exercise()
+            if args.rows_only:
+                journey.verify_scrolled_rows()
+            else:
+                journey.exercise()
         finally:
             if recording and recording.poll() is None:
                 recording.send_signal(signal.SIGINT)

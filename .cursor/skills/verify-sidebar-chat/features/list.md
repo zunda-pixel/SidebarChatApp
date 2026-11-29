@@ -14,6 +14,14 @@ Run the scripted journey. Use `sim-use describe-ui` for the current aliases and 
 
 Check that only the selected row has a tint, that tint does not transfer to recycled rows, and rows never show arrows. Check that the bottom row is reachable and that text stays below the header with regular spacing. The scrollbar belongs to the right of the vertical toolbar when no detail is shown, with the sidebar both open and closed.
 
+To verify that a scrolled list stays put, start the app at the top of the unselected list and run:
+
+```sh
+python3 tests/verify.py --device "$SIM_USE_DEVICE" --rows-only --settle 5 --record
+```
+
+The test scrolls to the lower rows, selects chat 14 and clears it. It compares the same rows' heights and vertical positions before and after both transitions. Review the recording for transient overlaps or gaps while the panes move.
+
 ## Gotchas
 
 Inspect both screenshots and moving frames. Run in both appearances. In dark mode compare unselected rows, the header and the detail pane with the original detail background.
