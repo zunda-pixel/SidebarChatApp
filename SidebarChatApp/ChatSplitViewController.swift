@@ -70,7 +70,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         list.view.frame = bounds.inset(by: UIEdgeInsets(
             top: parent === self ? insets.top : 0,
             left: 0,
-            bottom: insets.bottom,
+            bottom: 0,
             right: 0
         ))
         list.view.translatesAutoresizingMaskIntoConstraints = false
@@ -80,7 +80,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             list.view.leadingAnchor.constraint(equalTo: parent.view.leadingAnchor),
             list.view.trailingAnchor.constraint(equalTo: parent.view.trailingAnchor),
             list.view.topAnchor.constraint(equalTo: listTop),
-            list.view.bottomAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.bottomAnchor)
+            list.view.bottomAnchor.constraint(equalTo: parent.view.bottomAnchor)
         ])
         list.didMove(toParent: parent)
     }
@@ -266,6 +266,11 @@ private final class ChatListViewController: UITableViewController {
         tableView.contentInsetAdjustmentBehavior = .never
         tableView.backgroundColor = .systemBackground
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Chat")
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        tableView.contentInset.bottom = view.safeAreaInsets.bottom
     }
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
