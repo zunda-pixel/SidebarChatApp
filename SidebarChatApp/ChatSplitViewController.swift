@@ -187,6 +187,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         conversationIsSelected = true
         detailTitle.isHidden = false
         detailPreview.isHidden = false
+        detailTitle.alpha = 1
+        detailPreview.alpha = 1
         separator.isHidden = false
         split.preferredPrimaryColumnWidthFraction = 0.42
         alignDetailTitle()
@@ -206,6 +208,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private func clearConversation() {
         list.clearSelection()
         conversationIsSelected = false
+        detailTitle.alpha = 0
+        detailPreview.alpha = 0
         split.preferredPrimaryColumnWidthFraction = 1
     }
 
