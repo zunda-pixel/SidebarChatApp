@@ -56,10 +56,12 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         ])
 
         list.onSelectionChange = { [weak self] title in
-            if let title {
-                self?.showConversation(title)
-            } else {
-                self?.closeConversation()
+            UIView.performWithoutAnimation {
+                if let title {
+                    self?.showConversation(title)
+                } else {
+                    self?.closeConversation()
+                }
             }
         }
     }
