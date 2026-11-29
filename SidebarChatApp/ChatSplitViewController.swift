@@ -117,14 +117,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     private func updateListSidebarButton() {
         guard let tabBarController else { return }
-        // Reuse UIKit's toggle item and give it to the list column's navigation bar.
-        let selector = NSSelectorFromString("_resolvedSidebarToggleBarButtonItemGroup")
-        var group: UIBarButtonItemGroup?
-        if tabBarController.sidebar.isHidden,
-           let style = visualStyle(of: tabBarController) as? NSObject,
-           style.responds(to: selector) {
-            group = style.perform(selector)?.takeUnretainedValue() as? UIBarButtonItemGroup
-        }
+        let group = tabBarController.sidebar.isHidden
+            ? sidebarToggleBarButtonItemGroup(for: tabBarController)
+            : nil
 
         let item = listColumn.navigationItem
         if item.leadingItemGroups.first !== group {
