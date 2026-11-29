@@ -192,16 +192,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detail = conversation
         alignDetailTitle()
         alignSeparator()
-        view.layoutIfNeeded()
-
-        let detailLeading = conversation.view.convert(conversation.view.bounds, to: view).minX
-        let slideIn = CGAffineTransform(translationX: max(0, view.bounds.maxX - detailLeading), y: 0)
-        detailTitle.transform = slideIn
-        detailPreview.transform = slideIn
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-            self.detailTitle.transform = .identity
-            self.detailPreview.transform = .identity
-        }
     }
 
     private func closeConversation() {
@@ -233,7 +223,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     private func makeDetail() -> UIViewController {
         let detail = UIViewController()
         detail.view.backgroundColor = .systemBackground
-        detail.view.clipsToBounds = true
 
         detailPreview.font = .preferredFont(forTextStyle: .body)
         detailPreview.adjustsFontForContentSizeCategory = true
