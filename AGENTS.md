@@ -1,0 +1,17 @@
+# SidebarChatApp regression rules
+
+Commit each completed fix. Use `sim-use` for simulator or device interaction. Keep changes to UIKit private access in UIKitCorePrivate and call the package from the app. Keep the package pinned to its published tag.
+
+For every user-reported regression, add or extend a check in the same change as the fix. Prefer an automated check of the observable behavior. When automation is impractical, add a reproducible `sim-use` procedure with exact steps, a pass condition, and the evidence to capture. Reproduce the failure before fixing it when possible, then run the new check and the relevant existing checks. Record the rule and its verification method in the table below.
+
+| Rule | Verification |
+| --- | --- |
+| Keep Slow Animations usable. Animate the live panes. Use the standard sidebar button and native navigation titles. | Source checks and recorded transition review |
+| Show one sidebar button. Keep the detail title at the list title's height and at the detail pane's leading edge. Keep preview content inside the detail pane. | Simulator assertions |
+| Rows have no arrows. Highlight only the selected row, including after reuse. Tapping the same row clears selection and opens the sidebar. Opening the sidebar clears selection as it moves. | Simulator assertions and visual review |
+| Opening or closing a conversation moves the panes horizontally. Keep rows clear of the title, scroll position steady, row spacing consistent and the bottom reachable. The divider stays flush with the list edge, reaches the top and leaves with the detail pane. | Recorded transition review |
+| Keep expansion controls in the right vertical toolbar. Slide the list, its title and its sidebar button together without squeezing the list. Keep the detail title with the detail pane. Allow reversing an in-flight toggle and selecting or deselecting during transitions. | Simulator assertions and recorded transition review |
+| Place the list scrollbar to the right of the vertical toolbar in the list-only layout. Match the original detail background across both panes in dark mode. | Visual review |
+| Preserve the visible detail content size during selection. Keep the outgoing detail title visible while it slides out. | Recorded transition review |
+
+Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.

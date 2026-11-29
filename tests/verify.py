@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Check SidebarChatApp source rules and optionally exercise the simulator."""
+import argparse
+import json
+from pathlib import Path
+import re
+import signal
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+CHAT = "サンプルチャット 1"
+PREVIEW = CHAT + "のプレビュー"
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def source_rules(root):
+    rules = {
+        r"\bperformWithoutAnimation\b": "Keep Simulator Slow Animations effective.",
+        r"\bUIPlatformGlassInteractionView\b": "Use the UIKitCorePrivate sidebar button accessor.",
+        r"\b(?:snapshotView|resizableSnapshotView|drawHierarchy)\b": "Animate the live conversation panes.",
+    }
+    sources = sorted((root / "SidebarChatApp").rglob("*.swift"))
+    require(sources, f"No app sources found in {root}")
+    failures = []
+    for path in sources:
+        for number, line in enumerate(path.read_text().splitlines(), 1):
+            for pattern, message in rules.items():
+                if re.search(pattern, line):
+                    failures.append(f"{path}:{number}: {message}")
+    require(not failures, "\n".join(failures))
+
+
+class Journey:
+    def __init__(self, device, output, settle):
+        self.device = device
+        self.output = output
+        self.settle = settle
+        output.mkdir(parents=True, exist_ok=True)
+
+    def command(self, *args):
+        return ["sim-use", *args, "--device", self.device]
+
+    def run(self, *args):
+        return subprocess.check_output(self.command(*args), text=True, timeout=45)
+
+    def wait(self, name, predicate):
+        last_error = ""
+        for _ in range(12):
+            raw = self.run("describe-ui", "--json", "--no-raw")
+            (self.output / f"{name}.json").write_text(raw)
+            try:
+                data = json.loads(raw)["data"]
+                require(data["appPackage"] == "com.example.SidebarChatApp", "Open SidebarChatApp.")
+                return predicate(data["entries"])
+            except RuntimeError as error:
+                last_error = str(error)
+                time.sleep(0.3)
+        raise RuntimeError(f"{name}: {last_error}. See {self.output}")
+
+    @staticmethod
+    def element(entries, label, role=None):
+        matches = [item for item in entries if item.get("label") == label
+                   and (role is None or item["role"] == role)]
+        require(len(matches) == 1, f"Expected one {role or 'element'} labelled {label}, got {len(matches)}")
+        return matches[0]["frame"]
+
+    def tap(self, frame):
+        self.run("tap", "--point", f"{frame['x'] + frame['width']/2},{frame['y'] + frame['height']/2}")
+        time.sleep(self.settle)
+
+    def list_only(self, entries, sidebar):
+        self.element(entries, "会話一覧", "Heading")
+        self.element(entries, "Hide Sidebar" if sidebar else "Toggle sidebar", "Button")
+        require(sum(item.get("label") in ("Hide Sidebar", "Toggle sidebar")
+                    for item in entries) == 1, "Exactly one sidebar button must be visible")
+        require(not any(item.get("label") in (PREVIEW, "会話詳細を拡大", "会話一覧を表示")
+                        or (item.get("label") == CHAT and item["role"] == "Heading")
+                        for item in entries), "Selection must be cleared")
+        return self.element(entries, CHAT, "StaticText")
+
+    def detail(self, entries, expanded=False):
+        title = self.element(entries, CHAT, "Heading")
+        preview = self.element(entries, PREVIEW, "StaticText")
+        button = self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大", "Button")
+        require(button["x"] > preview["x"], "The size button belongs in the right toolbar")
+        require(not any(item["role"] == "Button" and item.get("label") in ("閉じる", "Close")
+                        for item in entries), "The right toolbar must omit the close button")
+        if expanded:
+            require(not any(item.get("label") in ("会話一覧", "Toggle sidebar", "Hide Sidebar")
+                            for item in entries), "The list header and sidebar button must slide away")
+        else:
+            header = self.element(entries, "会話一覧", "Heading")
+            row = self.element(entries, CHAT, "StaticText")
+            edge = row["x"] + row["width"]
+            require(abs(header["y"] - title["y"]) <= 2, "Align both navigation titles vertically")
+            require(edge <= title["x"] <= edge + 32, "Align the detail title to the pane's leading edge")
+            require(preview["x"] >= edge and preview["x"] + preview["width"] <= button["x"],
+                    "The preview must fit in the detail pane")
+        return button
+
+    def exercise(self):
+        row = self.wait("01-list", lambda entries: self.list_only(entries, False))
+        self.tap(row)
+        button = self.wait("02-detail", self.detail)
+        self.tap(button)
+        expanded_button = self.wait("03-expanded", lambda entries: self.detail(entries, True))
+        require(abs(button["x"] - expanded_button["x"]) <= 4, "Keep the size button in place")
+        self.tap(expanded_button)
+        self.wait("04-restored", self.detail)
+        self.run("screenshot", "--output", str(self.output / "detail.png"))
+        for repeat in range(3):
+            row = self.wait(f"05-selected-{repeat}", lambda entries: self.element(entries, CHAT, "StaticText"))
+            self.tap(row)
+            row = self.wait(f"06-cleared-{repeat}", lambda entries: self.list_only(entries, True))
+            self.tap(row)
+            self.wait(f"07-reselected-{repeat}", self.detail)
+        self.tap(self.wait("08-toggle", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
+        self.wait("09-sidebar-clears-selection", lambda entries: self.list_only(entries, True))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-root", type=Path, default=ROOT)
+    parser.add_argument("--device", help="Booted iPhone Duo simulator UDID with the app open")
+    parser.add_argument("--output", type=Path, default=Path("/tmp/sidebar-chat-verification"))
+    parser.add_argument("--record", action="store_true")
+    parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
+    args = parser.parse_args()
+    source_rules(args.source_root)
+    if args.device:
+        require(args.settle >= 0, "--settle must be non-negative")
+        journey = Journey(args.device, args.output.resolve(), args.settle)
+        recording = None
+        if args.record:
+            recording = subprocess.Popen(journey.command(
+                "record-video", "--fps", "60", "--output", str(journey.output / "transitions.mp4")
+            ))
+        try:
+            journey.exercise()
+        finally:
+            if recording and recording.poll() is None:
+                recording.send_signal(signal.SIGINT)
+                recording.wait(timeout=20)
+    print("Verification passed.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error)) from error
