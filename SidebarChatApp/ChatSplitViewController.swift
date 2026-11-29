@@ -1,6 +1,14 @@
 import UIKit
 import UIKitCorePrivate
 
+private let conversationPaneBackground = UIColor { traits in
+    let baseTraits = UITraitCollection(traitsFrom: [
+        traits,
+        UITraitCollection(userInterfaceLevel: .base)
+    ])
+    return UIColor.systemBackground.resolvedColor(with: baseTraits)
+}
+
 final class ChatSplitViewController: UIViewController, UITabBarController.Sidebar.Delegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
@@ -47,16 +55,18 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             split._setShowsSeparators(false)
         }
         let primary = UINavigationController(rootViewController: listColumn)
-        let listBarAppearance = UINavigationBarAppearance()
-        listBarAppearance.configureWithOpaqueBackground()
-        listBarAppearance.backgroundColor = .systemBackground
-        listBarAppearance.shadowColor = .clear
-        primary.navigationBar.standardAppearance = listBarAppearance
-        primary.navigationBar.scrollEdgeAppearance = listBarAppearance
+        let paneBarAppearance = UINavigationBarAppearance()
+        paneBarAppearance.configureWithOpaqueBackground()
+        paneBarAppearance.backgroundColor = conversationPaneBackground
+        paneBarAppearance.shadowColor = .clear
+        primary.navigationBar.standardAppearance = paneBarAppearance
+        primary.navigationBar.scrollEdgeAppearance = paneBarAppearance
         split.setViewController(primary, for: .primary)
 
         configureDetail()
         let secondary = UINavigationController(rootViewController: detail)
+        secondary.navigationBar.standardAppearance = paneBarAppearance
+        secondary.navigationBar.scrollEdgeAppearance = paneBarAppearance
         split.setViewController(secondary, for: .secondary)
 
         addChild(split)
@@ -303,7 +313,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func configureDetail() {
-        detail.view.backgroundColor = .systemBackground
+        detail.view.backgroundColor = conversationPaneBackground
         detail.view.clipsToBounds = true
 
         detailPreview.font = .preferredFont(forTextStyle: .body)
@@ -401,7 +411,7 @@ private final class ChatListViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         tableView.contentInsetAdjustmentBehavior = .never
-        tableView.backgroundColor = .systemBackground
+        tableView.backgroundColor = conversationPaneBackground
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Chat")
     }
 
@@ -420,19 +430,18 @@ private final class ChatListViewController: UITableViewController {
         content.text = chats[indexPath.row]
         cell.contentConfiguration = content
         cell.selectionStyle = .none
-        cell.backgroundColor = .systemBackground
-        if cell.backgroundView == nil {
-            cell.backgroundView = UIView()
-        }
+        cell.automaticallyUpdatesBackgroundConfiguration = false
         updateSelection(of: cell, at: indexPath)
         return cell
     }
 
     private func updateSelection(of cell: UITableViewCell, at indexPath: IndexPath) {
         let isSelected = indexPath == selectedRow
-        cell.backgroundView?.backgroundColor = isSelected
-            ? .systemBlue.withAlphaComponent(0.16)
-            : .systemBackground
+        var background = UIBackgroundConfiguration.clear()
+        if isSelected {
+            background.backgroundColor = .systemBlue.withAlphaComponent(0.16)
+        }
+        cell.backgroundConfiguration = background
         if isSelected {
             cell.accessibilityTraits.insert(.selected)
         } else {
