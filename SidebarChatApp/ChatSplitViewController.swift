@@ -266,6 +266,7 @@ private final class ChatListViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.backgroundColor = .systemBackground
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Chat")
     }
 
@@ -279,10 +280,9 @@ private final class ChatListViewController: UITableViewController {
         content.text = chats[indexPath.row]
         cell.contentConfiguration = content
         cell.selectionStyle = .none
+        cell.backgroundColor = .systemBackground
         if cell.backgroundView == nil {
-            let highlight = UIView()
-            highlight.backgroundColor = .systemBlue.withAlphaComponent(0.16)
-            cell.backgroundView = highlight
+            cell.backgroundView = UIView()
         }
         updateSelection(of: cell, at: indexPath)
         return cell
@@ -290,7 +290,9 @@ private final class ChatListViewController: UITableViewController {
 
     private func updateSelection(of cell: UITableViewCell, at indexPath: IndexPath) {
         let isSelected = indexPath == selectedRow
-        cell.backgroundView?.isHidden = !isSelected
+        cell.backgroundView?.backgroundColor = isSelected
+            ? .systemBlue.withAlphaComponent(0.16)
+            : .systemBackground
         if isSelected {
             cell.accessibilityTraits.insert(.selected)
         } else {
