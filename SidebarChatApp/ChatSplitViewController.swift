@@ -111,6 +111,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detail.removeFromParent()
         self.detail = nil
         list.clearSelection()
+        tabBarController?.sidebar.isHidden = false
     }
 
     private func makeDetail(title: String) -> UIViewController {
