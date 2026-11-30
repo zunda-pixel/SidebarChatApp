@@ -251,6 +251,20 @@ class Journey:
                     "The empty search field must display 検索")
             return field
 
+        self.run("swipe", "180,755", "180,210", "--duration", "0.4")
+
+        def top_search_underlap(entries):
+            field = empty_search(entries)
+            center = field["y"] + field["height"] / 2
+            require(any((item.get("label") or "").startswith("サンプルチャット ")
+                        and item["role"] == "StaticText"
+                        and item["frame"]["y"] <= center < item["frame"]["y"] + item["frame"]["height"]
+                        for item in entries),
+                    "A conversation row must continue behind the top search bar")
+
+        self.wait("portrait-search-underlap", top_search_underlap)
+        self.run("screenshot", "--output", str(self.output / "portrait-search-underlap.png"))
+        self.run("swipe", "180,210", "180,805", "--duration", "0.4")
         self.tap(self.wait("search-field", empty_search))
         self.run("type", "5")
 

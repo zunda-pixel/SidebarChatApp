@@ -3,7 +3,7 @@ import UIKitCorePrivate
 
 final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate {
     private let chat = ChatSplitViewController()
-    private let compactList = ChatListViewController()
+    private let compactList = ChatListViewController(searchAtTop: true)
     private let compactMessages = ChatMessagesViewController()
     private lazy var compactListPane = ChatInputPane(content: compactList, inputBar: compactList.searchField, placement: .top)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
@@ -829,7 +829,7 @@ private final class ChatInputPane: UIViewController {
             addChatInputBar(inputBar, to: view)
             NSLayoutConstraint.activate([
                 inputBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
-                content.view.topAnchor.constraint(equalTo: inputBar.bottomAnchor, constant: 8),
+                content.view.topAnchor.constraint(equalTo: view.topAnchor),
                 content.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
             ])
         case .bottom:
@@ -840,6 +840,15 @@ private final class ChatInputPane: UIViewController {
         content.didMove(toParent: self)
         setContentScrollView(content.view as? UIScrollView, for: .top)
     }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard placement == .top else { return }
+        let topInset = inputBar.frame.maxY + 8 - view.safeAreaLayoutGuide.layoutFrame.minY
+        if content.additionalSafeAreaInsets.top != topInset {
+            content.additionalSafeAreaInsets.top = topInset
+        }
+    }
+
 }
 
 @discardableResult
@@ -876,11 +885,10 @@ private func installChatInputBar(
 }
 
 extension UIScrollView {
-    func reserveBottomSpace(for bar: UIView) {
+    func reserveBottomSpace(for bar: UIView?) {
         let systemInset = adjustedContentInset.bottom - contentInset.bottom
-        let barFrame = convert(bar.bounds, from: bar)
-        let overlap = if !bar.isHidden, bar.window != nil, barFrame.intersects(bounds) {
-            bounds.maxY - barFrame.minY
+        let overlap = if let bar, !bar.isHidden, bar.window != nil {
+            bottomOverlap(with: convert(bar.bounds, from: bar))
         } else {
             CGFloat.zero
         }
@@ -888,6 +896,10 @@ extension UIScrollView {
         if contentInset.bottom != bottomInset {
             contentInset.bottom = bottomInset
         }
+    }
+
+    private func bottomOverlap(with barFrame: CGRect) -> CGFloat {
+        bounds.intersects(barFrame) ? bounds.maxY - barFrame.minY : 0
     }
 }
 
@@ -1073,7 +1085,10 @@ private final class ChatListViewController: UICollectionViewController {
         cell.accessibilityLabel = title
     }
 
-    init() {
+    private let searchAtTop: Bool
+
+    init(searchAtTop: Bool = false) {
+        self.searchAtTop = searchAtTop
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
     }
@@ -1108,7 +1123,7 @@ private final class ChatListViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        collectionView.reserveBottomSpace(for: searchField)
+        collectionView.reserveBottomSpace(for: searchAtTop ? nil : searchField)
     }
 
     override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
