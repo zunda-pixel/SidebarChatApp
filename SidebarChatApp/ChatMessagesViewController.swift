@@ -1,5 +1,10 @@
 import UIKit
 
+final class ChatMessageSession {
+    var messages: [String: [String]] = [:]
+    var drafts: [String: String] = [:]
+}
+
 final class ChatMessagesViewController: UICollectionViewController {
     private static let horizontalInset: CGFloat = 20
 
@@ -16,6 +21,55 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var bubbleDisplayLink: CADisplayLink?
     var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
+    var messageSession = ChatMessageSession()
+    private let textField = UITextField()
+    private let sendButton = UIButton(type: .system)
+
+    private(set) lazy var composer: UIView = {
+        textField.placeholder = "メッセージ"
+        textField.accessibilityLabel = "メッセージ"
+        textField.adjustsFontForContentSizeCategory = true
+        textField.font = .preferredFont(forTextStyle: .body)
+        textField.returnKeyType = .send
+        textField.addAction(UIAction { [weak self] _ in self?.updateDraft() }, for: .editingChanged)
+        textField.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .editingDidEndOnExit)
+        sendButton.setImage(UIImage(systemName: "arrow.up.circle.fill"), for: .normal)
+        sendButton.accessibilityLabel = "送信"
+        sendButton.isEnabled = false
+        sendButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        sendButton.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .primaryActionTriggered)
+
+        let bar = UIStackView(arrangedSubviews: [textField, sendButton])
+        bar.isLayoutMarginsRelativeArrangement = true
+        bar.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 2)
+        bar.backgroundColor = .secondarySystemFill
+        bar.layer.cornerRadius = 22
+        bar.layer.cornerCurve = .continuous
+        bar.isHidden = conversation == nil
+        return bar
+    }()
+
+    private func updateDraft() {
+        guard let conversation else { return }
+        let text = textField.text ?? ""
+        messageSession.drafts[conversation] = text
+        sendButton.isEnabled = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func sendMessage() {
+        guard let conversation else { return }
+        let text = (textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        messageSession.messages[conversation, default: []].append(text)
+        messages.append(.init(text: text, isOutgoing: true))
+        textField.text = nil
+        updateDraft()
+        let row = IndexPath(item: messages.count - 1, section: 0)
+        collectionView.insertItems(at: [row])
+        collectionView.layoutIfNeeded()
+        collectionView.scrollToItem(at: row, at: .bottom, animated: true)
+    }
+
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { [weak self] cell, _, message in
         cell.configure(text: message.text, isOutgoing: message.isOutgoing,
                        action: message.opensMeetingPlace ? self?.onOpenMeetingPlace : nil)
@@ -115,6 +169,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         collectionView.backgroundColor = .clear
         collectionView.topEdgeEffect.style = .soft
         collectionView.alwaysBounceVertical = true
+        collectionView.keyboardDismissMode = .interactive
         collectionView.allowsSelection = false
         _ = messageCell
     }
@@ -129,6 +184,10 @@ final class ChatMessagesViewController: UICollectionViewController {
     func showConversation(_ title: String?) {
         guard title != conversation else { return }
         conversation = title
+        composer.isHidden = title == nil
+        if title == nil { textField.resignFirstResponder() }
+        textField.text = title.flatMap { messageSession.drafts[$0] }
+        sendButton.isEnabled = !(textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         messages = title.map { title in
             [
                 .init(text: "\(title)へようこそ。", isOutgoing: false),
@@ -138,7 +197,7 @@ final class ChatMessagesViewController: UICollectionViewController {
                 .init(text: "了解です。お店の場所を送っておきますね。", isOutgoing: false),
                 .init(text: "ありがとう。当日を楽しみにしています！", isOutgoing: true),
                 .init(text: "待ち合わせ場所を開く", isOutgoing: false, opensMeetingPlace: true)
-            ]
+            ] + (messageSession.messages[title] ?? []).map { .init(text: $0, isOutgoing: true) }
         } ?? []
         if isViewLoaded {
             collectionView.reloadData()

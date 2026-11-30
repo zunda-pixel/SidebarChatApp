@@ -5,6 +5,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private let chat = ChatSplitViewController()
     private let compactList = ChatListViewController()
     private let compactMessages = ChatMessagesViewController()
+    private lazy var compactListPane = ChatInputPane(content: compactList, inputBar: compactList.searchField)
+    private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
     private var usesCompactStack = false
     private var placementUpdatePending = false
     private var rotation: UUID?
@@ -17,19 +19,20 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     init() {
         super.init(nibName: nil, bundle: nil)
         setViewControllers([chat], animated: false)
-        compactList.title = "会話一覧"
-        compactList.navigationItem.backButtonDisplayMode = .minimal
+        compactListPane.title = "会話一覧"
+        compactListPane.navigationItem.backButtonDisplayMode = .minimal
         compactList.onSelectionChange = { [weak self] title in
-            guard let self, let title, topViewController === compactList, transitionCoordinator == nil else { return }
+            guard let self, let title, topViewController === compactListPane, transitionCoordinator == nil else { return }
             compactList.clearSelection()
             configureCompactConversation(title)
-            pushViewController(compactMessages, animated: true)
+            pushViewController(compactDetailPane, animated: true)
         }
         compactMessages.sizesBubblesToView = true
-        compactMessages.navigationItem.backButtonDisplayMode = .minimal
-        compactMessages.hidesBottomBarWhenPushed = true
+        compactDetailPane.navigationItem.backButtonDisplayMode = .minimal
+        compactDetailPane.hidesBottomBarWhenPushed = true
+        compactMessages.messageSession = chat.messageSession
         compactMessages.onOpenMeetingPlace = { [weak self] in
-            guard let self, topViewController === compactMessages, transitionCoordinator == nil else { return }
+            guard let self, topViewController === compactDetailPane, transitionCoordinator == nil else { return }
             let destination = makeMeetingPlace()
             destination.hidesBottomBarWhenPushed = true
             pushViewController(destination, animated: true)
@@ -98,18 +101,21 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         guard !placementUpdatePending else { return }
 
         let conversation = usesCompactStack
-            ? (viewControllers.contains(compactMessages) ? compactMessages.title : nil)
+            ? (viewControllers.contains(compactDetailPane) ? compactDetailPane.title : nil)
             : chat.selectedConversation
         usesCompactStack = compact
         if compact {
+            compactList.setSearchText(chat.searchText)
             chat.restoreConversation(nil)
             if let conversation {
                 configureCompactConversation(conversation)
-                setViewControllers([compactList, compactMessages], animated: false)
+                setViewControllers([compactListPane, compactDetailPane], animated: false)
             } else {
-                setViewControllers([compactList], animated: false)
+                setViewControllers([compactListPane], animated: false)
             }
         } else {
+            chat.setSearchText(compactList.searchText)
+            compactMessages.showConversation(nil)
             chat.restoreConversation(conversation)
             setViewControllers([chat], animated: false)
             tabBarController?.setTabBarHidden(false, animated: false)
@@ -123,7 +129,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     private func configureCompactConversation(_ title: String) {
-        compactMessages.title = title
+        compactDetailPane.title = title
         compactMessages.showConversation(title)
     }
 
@@ -169,6 +175,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private let edgeScrollIndicator = UIView()
     private var hideEdgeScrollIndicator: DispatchWorkItem?
     private let messages = ChatMessagesViewController()
+
+    var messageSession: ChatMessageSession { messages.messageSession }
+    var searchText: String { list.searchText }
+
+    func setSearchText(_ text: String) {
+        list.setSearchText(text)
+    }
     private let detail = UIViewController()
     private var detailNavigation: ChatDetailNavigationController?
     private var titleAlignmentLink: CADisplayLink?
@@ -243,9 +256,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         NSLayoutConstraint.activate([
             list.view.leadingAnchor.constraint(equalTo: listColumn.view.leadingAnchor),
             listTrailing,
-            list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
-            list.view.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
+            list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor)
         ])
+        installChatInputBar(list.searchField, in: listColumn.view, below: list.view)
         list.didMove(toParent: listColumn)
 
         separator.backgroundColor = .opaqueSeparator
@@ -744,13 +757,57 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         NSLayoutConstraint.activate([
             messages.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             messages.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            messages.view.topAnchor.constraint(equalTo: detail.view.topAnchor),
-            messages.view.bottomAnchor.constraint(equalTo: detail.view.bottomAnchor)
+            messages.view.topAnchor.constraint(equalTo: detail.view.topAnchor)
         ])
+        installChatInputBar(messages.composer, in: detail.view, below: messages.view)
         messages.didMove(toParent: detail)
         detail.setContentScrollView(messages.collectionView, for: .top)
         updateDetailSizeButton()
     }
+}
+
+private final class ChatInputPane: UIViewController {
+    private let content: UIViewController
+    private let inputBar: UIView
+
+    init(content: UIViewController, inputBar: UIView) {
+        self.content = content
+        self.inputBar = inputBar
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = conversationPaneBackground
+        addChild(content)
+        content.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(content.view)
+        NSLayoutConstraint.activate([
+            content.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            content.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            content.view.topAnchor.constraint(equalTo: view.topAnchor)
+        ])
+        installChatInputBar(inputBar, in: view, below: content.view)
+        content.didMove(toParent: self)
+        setContentScrollView(content.view as? UIScrollView, for: .top)
+    }
+}
+
+private func installChatInputBar(_ bar: UIView, in host: UIView, below content: UIView) {
+    bar.translatesAutoresizingMaskIntoConstraints = false
+    host.addSubview(bar)
+    NSLayoutConstraint.activate([
+        bar.leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+        bar.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+        bar.bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor, constant: -8),
+        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+        content.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8)
+    ])
 }
 
 private func makeMeetingPlace() -> UIViewController {
@@ -864,7 +921,36 @@ private final class ChatListViewController: UICollectionViewController {
         }
     }
     private let chats = (1...20).map { "サンプルチャット \($0)" }
-    private(set) var selectedRow: IndexPath?
+    private lazy var filteredChats = chats
+    private var selectedTitle: String?
+    var selectedRow: IndexPath? {
+        selectedTitle.flatMap { filteredChats.firstIndex(of: $0) }.map { IndexPath(item: $0, section: 0) }
+    }
+
+    private(set) lazy var searchField: UISearchTextField = {
+        let field = UISearchTextField()
+        field.placeholder = "会話を検索"
+        field.accessibilityLabel = "会話を検索"
+        field.returnKeyType = .done
+        field.addAction(UIAction { [weak self] _ in self?.filterConversations() }, for: .editingChanged)
+        field.addAction(UIAction { [weak field] _ in field?.resignFirstResponder() }, for: .editingDidEndOnExit)
+        return field
+    }()
+
+    var searchText: String { searchField.text ?? "" }
+
+    func setSearchText(_ text: String) {
+        guard text != searchText else { return }
+        searchField.text = text
+        filterConversations()
+    }
+
+    private func filterConversations() {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        filteredChats = query.isEmpty ? chats : chats.filter { $0.localizedStandardContains(query) }
+        collectionView.reloadData()
+        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
+    }
     var onSelectionChange: ((String?) -> Void)?
     var onScroll: (() -> Void)?
 
@@ -873,22 +959,26 @@ private final class ChatListViewController: UICollectionViewController {
     }
 
     func toggleSelection(at row: IndexPath) {
-        setSelectedRow(selectedRow == row ? nil : row)
-        onSelectionChange?(selectedRow.map { chats[$0.item] })
+        guard filteredChats.indices.contains(row.item) else { return }
+        let title = filteredChats[row.item]
+        setSelectedTitle(selectedTitle == title ? nil : title)
+        searchField.resignFirstResponder()
+        onSelectionChange?(selectedTitle)
     }
 
     func selectConversation(_ title: String) {
-        setSelectedRow(chats.firstIndex(of: title).map { IndexPath(item: $0, section: 0) })
+        setSelectedTitle(title)
     }
 
     func clearSelection() {
-        setSelectedRow(nil)
+        setSelectedTitle(nil)
     }
 
-    private func setSelectedRow(_ row: IndexPath?) {
-        guard row != selectedRow else { return }
-        let changedRows = [selectedRow, row].compactMap { $0 }
-        selectedRow = row
+    private func setSelectedTitle(_ title: String?) {
+        guard title != selectedTitle else { return }
+        let previousRow = selectedRow
+        selectedTitle = title
+        let changedRows = [previousRow, selectedRow].compactMap { $0 }
         for indexPath in changedRows {
             if let cell = collectionView.cellForItem(at: indexPath) {
                 updateSelection(of: cell, at: indexPath)
@@ -920,6 +1010,7 @@ private final class ChatListViewController: UICollectionViewController {
         }
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.topEdgeEffect.style = .soft
+        collectionView.keyboardDismissMode = .interactive
         collectionView.backgroundColor = conversationPaneBackground
     }
 
@@ -936,12 +1027,12 @@ private final class ChatListViewController: UICollectionViewController {
     }
 
     override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        chats.count
+        filteredChats.count
     }
 
     override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueConfiguredReusableCell(
-            using: cellRegistration, for: indexPath, item: chats[indexPath.item]
+            using: cellRegistration, for: indexPath, item: filteredChats[indexPath.item]
         )
         cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
         updateSelection(of: cell, at: indexPath)

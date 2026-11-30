@@ -22,6 +22,10 @@ On the open iPhone Duo in landscape-left, close the sidebar, select the first co
 
 On the inner iPhone Duo display in landscape-left, use light appearance and default text size. Close the sidebar, select sample chat 5, and leave the detail at its initial scroll position. Record with `sim-use record-video --fps 60 --scale 1`. In the detail pane, run `sim-use swipe --from 575,520 --to 575,112 --duration 2`. Review the recording while the outgoing blue bubble passes behind the title. Its background and text should remain visible through the soft effect, and the title should stay legible. Run `python3 tests/verify.py --detail-soft-edge-video detail-scroll.mp4` and keep the recording as evidence.
 
+### Search and local message entry
+
+On the iPhone Duo inner display, start at the unselected conversation list in portrait with an empty search field. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-inputs --record --settle 3`. The journey filters conversations, opens a result, sends a local message and rotates to the split view to verify both search and the sent bubble. Check that the input controls remain below their scroll views and above the software keyboard when it is visible. Capture the focused composer as evidence.
+
 ### Single-column chat with bottom tabs
 
 On the iPhone Duo inner display, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --record --settle 3`. The journey opens a chat full-width with Back and no tabs, rotates to split view with the same chat selected, returns to the pushed conversation in portrait, and uses Back to restore the list and tabs.

@@ -240,6 +240,37 @@ class Journey:
         after = self.wait(f"{prefix}-closed", closed)
         require(before == after, "The detail toolbar moved during the overlay transition")
 
+    def verify_chat_inputs(self):
+        search = "会話を検索"
+        message = "入力欄の確認"
+        chat = "サンプルチャット 5"
+        other = "サンプルチャット 1"
+        self.tap(self.wait("search-field", lambda entries: self.element(entries, search, "TextField")))
+        self.run("type", "5")
+
+        def filtered(entries):
+            row = self.element(entries, chat, "StaticText")
+            require(not any(item.get("label") == other for item in entries), "Search must filter unrelated rows")
+            field = self.element(entries, search, "TextField")
+            require(field["y"] >= row["y"] + row["height"], "Search belongs below the list")
+            return row
+
+        self.tap(self.wait("search-result", filtered))
+        self.tap(self.wait("composer-field", lambda entries: self.element(entries, "メッセージ", "TextField")))
+        self.run("paste", message)
+        self.tap(self.wait("composer-send", lambda entries: self.element(entries, "送信", "Button")))
+
+        def sent(entries):
+            bubble = self.element(entries, message, "StaticText")
+            composer = self.element(entries, "メッセージ", "TextField")
+            require(bubble["y"] + bubble["height"] <= composer["y"], "The sent bubble must remain above the composer")
+
+        self.wait("composer-sent", sent)
+        self.run("ios", "rotate", "landscape-left")
+        time.sleep(self.settle)
+        self.wait("landscape-search", filtered)
+        self.wait("landscape-composer-sent", sent)
+
     def verify_chat_rotation(self):
         def visible_list(entries):
             self.element(entries, "会話一覧", "Heading")
@@ -547,6 +578,7 @@ def main():
     parser.add_argument("--separator-screenshots", nargs=2, type=Path, metavar=("HOME", "CHAT"),
                         help="Compare landscape list separators with the tiled sidebar open")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
@@ -574,7 +606,9 @@ def main():
                 "record-video", "--fps", "60", "--output", str(journey.output / "transitions.mp4")
             ))
         try:
-            if args.chat_rotation:
+            if args.chat_inputs:
+                journey.verify_chat_inputs()
+            elif args.chat_rotation:
                 journey.verify_chat_rotation()
             elif args.portrait_tab_bar:
                 journey.verify_portrait_tab_bar()
