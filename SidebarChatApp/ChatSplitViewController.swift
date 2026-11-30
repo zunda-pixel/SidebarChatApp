@@ -63,17 +63,6 @@ private let conversationPaneBackground = UIColor { traits in
 }
 
 private final class ChatDetailNavigationController: UINavigationController {
-    init(detail: UIViewController, appearance: UINavigationBarAppearance) {
-        super.init(rootViewController: detail)
-        navigationBar.standardAppearance = appearance
-        navigationBar.scrollEdgeAppearance = appearance
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
     func layoutTitle() {
         view.layoutIfNeeded()
         navigationBar.layoutIfNeeded()
@@ -139,14 +128,10 @@ final class ChatSplitViewController: UIViewController {
             split._setShowsSeparators(false)
         }
         let primary = UINavigationController(rootViewController: listColumn)
-        let paneBarAppearance = UINavigationBarAppearance()
-        paneBarAppearance.configureWithOpaqueBackground()
-        paneBarAppearance.backgroundColor = conversationPaneBackground
-        paneBarAppearance.shadowColor = .clear
         split.setViewController(primary, for: .primary)
 
         configureDetail()
-        let secondary = ChatDetailNavigationController(detail: detail, appearance: paneBarAppearance)
+        let secondary = ChatDetailNavigationController(rootViewController: detail)
         detailNavigation = secondary
         split.setViewController(secondary, for: .secondary)
 
@@ -610,10 +595,11 @@ final class ChatSplitViewController: UIViewController {
         NSLayoutConstraint.activate([
             messages.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             messages.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            messages.view.topAnchor.constraint(equalTo: content.topAnchor),
-            messages.view.bottomAnchor.constraint(equalTo: content.bottomAnchor)
+            messages.view.topAnchor.constraint(equalTo: detail.view.topAnchor),
+            messages.view.bottomAnchor.constraint(equalTo: detail.view.bottomAnchor)
         ])
         messages.didMove(toParent: detail)
+        detail.setContentScrollView(messages.collectionView, for: .top)
         updateDetailSizeButton()
     }
 }

@@ -89,6 +89,24 @@ def verify_soft_edge_screenshot(path, home=False):
     print("Chat 1 text is visible behind the navigation title.")
 
 
+def verify_detail_soft_edge_video(path):
+    from verify_selection_video import WIDTH, frames
+
+    def visible_bubble_pixels(frame):
+        # Sample the outgoing blue bubble at title height, to the right of the title.
+        return sum(
+            frame[pixel + 2] - frame[pixel] > 10 and frame[pixel + 1] - frame[pixel] > 5
+            for y in range(30, 55)
+            for pixel in range((y * WIDTH + 470) * 3, (y * WIDTH + 680) * 3, 3)
+        )
+
+    counts = [visible_bubble_pixels(frame) for frame in frames(path)]
+    require(counts and counts[0] < 150, "Start with the conversation at its top")
+    require(sum(count >= 150 for count in counts) >= 3,
+            "No message bubble was visible behind the detail navigation bar")
+    print("Outgoing message bubble is visible behind the detail navigation bar.")
+
+
 class Journey:
     def __init__(self, device, output, settle):
         self.device = device
@@ -429,6 +447,7 @@ def main():
     parser.add_argument("--native-overlay", action="store_true", help="Also test UIKit edge gestures")
     parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
     parser.add_argument("--home-soft-edge-screenshot", type=Path, help="Check the dark-mode Home title overlap screenshot")
+    parser.add_argument("--detail-soft-edge-video", type=Path, help="Check the light-mode detail title during scrolling")
     parser.add_argument("--separator-screenshots", nargs=2, type=Path, metavar=("HOME", "CHAT"),
                         help="Compare landscape list separators with the tiled sidebar open")
     mode = parser.add_mutually_exclusive_group()
@@ -442,6 +461,8 @@ def main():
         verify_soft_edge_screenshot(args.soft_edge_screenshot)
     if args.home_soft_edge_screenshot:
         verify_soft_edge_screenshot(args.home_soft_edge_screenshot, home=True)
+    if args.detail_soft_edge_video:
+        verify_detail_soft_edge_video(args.detail_soft_edge_video)
     if args.separator_screenshots:
         verify_separator_screenshots(*args.separator_screenshots)
     if args.device:

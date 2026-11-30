@@ -98,7 +98,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.backgroundColor = .clear
-        collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.topEdgeEffect.style = .soft
         collectionView.alwaysBounceVertical = true
         collectionView.allowsSelection = false
     }
@@ -118,7 +118,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         } ?? []
         if isViewLoaded {
             collectionView.reloadData()
-            collectionView.setContentOffset(.zero, animated: false)
+            collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
         }
     }
 
