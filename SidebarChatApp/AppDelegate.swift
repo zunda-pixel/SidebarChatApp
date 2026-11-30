@@ -1,5 +1,4 @@
 import UIKit
-import UIKitCorePrivate
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -51,19 +50,10 @@ final class ConversationTabBarController: UITabBarController {
 private final class HomeTabViewController: UIViewController, UITabBarController.Sidebar.Delegate {
     private let content = HomeViewController()
 
-    private lazy var sidebarButtonGroup: UIBarButtonItemGroup = {
-        let item = tabBarController.flatMap(sidebarToggleBarButtonItemGroup(for:))?.barButtonItems.first
-        let button = UIBarButtonItem(
-            image: item?.image ?? UIImage(systemName: "sidebar.left"),
-            primaryAction: UIAction { [weak self] _ in
-                guard let sidebar = self?.tabBarController?.sidebar, sidebar.isAvailable else { return }
-                sidebar.preferredLayout = .tile
-                sidebar.isHidden = false
-            }
-        )
-        button.accessibilityLabel = item?.accessibilityLabel ?? "Toggle sidebar"
-        return UIBarButtonItemGroup(barButtonItems: [button], representativeItem: nil)
-    }()
+    // Keep UIKit’s sidebar toggle in the leading navigation bar.
+    override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+        tabBarController?.sidebar.isAvailable == true ? .disabled : .automatic
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -76,60 +66,28 @@ private final class HomeTabViewController: UIViewController, UITabBarController.
         navigation.navigationBar.standardAppearance = appearance
         navigation.navigationBar.scrollEdgeAppearance = appearance
 
-        let split = UISplitViewController(style: .doubleColumn)
-        split.preferredSplitBehavior = .tile
-        split.preferredDisplayMode = .oneBesideSecondary
-        split.preferredPrimaryColumnWidthFraction = 1
-        split.maximumPrimaryColumnWidth = .greatestFiniteMagnitude
-        split.minimumSecondaryColumnWidth = 0
-        split.traitOverrides.horizontalSizeClass = .regular
-        split.displayModeButtonVisibility = .never
-        split.presentsWithGesture = false
-        split.setViewController(navigation, for: .primary)
-
-        addChild(split)
-        split.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(split.view)
+        addChild(navigation)
+        navigation.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(navigation.view)
         NSLayoutConstraint.activate([
-            split.view.topAnchor.constraint(equalTo: view.topAnchor),
-            split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            navigation.view.topAnchor.constraint(equalTo: view.topAnchor),
+            navigation.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            navigation.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            navigation.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        split.didMove(toParent: self)
+        navigation.didMove(toParent: self)
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         tabBarController?.sidebar.delegate = self
-        updateSidebarButton()
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        updateSidebarButton()
-    }
-
-    func tabBarController(
-        _ tabBarController: UITabBarController,
-        sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
-        animator: any UITabBarController.Sidebar.Animating
-    ) {
-        animator.addAnimations { [weak self] in self?.updateSidebarButton() }
+        setNeedsUpdateOfVerticalBarConfiguration()
     }
 
     func tabBarController(
         _ tabBarController: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
     ) {
-        updateSidebarButton()
-    }
-
-    private func updateSidebarButton() {
-        guard let sidebar = tabBarController?.sidebar else { return }
-        let group = sidebar.isAvailable && sidebar.isHidden ? sidebarButtonGroup : nil
-        if content.navigationItem.leadingItemGroups.first !== group {
-            content.navigationItem.leadingItemGroups = group.map { [$0] } ?? []
-        }
+        setNeedsUpdateOfVerticalBarConfiguration()
     }
 }
 
