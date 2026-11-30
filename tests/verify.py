@@ -192,6 +192,10 @@ class Journey:
 
         home_title = self.wait("portrait-initial-home", lambda entries: self.element(entries, "ホーム", "Heading"))
         home_first_row = self.wait("home-first-row", lambda entries: self.element(entries, "項目 1", "StaticText"))
+        self.tap(home_first_row)
+        self.wait("home-item-detail", lambda entries: self.element(entries, "項目 1", "Heading"))
+        self.tap(self.wait("home-item-back", lambda entries: self.element(entries, "Back", "Button")))
+        self.wait("home-list-restored", lambda entries: self.element(entries, "項目 1", "StaticText"))
         self.run("swipe", "320,775", "320,250", "--duration", "0.4")
         self.wait("home-scrolled-rows", lambda entries: self.element(entries, "項目 20", "StaticText"))
         self.tap(self.wait("portrait-chat-from-home", lambda entries: self.element(entries, "チャット", "RadioButton")))

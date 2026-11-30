@@ -14,7 +14,7 @@ For every user-reported regression, add or extend a check in the same change as 
 | Use the native soft top scroll edge effect in the Home and conversation lists. Row text should remain visible through the soft effect behind the title. | Scroll-edge screenshot contrast check and visual review |
 | Use the bottom tab bar for Chat and Home on the iPhone Duo inner display in portrait, and restore the sidebar in landscape. Home uses a single navigation controller and aligns its navigation title with Chat in portrait. Home provides exactly one sidebar button, aligned with Chat, when the sidebar is available and hidden. | Portrait tab bar assertions |
 | Use the native plain list separators in Home and Chat, including above the first row. Use the full available width when Chat is unselected. | Portrait row-width assertions and screenshot review |
-| Home shows 100 numbered rows in a scrollable collection view. | Home row assertions |
+| Home shows 100 numbered rows in a scrollable collection view. Tapping a row pushes its detail, and Back returns to the list. | Home row assertions |
 | Place the list scrollbar to the right of the vertical toolbar in the list-only layout. Match the original detail background across both panes in dark mode. | Visual review |
 | Keep the detail pane at its settled width and the preview at the same height during selection. The title enters intact from the right. Keep the outgoing title visible while it slides out. | Selection video assertions and recorded transition review |
 

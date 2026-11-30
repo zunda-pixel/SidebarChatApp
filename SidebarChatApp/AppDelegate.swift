@@ -101,7 +101,6 @@ private final class HomeViewController: UICollectionViewController {
         super.viewDidLoad()
         collectionView.topEdgeEffect.style = .soft
         collectionView.backgroundColor = .systemBackground
-        collectionView.allowsSelection = false
     }
 
     override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
@@ -112,5 +111,16 @@ private final class HomeViewController: UICollectionViewController {
         _ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath
     ) -> UICollectionViewCell {
         collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: indexPath.item + 1)
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        collectionView.deselectItem(at: indexPath, animated: true)
+        guard let navigationController, navigationController.topViewController === self else { return }
+
+        let detail = UIViewController()
+        detail.navigationItem.title = "項目 \(indexPath.item + 1)"
+        detail.navigationItem.style = .editor
+        detail.view.backgroundColor = .systemBackground
+        navigationController.pushViewController(detail, animated: true)
     }
 }
