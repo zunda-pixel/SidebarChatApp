@@ -22,13 +22,24 @@ def message_ink(frame, edge):
     )
 
 
+def long_bubble_width(frame, edge):
+    # The third message is the first long incoming bubble.
+    return max(
+        sum(215 <= frame[pixel] <= 238 and abs(frame[pixel] - frame[pixel + 2]) <= 7
+            for pixel in range((y * WIDTH + edge + 8) * 3, (y * WIDTH + CONTENT_RIGHT - 8) * 3, 3))
+        for y in range(155, 164)
+    )
+
+
 def verify(path):
     edges = []
     counts = []
+    widths = []
     for frame in frames(path):
         edge = list_edge(frame)
         edges.append(edge)
         counts.append(message_ink(frame, edge))
+        widths.append(long_bubble_width(frame, edge))
     if not edges or not 300 <= edges[0] <= 330 or min(edges) != 0 or abs(edges[-1] - edges[0]) > 3:
         raise ValueError("Record both full expansion and restoration with sample chat 5 selected")
     baseline = counts[0]
@@ -37,6 +48,12 @@ def verify(path):
     for index, count in enumerate(counts):
         if count < baseline * 0.92:
             raise ValueError(f"{index / FPS:.2f}s: message text is clipped ({count / baseline:.0%} of the starting ink)")
+    if max(width for edge, width in zip(edges, widths) if edge == 0) < widths[0] + 60:
+        raise ValueError("The long bubble should widen after expansion")
+    if abs(widths[-1] - widths[0]) > 5:
+        raise ValueError("Restoration must return the long bubble to its starting width")
+    if any(width > widths[0] + 12 for edge, width in zip(edges, widths) if edge > 5):
+        raise ValueError("Keep the long bubble at the split width during the slide")
     print(f"Message text stayed visible across {len(counts)} frames.")
 
 

@@ -365,14 +365,21 @@ final class ChatSplitViewController: UIViewController {
         }
     }
 
+    private var fullWidth: CGFloat { view.window?.bounds.width ?? view.bounds.width }
+
+    private var splitDetailWidth: CGFloat {
+        max(0, fullWidth - fullWidth * listFraction - view.safeAreaInsets.right)
+    }
+
     private func updateColumnGeometry() {
-        let fullWidth = view.window?.bounds.width ?? view.bounds.width
         let listWidth = fullWidth * listFraction
         let toolbarInset = view.safeAreaInsets.right
         // In the list-only layout the row already ends at the toolbar inset.
         list.separatorsReachTrailingEdge = !conversationIsSelected && toolbarInset > 0
-        let detailWidth = max(0, fullWidth - listWidth - toolbarInset)
-        messages.updateSplitPaneWidth(detailWidth)
+        let detailWidth = splitDetailWidth
+        if detailSizeTransition == nil {
+            messages.updatePaneWidth(detailIsExpanded ? fullWidth - toolbarInset : detailWidth)
+        }
         // Keep the settled detail column beyond the screen while reserving space beside the list.
         if split.minimumSecondaryColumnWidth != detailWidth {
             split.minimumSecondaryColumnWidth = detailWidth
@@ -512,6 +519,9 @@ final class ChatSplitViewController: UIViewController {
         guard conversationIsSelected else { return }
         stopOpeningTitleAlignment()
         let expanded = !detailIsExpanded
+        if !expanded {
+            messages.prepareForNarrowerPane(splitDetailWidth)
+        }
         let transition = UUID()
         detailSizeTransition = transition
         updateNavigationTitles()
@@ -522,6 +532,7 @@ final class ChatSplitViewController: UIViewController {
         } completion: { [weak self] finished in
             guard let self, detailSizeTransition == transition else { return }
             detailSizeTransition = nil
+            updateColumnGeometry()
             updateNavigationTitles()
             if finished && conversationIsSelected {
                 separator.isHidden = expanded

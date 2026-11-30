@@ -25,15 +25,18 @@ final class ChatMessagesViewController: UICollectionViewController {
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout(section: section))
     }
 
-    func updateSplitPaneWidth(_ width: CGFloat) {
-        // Keep line breaks stable while the collection widens or narrows.
-        let limit = floor((width - 2 * Self.horizontalInset) * ChatMessageCell.widthFraction)
+    func updatePaneWidth(_ width: CGFloat) {
+        let limit = floor(min(width * 0.80, width - 2 * Self.horizontalInset))
         guard limit > 0, limit != maximumBubbleWidth else { return }
         maximumBubbleWidth = limit
-        for case let cell as ChatMessageCell in collectionView.visibleCells {
-            cell.setMaximumBubbleWidth(limit)
-        }
+        guard isViewLoaded else { return }
+        collectionView.reloadData()
         collectionView.collectionViewLayout.invalidateLayout()
+    }
+
+    func prepareForNarrowerPane(_ width: CGFloat) {
+        updatePaneWidth(width)
+        collectionView.layoutIfNeeded()
     }
 
     @available(*, unavailable)
@@ -80,8 +83,6 @@ final class ChatMessagesViewController: UICollectionViewController {
 }
 
 private final class ChatMessageCell: UICollectionViewCell {
-    static let widthFraction: CGFloat = 0.78
-
     private let bubble = UIView()
     private let messageLabel = UILabel()
     private lazy var incomingAlignment = bubble.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
@@ -103,7 +104,7 @@ private final class ChatMessageCell: UICollectionViewCell {
 
         NSLayoutConstraint.activate([
             incomingAlignment,
-            bubble.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor, multiplier: Self.widthFraction),
+            bubble.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor),
             bubble.topAnchor.constraint(equalTo: contentView.topAnchor),
             bubble.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             messageLabel.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: 14),
