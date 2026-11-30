@@ -90,7 +90,7 @@ final class ChatInputPane: UIViewController {
         super.viewDidLayoutSubviews()
         updateScrollIndicator()
         guard placement == .top else { return }
-        let topInset = inputBar.frame.maxY + 8 - view.safeAreaLayoutGuide.layoutFrame.minY
+        let topInset = inputBar.isHidden ? 0 : inputBar.frame.maxY + 8 - view.safeAreaLayoutGuide.layoutFrame.minY
         if content.additionalSafeAreaInsets.top != topInset {
             content.additionalSafeAreaInsets.top = topInset
         }

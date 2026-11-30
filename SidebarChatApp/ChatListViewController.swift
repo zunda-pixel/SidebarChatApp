@@ -97,6 +97,7 @@ final class ChatListViewController: UICollectionViewController {
         collectionView.isEditing = selecting
         searchField.resignFirstResponder()
         searchField.isHidden = selecting
+        searchField.superview?.setNeedsLayout()
         if !searchAtTop {
             selectionToolbar.isHidden = !selecting
         }

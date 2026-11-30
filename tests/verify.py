@@ -743,19 +743,31 @@ class Journey:
             return self.element(entries, "Chat")
 
         self.tap(self.wait("portrait-home-screen", home_screen))
-        self.wait("portrait-chat-restored", bottom_tab)
+        before_selection = self.wait("portrait-chat-restored", bottom_tab)
         self.tap(self.wait("portrait-select", lambda entries: self.element(entries, "Select", "Button")))
         self.tap(self.wait("portrait-check-row", lambda entries: self.element(entries, CHAT, "StaticText")))
 
         def portrait_trash(entries):
             done = self.element(entries, "Done", "Button")
             trash = self.element(entries, "Delete Selected Conversations", "Button")
+            row = self.element(entries, CHAT, "StaticText")
+            require(not any(item.get("label") == "Search Conversations" for item in entries),
+                    "Hide search during conversation selection")
+            require(before_selection["y"] - row["y"] >= 40,
+                    "Remove the space reserved for the hidden search bar")
             require(abs(trash["y"] - done["y"]) <= 2,
                     "Place the trash action beside Done in the tab layout's navigation bar")
             return done
 
         self.tap(self.wait("portrait-navigation-trash", portrait_trash))
-        initial_row = self.wait("portrait-chat-after-done", bottom_tab)
+        def after_done(entries):
+            self.element(entries, "Search Conversations", "TextField")
+            row = bottom_tab(entries)
+            require(abs(row["y"] - before_selection["y"]) <= 1,
+                    "Restore the search bar and row position after selection")
+            return row
+
+        initial_row = self.wait("portrait-chat-after-done", after_done)
         self.tap(initial_row)
 
         def compact_detail(entries):
