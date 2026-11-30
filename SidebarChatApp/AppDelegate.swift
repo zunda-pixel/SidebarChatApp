@@ -77,18 +77,36 @@ private final class HomeTabViewController: UINavigationController, UITabBarContr
     }
 }
 
+private struct HomeItem: Sendable, Hashable, Identifiable {
+    let id = UUID()
+    let label: String
+}
+
 private final class HomeViewController: UICollectionViewController {
-    private let itemCount = 100
-    private let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, Int> { cell, _, number in
-        var content = cell.defaultContentConfiguration()
-        content.text = "項目 \(number)"
-        cell.contentConfiguration = content
+    private enum Section {
+        case items
     }
+
+    private lazy var dataSource: UICollectionViewDiffableDataSource<Section, HomeItem> = {
+        let registration = UICollectionView.CellRegistration<UICollectionViewListCell, HomeItem> { cell, _, item in
+            var content = cell.defaultContentConfiguration()
+            content.text = item.label
+            cell.contentConfiguration = content
+        }
+        return UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
+            collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: item)
+        }
+    }()
 
     init() {
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
         navigationItem.title = "ホーム"
+        let addButton = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak self] _ in
+            self?.addItem()
+        })
+        addButton.accessibilityLabel = "項目を追加"
+        navigationItem.rightBarButtonItem = addButton
     }
 
     @available(*, unavailable)
@@ -100,24 +118,27 @@ private final class HomeViewController: UICollectionViewController {
         super.viewDidLoad()
         collectionView.topEdgeEffect.style = .soft
         collectionView.backgroundColor = .systemBackground
+
+        var snapshot = NSDiffableDataSourceSnapshot<Section, HomeItem>()
+        snapshot.appendSections([.items])
+        snapshot.appendItems((1...20).map { HomeItem(label: "項目 \($0)") }, toSection: .items)
+        dataSource.apply(snapshot, animatingDifferences: false)
     }
 
-    override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        itemCount
-    }
-
-    override func collectionView(
-        _ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath
-    ) -> UICollectionViewCell {
-        collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: indexPath.item + 1)
+    private func addItem() {
+        var snapshot = dataSource.snapshot()
+        let item = HomeItem(label: "項目 \(snapshot.numberOfItems + 1)")
+        snapshot.appendItems([item], toSection: .items)
+        dataSource.apply(snapshot, animatingDifferences: true)
     }
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        guard let navigationController, navigationController.topViewController === self else { return }
+        guard let navigationController, navigationController.topViewController === self,
+              let item = dataSource.itemIdentifier(for: indexPath) else { return }
 
         let detail = UIViewController()
-        detail.navigationItem.title = "項目 \(indexPath.item + 1)"
+        detail.navigationItem.title = item.label
         detail.view.backgroundColor = .systemBackground
         navigationController.pushViewController(detail, animated: true)
     }

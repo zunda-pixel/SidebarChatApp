@@ -192,8 +192,18 @@ class Journey:
 
         home_title = self.wait("portrait-initial-home", lambda entries: self.element(entries, "ホーム", "Heading"))
         home_first_row = self.wait("home-first-row", lambda entries: self.element(entries, "項目 1", "StaticText"))
+        portrait_add = self.wait("portrait-home-add", lambda entries: self.element(entries, "項目を追加", "Button"))
+        require(abs(portrait_add["y"] + portrait_add["height"] / 2 - home_title["y"] - home_title["height"] / 2) <= 8
+                and portrait_add["x"] > home_title["x"] + home_title["width"],
+                "Place the Home add button to the right of the navigation title in portrait")
+        self.tap(portrait_add)
         self.tap(home_first_row)
-        self.wait("home-item-detail", lambda entries: self.element(entries, "項目 1", "Heading"))
+        def home_item_detail(entries):
+            self.element(entries, "項目 1", "Heading")
+            require(not any(item.get("label") == "項目を追加" for item in entries),
+                    "The Home add button belongs to the list")
+
+        self.wait("home-item-detail", home_item_detail)
         self.tap(self.wait("home-item-back", lambda entries: self.element(entries, "Back", "Button")))
         self.wait("home-list-restored", lambda entries: self.element(entries, "項目 1", "StaticText"))
         self.run("swipe", "320,775", "320,250", "--duration", "0.4")
@@ -260,6 +270,34 @@ class Journey:
 
         self.tap(self.wait("landscape-home-sidebar-closed", home_sidebar_button))
         self.wait("landscape-home-sidebar-open", lambda entries: self.element(entries, "Hide Sidebar", "Button"))
+        def add_button(entries):
+            return self.element(entries, "項目を追加", "Button")
+
+        def visible_home_row(entries):
+            rows = [item for item in entries if item["role"] == "StaticText"
+                    and (item.get("label") or "").startswith("項目 ")
+                    and 220 <= item["frame"]["y"] <= 340]
+            require(rows, "Expected a visible Home row to compare scroll position")
+            return rows[0]
+
+        anchor = self.wait("home-before-add", visible_home_row)
+        for number in (22, 23):
+            self.tap(self.wait(f"home-add-{number}", add_button))
+            row = self.wait(f"home-after-add-{number}",
+                            lambda entries: self.element(entries, anchor["label"], "StaticText"))
+            require(abs(row["y"] - anchor["frame"]["y"]) <= 1, "Adding a Home item must keep the scroll position")
+
+        self.run("swipe", "600,530", "600,180", "--duration", "0.25")
+
+        def added_rows(entries):
+            self.element(entries, "項目 21", "StaticText")
+            return self.element(entries, "項目 23", "StaticText")
+
+        added_row = self.wait("home-added-rows", added_rows)
+        self.tap(added_row)
+        self.wait("home-added-item-detail", lambda entries: self.element(entries, "項目 23", "Heading"))
+        self.tap(self.wait("home-added-item-back", lambda entries: self.element(entries, "Back")))
+        self.wait("home-added-item-list", lambda entries: self.element(entries, "項目 23", "StaticText"))
 
 
     def exercise(self, native_overlay=False):
