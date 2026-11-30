@@ -80,7 +80,10 @@ class Journey:
             (self.output / f"{name}.json").write_text(raw)
             try:
                 data = json.loads(raw)["data"]
-                require(data["appPackage"] == "com.example.SidebarChatApp", "Open SidebarChatApp.")
+                bundle_id = data["appPackage"]
+                require(bundle_id == "com.example.SidebarChatApp"
+                        or (not bundle_id and data.get("appLabel") == "SidebarChatApp"),
+                        "Open SidebarChatApp.")
                 return predicate(data["entries"])
             except RuntimeError as error:
                 last_error = str(error)
@@ -300,6 +303,31 @@ class Journey:
         self.wait("home-added-item-list", lambda entries: self.element(entries, "項目 23", "StaticText"))
 
 
+    def verify_chat_sidebar_titles(self):
+        def closed_layout(entries, selected=True, expanded=False):
+            sidebar = self.element(entries, "Toggle sidebar", "Button")
+            leading_title = self.element(entries, CHAT if expanded else "会話一覧", "Heading")
+            gap = leading_title["x"] - (sidebar["x"] + sidebar["width"])
+            require(abs(gap - 16) <= 2,
+                    f"Match the Home sidebar title gap of 16 pt (got {gap:g} pt)")
+            titles = [leading_title]
+            if selected and not expanded:
+                titles.append(self.element(entries, CHAT, "Heading"))
+            for title in titles:
+                require(abs(title["y"] + title["height"] / 2 - sidebar["y"] - sidebar["height"] / 2) <= 2,
+                        "Align the navigation titles with the sidebar button after closing it")
+            if not selected:
+                return self.element(entries, CHAT, "StaticText")
+            return self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大")
+
+        selected = self.wait("chat-title-row", lambda entries: closed_layout(entries, selected=False))
+        self.tap(selected)
+        self.wait("chat-titles-before-sidebar", closed_layout)
+        self.tap(self.wait("chat-open-sidebar", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
+        self.tap(self.wait("chat-close-sidebar", lambda entries: self.element(entries, "Hide Sidebar", "Button")))
+        self.tap(self.wait("chat-titles-after-sidebar", closed_layout))
+        self.wait("chat-expanded-title", lambda entries: closed_layout(entries, expanded=True))
+
     def exercise(self, native_overlay=False):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))
         self.tap(row)
@@ -336,6 +364,7 @@ def main():
     parser.add_argument("--home-soft-edge-screenshot", type=Path, help="Check the dark-mode Home title overlap screenshot")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
+    mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
     args = parser.parse_args()
@@ -355,6 +384,8 @@ def main():
         try:
             if args.portrait_tab_bar:
                 journey.verify_portrait_tab_bar()
+            elif args.chat_sidebar_titles:
+                journey.verify_chat_sidebar_titles()
             elif args.rows_only:
                 journey.verify_scrolled_rows()
             else:

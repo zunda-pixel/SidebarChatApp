@@ -1,6 +1,55 @@
 import UIKit
 import UIKitCorePrivate
 
+final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate {
+    private let chat = ChatSplitViewController()
+
+    override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+        tabBarController?.sidebar.isAvailable == true ? .disabled : .automatic
+    }
+
+    init() {
+        super.init(nibName: nil, bundle: nil)
+        setViewControllers([chat], animated: false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        tabBarController?.sidebar.delegate = self
+        setNeedsUpdateOfVerticalBarConfiguration()
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
+    ) {
+        setNeedsUpdateOfVerticalBarConfiguration()
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
+        animator: any UITabBarController.Sidebar.Animating
+    ) {
+        chat.sidebarVisibilityWillChange(sidebar, animator: animator)
+    }
+}
+
+private func makeSidebarTitleSpacing() -> UIBarButtonItem {
+    let spacer = UIView()
+    spacer.isUserInteractionEnabled = false
+    // Match the title position of the Home navigation bar beside the sidebar button.
+    spacer.widthAnchor.constraint(equalToConstant: 48).isActive = true
+    spacer.heightAnchor.constraint(equalToConstant: 1).isActive = true
+    let item = UIBarButtonItem(customView: spacer)
+    item.hidesSharedBackground = true
+    return item
+}
+
 private let conversationPaneBackground = UIColor { traits in
     let baseTraits = UITraitCollection(traitsFrom: [
         traits,
@@ -9,16 +58,18 @@ private let conversationPaneBackground = UIColor { traits in
     return UIColor.systemBackground.resolvedColor(with: baseTraits)
 }
 
-final class ChatSplitViewController: UIViewController, UITabBarController.Sidebar.Delegate {
+final class ChatSplitViewController: UIViewController {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
+    private let listTitleSpacing = makeSidebarTitleSpacing()
+    private let expandedTitleSpacing = makeSidebarTitleSpacing()
     private let separator = UIView()
     private let list = ChatListViewController()
     private let edgeScrollIndicator = UIView()
     private var hideEdgeScrollIndicator: DispatchWorkItem?
     private let detailPreview = UILabel()
     private lazy var detailPreviewCenterY = detailPreview.centerYAnchor.constraint(
-        equalTo: listColumn.view.safeAreaLayoutGuide.centerYAnchor
+        equalTo: detail.view.safeAreaLayoutGuide.centerYAnchor
     )
     private lazy var detailPreviewWidth = detailPreview.widthAnchor.constraint(
         lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40
@@ -131,31 +182,10 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         }
         updateScrollIndicator()
         guard let sidebar = tabBarController?.sidebar else { return }
-        sidebar.delegate = self
         if !hasAppeared && sidebar.preferredPlacement != .tabBar {
             sidebar.isHidden = true
         }
         hasAppeared = true
-        updateListSidebarButton()
-    }
-
-    private lazy var tiledSidebarButtonGroup: UIBarButtonItemGroup = {
-        let native = tabBarController.flatMap(sidebarToggleBarButtonItemGroup(for:))?.barButtonItems.first
-        let button = UIBarButtonItem(
-            image: native?.image ?? UIImage(systemName: "sidebar.left"),
-            primaryAction: UIAction { [weak self] _ in self?.openTiledSidebar() }
-        )
-        button.accessibilityLabel = native?.accessibilityLabel ?? "Toggle sidebar"
-        return UIBarButtonItemGroup(barButtonItems: [button], representativeItem: nil)
-    }()
-
-    private func updateListSidebarButton() {
-        guard let sidebar = tabBarController?.sidebar else { return }
-        let group = sidebar.preferredPlacement != .tabBar && sidebar.isHidden ? tiledSidebarButtonGroup : nil
-        let item = listColumn.navigationItem
-        if item.leadingItemGroups.first !== group {
-            item.leadingItemGroups = group.map { [$0] } ?? []
-        }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -182,16 +212,13 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         list.toggleSelection(at: row)
     }
 
-    func tabBarController(
-        _ tabBarController: UITabBarController,
-        sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
-        animator: any UITabBarController.Sidebar.Animating
+    fileprivate func sidebarVisibilityWillChange(
+        _ sidebar: UITabBarController.Sidebar, animator: any UITabBarController.Sidebar.Animating
     ) {
         let transition = UUID()
         sidebarTransition = transition
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
-            updateListSidebarButton()
             if sidebar.isHidden {
                 showPendingConversation()
             } else if sidebar.preferredLayout == .tile {
@@ -260,7 +287,20 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        updateListSidebarButton()
+        let usesOuterSidebarButton = tabBarController?.sidebar.isAvailable == true
+            && tabBarController?.sidebar.isHidden == true
+        let topInset = usesOuterSidebarButton ? -(navigationController?.navigationBar.bounds.height ?? 0) : 0
+        if additionalSafeAreaInsets.top != topInset {
+            additionalSafeAreaInsets.top = topInset
+        }
+        let listSpacing = usesOuterSidebarButton ? listTitleSpacing : nil
+        if listColumn.navigationItem.leftBarButtonItem !== listSpacing {
+            listColumn.navigationItem.leftBarButtonItem = listSpacing
+        }
+        let detailSpacing = usesOuterSidebarButton && detailIsExpanded ? expandedTitleSpacing : nil
+        if detail.navigationItem.leftBarButtonItem !== detailSpacing {
+            detail.navigationItem.leftBarButtonItem = detailSpacing
+        }
         updateColumnGeometry()
         alignSeparator()
         updateScrollIndicator()
@@ -344,7 +384,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         detailPreview.isHidden = false
         separator.isHidden = false
         separator.alpha = 1
-        detail.navigationItem.rightBarButtonItem = detailSizeButton
+        navigationItem.rightBarButtonItem = detailSizeButton
         updateColumnGeometry()
         alignSeparator()
     }
@@ -400,7 +440,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         conversationIsSelected = false
         updateScrollIndicator()
         separator.alpha = 0
-        detail.navigationItem.rightBarButtonItem = nil
+        navigationItem.rightBarButtonItem = nil
         setDetailExpanded(false)
         updateColumnGeometry()
     }

@@ -53,3 +53,7 @@ On the open iPhone Duo in portrait, capture Home and the unselected Chat list at
 ## Gotchas
 
 Inspect both screenshots and moving frames. Run in both appearances. In dark mode compare unselected rows, the header and the detail pane with the original detail background.
+
+### Chat titles after closing the sidebar
+
+On the unfolded iPhone Duo simulator in landscape, open Chat at the unselected list and close the sidebar. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-sidebar-titles --settle 2`. The journey selects the first chat, opens and closes the sidebar, and expands the detail. The titles should share the sidebar button’s vertical center, and the leading title should start 16 pt from the trailing edge of the sidebar button’s accessibility frame, matching Home.

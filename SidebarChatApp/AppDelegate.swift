@@ -20,7 +20,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 HomeTabViewController()
             },
             UITab(title: "チャット", image: UIImage(systemName: "bubble.left"), identifier: "chat") { _ in
-                ChatSplitViewController()
+                ChatTabViewController()
             }
         ]
         tabs.sidebar.preferredLayout = .tile
