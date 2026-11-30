@@ -16,7 +16,8 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private var bubbleDisplayLink: CADisplayLink?
     private var composerTrailingConstraint: NSLayoutConstraint?
-    private let titleFade = CAGradientLayer()
+    private let titleFade = ChatTitleFadeView()
+    private lazy var titleFadeHeight = titleFade.heightAnchor.constraint(equalToConstant: 0)
     var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
     var onScroll: (() -> Void)?
@@ -180,7 +181,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         let titleBottom = navigationController.map { host.convert($0.navigationBar.bounds, from: $0.navigationBar).maxY }
             ?? safeFrame.minY
         let titleInset = max(0, max(titleBottom, safeFrame.minY) - viewport.minY)
-        updateTitleFade(in: host, viewport: viewport, titleInset: titleInset)
+        updateTitleFade(in: host, titleInset: titleInset)
         let composerFrame = host.convert(composer.bounds, from: composer)
         let composerOverlap = !composer.isHidden && viewport.intersects(composerFrame)
             ? viewport.maxY - composerFrame.minY : 0
@@ -199,19 +200,19 @@ final class ChatMessagesViewController: UICollectionViewController {
         }
     }
 
-    private func updateTitleFade(in host: UIView, viewport: CGRect, titleInset: CGFloat) {
+    private func updateTitleFade(in host: UIView, titleInset: CGFloat) {
         // The native edge effect uses the collection's flipped coordinates.
-        if titleFade.superlayer !== host.layer {
-            host.layer.insertSublayer(titleFade, above: collectionView.layer)
-            titleFade.locations = [0, 0.6, 1]
+        if titleFade.superview == nil {
+            host.insertSubview(titleFade, aboveSubview: collectionView)
+            NSLayoutConstraint.activate([
+                titleFade.leadingAnchor.constraint(equalTo: collectionView.leadingAnchor),
+                titleFade.trailingAnchor.constraint(equalTo: collectionView.trailingAnchor),
+                titleFade.topAnchor.constraint(equalTo: collectionView.topAnchor),
+                titleFadeHeight
+            ])
         }
-        let background = (host.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        titleFade.frame = CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: titleInset + 12)
-        titleFade.colors = [background.cgColor, background.withAlphaComponent(0.84).cgColor,
-                            background.withAlphaComponent(0).cgColor]
-        CATransaction.commit()
+        titleFadeHeight.constant = titleInset + 12
+        titleFade.updateColor((host.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection))
     }
 
     func showConversation(_ title: String?) {
