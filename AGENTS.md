@@ -26,5 +26,6 @@ For every user-reported regression, add or extend a check in the same change as 
 | Draw conversation rows behind the translucent search bar in both placements and messages behind the composer. Allow the last row and message to scroll clear of their bar. | Chat input simulator assertions and bottom-bar screenshot review |
 | In split Chat, only the focused input bar follows the software keyboard. | Chat keyboard focus assertions and screenshots |
 | Keep the list and messages scrolling continuously under stationary input bars. Keep bottom insets independent of scroll position. | Recorded portrait scrolling review and Chat input assertions |
+| Derive the selected conversation row, outgoing bubble and send button colors from inherited tint at full opacity. Use white text on the selected row and outgoing bubbles. | Chat input assertions and custom-tint screenshot review |
 
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.

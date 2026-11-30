@@ -1147,7 +1147,7 @@ private final class ChatListViewController: UICollectionViewController {
         selectedTitle = title
         let changedRows = [previousRow, selectedRow].compactMap { $0 }
         for indexPath in changedRows {
-            if let cell = collectionView.cellForItem(at: indexPath) {
+            if let cell = collectionView.cellForItem(at: indexPath) as? ConversationTitleCell {
                 updateSelection(of: cell, at: indexPath)
             }
         }
@@ -1213,13 +1213,14 @@ private final class ChatListViewController: UICollectionViewController {
         return cell
     }
 
-    private func updateSelection(of cell: UICollectionViewCell, at indexPath: IndexPath) {
+    private func updateSelection(of cell: ConversationTitleCell, at indexPath: IndexPath) {
         let isSelected = indexPath == selectedRow
         var background = UIBackgroundConfiguration.clear()
         if isSelected {
-            background.backgroundColor = .systemBlue.withAlphaComponent(0.16)
+            background.backgroundColor = nil
         }
         cell.backgroundConfiguration = background
+        cell.titleLabel.textColor = isSelected ? .white : .label
         if isSelected {
             cell.accessibilityTraits.insert(.selected)
         } else {

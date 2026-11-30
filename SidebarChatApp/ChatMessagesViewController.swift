@@ -42,7 +42,6 @@ final class ChatMessagesViewController: UICollectionViewController {
         var sendStyle = UIButton.Configuration.filled()
         sendStyle.image = UIImage(systemName: "arrow.up")
         sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
-        sendStyle.baseBackgroundColor = .systemBlue
         sendStyle.baseForegroundColor = .white
         sendStyle.cornerStyle = .fixed
         sendStyle.background.cornerRadius = 14
@@ -402,6 +401,17 @@ private final class ChatMessageCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        updateBubbleColor()
+    }
+
+    private func updateBubbleColor() {
+        bubbleBackground.backgroundColor = outgoingAlignment.isActive
+            ? tintColor
+            : .secondarySystemFill
+    }
+
     func configure(text: String, isOutgoing: Bool, action: (() -> Void)?) {
         incomingAlignment.isActive = false
         outgoingAlignment.isActive = false
@@ -409,13 +419,13 @@ private final class ChatMessageCell: UICollectionViewCell {
         backgroundLeading.isActive = false
         backgroundTrailing.isActive = false
         (isOutgoing ? backgroundTrailing : backgroundLeading).isActive = true
-        bubbleBackground.backgroundColor = isOutgoing ? .systemBlue.withAlphaComponent(0.16) : .secondarySystemFill
+        updateBubbleColor()
         self.action = action
         actionButton.isHidden = action == nil
         actionButton.accessibilityLabel = action == nil ? nil : text
         actionHeight.isActive = action != nil
         messageLabel.text = text
-        messageLabel.textColor = action == nil ? .label : .link
+        messageLabel.textColor = isOutgoing ? .white : (action == nil ? .label : .link)
         messageLabel.isAccessibilityElement = action == nil
         messageLabel.accessibilityValue = isOutgoing ? "送信" : "受信"
     }
