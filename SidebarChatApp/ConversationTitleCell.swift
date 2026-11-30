@@ -2,10 +2,14 @@ import UIKit
 
 final class ConversationTitleCell: UICollectionViewListCell {
     private static let selectionMargin: CGFloat = 20
+    private static let checkmarkBackgroundMargin: CGFloat = 18.5
     private static let titlePadding: CGFloat = 16
     lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     let titleLabel = UILabel()
     private let selectionBackground = UIView()
+    private lazy var selectionBackgroundLeading = selectionBackground.leadingAnchor.constraint(
+        equalTo: leadingAnchor, constant: Self.selectionMargin
+    )
     private lazy var titleLeading = titleLabel.leadingAnchor.constraint(
         equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: Self.titlePadding
     )
@@ -27,7 +31,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(titleLabel)
         NSLayoutConstraint.activate([
-            selectionBackground.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.selectionMargin),
+            selectionBackgroundLeading,
             selectionBackground.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.selectionMargin),
             selectionBackground.topAnchor.constraint(equalTo: topAnchor),
             selectionBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -62,6 +66,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
             accessibilityTraits.remove(.selected)
         }
         titleLabel.textColor = selected ? .white : .label
+        selectionBackgroundLeading.constant = showsCheckmark ? Self.checkmarkBackgroundMargin : Self.selectionMargin
         titleLeading.constant = showsCheckmark ? -16 : Self.titlePadding
         if showsCheckmark != !accessories.isEmpty {
             accessories = showsCheckmark ? [.multiselect(options: .init(reservedLayoutWidth: .custom(40), backgroundColor: .white))] : []

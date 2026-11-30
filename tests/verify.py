@@ -235,6 +235,10 @@ class Journey:
         ]
         require(white_columns and abs((min(white_columns) + max(white_columns)) / 2 - x) <= 1,
                 "Center the selected checkmark 40 pt from the row's leading edge")
+        background_edge = next((column for column in range(round(rows[0]["x"]), min(white_columns))
+                                if pixels[round(start) * width + column] < 170), None)
+        require(background_edge is not None and 11 <= min(white_columns) - background_edge <= 12,
+                "Leave approximately 11 pt between the selection background edge and the checkmark")
         self.run("swipe", f"{x},{end}", f"{x},{start}", "--duration", "0.8")
         self.wait("unchecked-by-drag", lambda entries: verify_count(entries, 0))
 
