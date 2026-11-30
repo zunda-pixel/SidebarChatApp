@@ -172,8 +172,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var detailTitle: String?
     private let separator = UIView()
     private let list = ChatListViewController()
-    private let edgeScrollIndicator = UIView()
-    private var hideEdgeScrollIndicator: DispatchWorkItem?
+    private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     private let messages = ChatMessagesViewController()
 
     var messageSession: ChatMessageSession { messages.messageSession }
@@ -285,12 +284,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
-        edgeScrollIndicator.backgroundColor = .label.withAlphaComponent(0.4)
-        edgeScrollIndicator.layer.cornerRadius = 1.5
-        edgeScrollIndicator.isUserInteractionEnabled = false
-        edgeScrollIndicator.alpha = 0
         list.onScroll = { [weak self] in
-            self?.updateScrollIndicator(show: true)
+            guard let self, !conversationIsSelected else { return }
+            updateScrollIndicator(show: true)
+        }
+        messages.onScroll = { [weak self] in
+            guard let self, conversationIsSelected, detailNavigation?.topViewController === detail else { return }
+            updateScrollIndicator(show: true)
         }
 
         list.onSelectionChange = { [weak self] title in
@@ -320,7 +320,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             transitionControl.frame = window.bounds
             transitionControl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             window.addSubview(transitionControl)
-            window.addSubview(edgeScrollIndicator)
         }
         updateScrollIndicator()
         guard let sidebar = tabBarController?.sidebar else { return }
@@ -334,9 +333,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         super.viewDidDisappear(animated)
         stopTitleAlignment()
         transitionControl.removeFromSuperview()
-        hideEdgeScrollIndicator?.cancel()
-        edgeScrollIndicator.alpha = 0
-        edgeScrollIndicator.removeFromSuperview()
+        edgeScrollIndicator.detach()
     }
 
     fileprivate func conversationRowDuringTransition(at point: CGPoint, in window: UIWindow) -> IndexPath? {
@@ -395,43 +392,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func updateScrollIndicator(show: Bool = false) {
-        guard let scrollView = list.collectionView else { return }
-        guard !conversationIsSelected, let window = edgeScrollIndicator.window,
-              window.bounds.maxX - scrollView.convert(scrollView.bounds, to: window).maxX > 6 else {
-            scrollView.showsVerticalScrollIndicator = true
-            hideEdgeScrollIndicator?.cancel()
-            edgeScrollIndicator.alpha = 0
-            return
+        let visible = conversationIsSelected ? messages.collectionView : list.collectionView
+        let other = conversationIsSelected ? list.collectionView : messages.collectionView
+        other?.showsVerticalScrollIndicator = true
+        if let visible {
+            edgeScrollIndicator.update(visible, show: show)
         }
-
-        scrollView.showsVerticalScrollIndicator = false
-        let viewport = scrollView.convert(scrollView.bounds, to: window)
-        let insets = scrollView.adjustedContentInset
-        let trackHeight = viewport.height - insets.top - insets.bottom - 6
-        let scrollRange = scrollView.contentSize.height + insets.top + insets.bottom - viewport.height
-        guard trackHeight > 0, scrollRange > 0 else {
-            edgeScrollIndicator.alpha = 0
-            return
-        }
-
-        let thumbHeight = min(trackHeight, max(24, trackHeight * viewport.height / (viewport.height + scrollRange)))
-        let progress = min(1, max(0, (scrollView.contentOffset.y + insets.top) / scrollRange))
-        edgeScrollIndicator.frame = CGRect(
-            x: window.bounds.maxX - 6,
-            y: viewport.minY + insets.top + 3 + (trackHeight - thumbHeight) * progress,
-            width: 3,
-            height: thumbHeight
-        )
-
-        guard show else { return }
-        hideEdgeScrollIndicator?.cancel()
-        edgeScrollIndicator.layer.removeAllAnimations()
-        edgeScrollIndicator.alpha = 1
-        let hide = DispatchWorkItem { [weak self] in
-            UIView.animate(withDuration: 0.25) { self?.edgeScrollIndicator.alpha = 0 }
-        }
-        hideEdgeScrollIndicator = hide
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: hide)
     }
 
     override func viewDidLayoutSubviews() {
@@ -783,6 +749,71 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 }
 
+private final class ChatEdgeScrollIndicator {
+    private let thumb = UIView()
+    private var hideWork: DispatchWorkItem?
+    private weak var trackedScrollView: UIScrollView?
+
+    init() {
+        thumb.backgroundColor = .label.withAlphaComponent(0.4)
+        thumb.layer.cornerRadius = 1.5
+        thumb.isUserInteractionEnabled = false
+        thumb.alpha = 0
+    }
+
+    func detach() {
+        hideWork?.cancel()
+        thumb.alpha = 0
+        thumb.removeFromSuperview()
+        trackedScrollView = nil
+    }
+
+    func update(_ scrollView: UIScrollView, show: Bool = false) {
+        let viewport = scrollView.convert(scrollView.bounds, to: scrollView.window)
+        guard let window = scrollView.window,
+              window.bounds.maxX - viewport.maxX > 6 else {
+            scrollView.showsVerticalScrollIndicator = true
+            detach()
+            return
+        }
+        if trackedScrollView !== scrollView {
+            detach()
+            trackedScrollView = scrollView
+        }
+        if thumb.superview !== window {
+            window.addSubview(thumb)
+        }
+        scrollView.showsVerticalScrollIndicator = false
+        let insets = scrollView.adjustedContentInset
+        let trackHeight = viewport.height - insets.top - insets.bottom - 6
+        let scrollRange = scrollView.contentSize.height + insets.top + insets.bottom - viewport.height
+        guard trackHeight > 0, scrollRange > 0 else {
+            thumb.alpha = 0
+            return
+        }
+
+        let thumbHeight = min(trackHeight, max(24, trackHeight * viewport.height / (viewport.height + scrollRange)))
+        let progress = min(1, max(0, (scrollView.contentOffset.y + insets.top) / scrollRange))
+        thumb.frame = CGRect(
+            x: window.bounds.maxX - 6,
+            y: viewport.minY + insets.top + 3 + (trackHeight - thumbHeight) * progress,
+            width: 3,
+            height: thumbHeight
+        )
+
+        guard show else { return }
+        hideWork?.cancel()
+        thumb.layer.removeAllAnimations()
+        thumb.alpha = 1
+        let hide = DispatchWorkItem { [weak self] in
+            UIView.animate(withDuration: 0.25) { self?.thumb.alpha = 0 }
+        }
+        hideWork = hide
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: hide)
+    }
+
+}
+
 private final class ChatInputPane: UIViewController {
     enum Placement {
         case top
@@ -792,6 +823,8 @@ private final class ChatInputPane: UIViewController {
     private let content: UIViewController
     private let inputBar: UIView
     private let placement: Placement
+    private let edgeScrollIndicator = ChatEdgeScrollIndicator()
+    private var observesScroll = false
 
     init(content: UIViewController, inputBar: UIView, placement: Placement = .bottom) {
         self.content = content
@@ -830,11 +863,36 @@ private final class ChatInputPane: UIViewController {
             installChatInputBar(inputBar, in: view, below: content.view,
                                 horizontalInset: ChatMessagesViewController.horizontalInset)
         }
+        let onScroll: () -> Void = { [weak self] in self?.updateScrollIndicator(show: true) }
+        (content as? ChatListViewController)?.onScroll = onScroll
+        (content as? ChatMessagesViewController)?.onScroll = onScroll
         content.didMove(toParent: self)
         setContentScrollView(content.view as? UIScrollView, for: .top)
     }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        observesScroll = true
+        updateScrollIndicator()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        observesScroll = false
+        edgeScrollIndicator.detach()
+    }
+
+    private func updateScrollIndicator(show: Bool = false) {
+        guard observesScroll else { return }
+        let scrollView = (content as? ChatListViewController)?.collectionView
+            ?? (content as? ChatMessagesViewController)?.collectionView
+        if let scrollView {
+            edgeScrollIndicator.update(scrollView, show: show)
+        }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateScrollIndicator()
         guard placement == .top else { return }
         let topInset = inputBar.frame.maxY + 8 - view.safeAreaLayoutGuide.layoutFrame.minY
         if content.additionalSafeAreaInsets.top != topInset {

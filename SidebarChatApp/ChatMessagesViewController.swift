@@ -22,6 +22,11 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var composerTrailingConstraint: NSLayoutConstraint?
     var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
+    var onScroll: (() -> Void)?
+
+    override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        onScroll?()
+    }
     var messageSession = ChatMessageSession()
     let textField = UITextField()
     private let sendButton = UIButton(type: .system)
