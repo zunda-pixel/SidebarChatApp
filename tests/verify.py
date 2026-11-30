@@ -342,6 +342,41 @@ class Journey:
                     "Align the composer and outgoing bubble trailing edges")
 
         self.wait("landscape-composer-sent", aligned_composer)
+        composer_state = json.loads((self.output / "landscape-composer-sent.json").read_text())["data"]
+        composer = self.element(composer_state["entries"], "メッセージ", "TextField")
+        composer_gap = screen["y"] + screen["height"] - composer["y"] - composer["height"]
+        require(abs(composer_gap - 26.5) <= 1, f"Expected a 28 pt gap below the composer glass, got {composer_gap + 1.5} pt")
+        self.run("screenshot", "--output", str(self.output / "landscape-composer.png"))
+        require(any(item["role"] == "Group" and item["frame"]["x"] > field["x"] + field["width"]
+                    and item["frame"]["y"] + item["frame"]["height"] >= composer["y"] + composer["height"]
+                    for item in composer_state["entries"]),
+                "The message scroll view must continue behind the composer")
+
+        self.tap(field)
+        self.run("ios", "key", "42")
+        self.run("ios", "key", "40")
+
+        def search_underlap(entries):
+            search_field = empty_search(entries)
+            center = search_field["y"] + search_field["height"] / 2
+            require(any((item.get("label") or "").startswith("サンプルチャット ")
+                        and item["role"] == "StaticText"
+                        and item["frame"]["y"] <= center < item["frame"]["y"] + item["frame"]["height"]
+                        for item in entries),
+                    "A conversation row must continue behind the search bar")
+            return search_field
+
+        search_field = self.wait("landscape-search-underlap", search_underlap)
+        self.run("screenshot", "--output", str(self.output / "landscape-search-underlap.png"))
+        start_y = round(search_field["y"] - 30)
+        self.run("swipe", f"180,{start_y}", "180,135", "--duration", "0.4")
+
+        def last_search_row(entries):
+            last = self.element(entries, "サンプルチャット 20", "StaticText")
+            require(last["y"] + last["height"] <= search_field["y"] + 1,
+                    "The last conversation must scroll completely above the search bar")
+
+        self.wait("landscape-search-last-row", last_search_row)
 
     def verify_chat_rotation(self):
         def visible_list(entries):

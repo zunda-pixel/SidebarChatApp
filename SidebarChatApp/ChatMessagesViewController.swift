@@ -54,20 +54,31 @@ final class ChatMessagesViewController: UICollectionViewController {
         ])
         sendButton.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .primaryActionTriggered)
 
-        let glass = UIGlassEffect()
-        glass.isInteractive = true
-        let bar = UIVisualEffectView(effect: glass)
-        bar.cornerConfiguration = .capsule()
+        let bar = UIView()
+        let background = UIVisualEffectView(effect: UIGlassEffect())
+        background.cornerConfiguration = .capsule()
+        background.isUserInteractionEnabled = false
+        background.translatesAutoresizingMaskIntoConstraints = false
+        bar.addSubview(background)
+        // Keep the 44 pt controls tappable around the 41 pt glass capsule.
+        let glassInset: CGFloat = 1.5
+        NSLayoutConstraint.activate([
+            background.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
+            background.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+            background.topAnchor.constraint(equalTo: bar.topAnchor, constant: glassInset),
+            background.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -glassInset)
+        ])
         let content = UIStackView(arrangedSubviews: [textField, sendButton])
         content.isLayoutMarginsRelativeArrangement = true
+        content.insetsLayoutMarginsFromSafeArea = false
         content.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 4)
         content.translatesAutoresizingMaskIntoConstraints = false
-        bar.contentView.addSubview(content)
+        bar.addSubview(content)
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: bar.contentView.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: bar.contentView.trailingAnchor),
-            content.topAnchor.constraint(equalTo: bar.contentView.topAnchor),
-            content.bottomAnchor.constraint(equalTo: bar.contentView.bottomAnchor)
+            content.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+            content.topAnchor.constraint(equalTo: bar.topAnchor),
+            content.bottomAnchor.constraint(equalTo: bar.bottomAnchor)
         ])
         bar.isHidden = conversation == nil
         return bar
@@ -210,6 +221,7 @@ final class ChatMessagesViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        collectionView.reserveBottomSpace(for: composer)
         if sizesBubblesToView {
             updatePaneWidth(view.safeAreaLayoutGuide.layoutFrame.width)
         }

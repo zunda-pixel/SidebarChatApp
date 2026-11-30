@@ -267,7 +267,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         NSLayoutConstraint.activate([
             searchBottom,
             searchField.bottomAnchor.constraint(lessThanOrEqualTo: listHost.keyboardLayoutGuide.topAnchor, constant: -8),
-            list.view.bottomAnchor.constraint(equalTo: searchField.topAnchor, constant: -8)
+            list.view.bottomAnchor.constraint(equalTo: listHost.keyboardLayoutGuide.topAnchor)
         ])
         list.didMove(toParent: listColumn)
 
@@ -850,11 +850,32 @@ private func installChatInputBar(
     _ bar: UIView, in host: UIView, below content: UIView, horizontalInset: CGFloat = 16
 ) -> NSLayoutConstraint {
     let trailing = addChatInputBar(bar, to: host, horizontalInset: horizontalInset)
+    host.keyboardLayoutGuide.usesBottomSafeArea = false
+    // The glass ends 1.5 pt inside the composer, so its visible gap is 28 pt.
+    let composerBottom = bar.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -26.5)
+    composerBottom.priority = .defaultHigh
     NSLayoutConstraint.activate([
-        bar.bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor, constant: -8),
-        content.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8)
+        composerBottom,
+        bar.bottomAnchor.constraint(lessThanOrEqualTo: host.keyboardLayoutGuide.topAnchor, constant: -8),
+        content.bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor)
     ])
     return trailing
+}
+
+extension UIScrollView {
+    func reserveBottomSpace(for bar: UIView) {
+        let systemInset = adjustedContentInset.bottom - contentInset.bottom
+        let barFrame = convert(bar.bounds, from: bar)
+        let overlap = if !bar.isHidden, bar.window != nil, barFrame.intersects(bounds) {
+            bounds.maxY - barFrame.minY
+        } else {
+            CGFloat.zero
+        }
+        let bottomInset = max(0, safeAreaInsets.bottom - systemInset, overlap - systemInset)
+        if contentInset.bottom != bottomInset {
+            contentInset.bottom = bottomInset
+        }
+    }
 }
 
 private func makeMeetingPlace() -> UIViewController {
@@ -1070,7 +1091,11 @@ private final class ChatListViewController: UICollectionViewController {
             collectionView.contentOffset.y = offset - topInset
             collectionView.verticalScrollIndicatorInsets.top = topInset
         }
-        collectionView.contentInset.bottom = view.safeAreaInsets.bottom
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        collectionView.reserveBottomSpace(for: searchField)
     }
 
     override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
