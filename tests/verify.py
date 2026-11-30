@@ -203,8 +203,10 @@ class Journey:
         require(abs(home_first_row["width"] - chat_first_row["width"]) <= 2,
                 "Use the full list width for Chat separators when no conversation is selected")
         chat_title = self.wait("portrait-chat-title", lambda entries: self.element(entries, "会話一覧", "Heading"))
-        require(abs(home_title["x"] - chat_title["x"]) <= 2 and abs(home_title["y"] - chat_title["y"]) <= 2,
-                "Align the Home and Chat navigation titles in portrait")
+        home_center = home_title["x"] + home_title["width"] / 2
+        list_center = home_first_row["x"] + home_first_row["width"] / 2
+        require(abs(home_center - list_center) <= 2 and abs(home_title["y"] - chat_title["y"]) <= 2,
+                "Center the standard Home title at the Chat title’s height in portrait")
         self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "ホーム")))
 
         def home_screen(entries):

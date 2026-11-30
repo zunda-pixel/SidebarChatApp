@@ -88,7 +88,6 @@ private final class HomeViewController: UICollectionViewController {
     init() {
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
-        navigationItem.style = .editor
         navigationItem.title = "ホーム"
     }
 
@@ -119,7 +118,6 @@ private final class HomeViewController: UICollectionViewController {
 
         let detail = UIViewController()
         detail.navigationItem.title = "項目 \(indexPath.item + 1)"
-        detail.navigationItem.style = .editor
         detail.view.backgroundColor = .systemBackground
         navigationController.pushViewController(detail, animated: true)
     }
