@@ -26,9 +26,10 @@ def frames(path):
             raise ValueError("Could not decode the recording")
 
 
-def list_edge(frame):
-    # Sample below the text of the first or fifth row.
-    for y in (99, 269):
+def list_edge(frame, row=None):
+    # At the default text size each row is 53 points on the 669-point display.
+    sample_lines = (99, 269) if row is None else (round((124 + 53 * (row - 1)) * HEIGHT / 669),)
+    for y in sample_lines:
         for x in range(WIDTH - 1, WIDTH // 3, -1):
             index = (y * WIDTH + x) * 3
             red, green, blue = frame[index:index + 3]
@@ -67,14 +68,14 @@ def divider_x(frame, edge):
     return x if contrast(x) >= 57 else None
 
 
-def verify(path):
+def verify(path, row=None):
     measured = []
     for index, frame in enumerate(frames(path)):
-        edge = list_edge(frame)
+        edge = list_edge(frame, row)
         if edge is not None:
             measured.append((index, edge, divider_x(frame, edge), *measure(frame, edge)))
     if not measured:
-        raise ValueError("No highlighted first or fifth row found in the recording")
+        raise ValueError("No highlighted target row found in the recording")
     _, final_edge, final_divider, final_title, final_preview = measured[-1]
     if final_divider is None or not final_title or not final_preview:
         raise ValueError("The final detail must show the divider, title and preview")
@@ -173,8 +174,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", help="MP4 recording from before the tap through the settled state")
     parser.add_argument("--deselection", action="store_true", help="check the outgoing detail title")
+    parser.add_argument("--row", type=int, choices=range(1, 11), metavar="1–10",
+                        help="selected row to track in the opening recording")
     args = parser.parse_args()
     try:
-        (verify_deselection if args.deselection else verify)(args.video)
+        if args.deselection:
+            verify_deselection(args.video)
+        else:
+            verify(args.video, args.row)
     except ValueError as error:
         raise SystemExit(str(error)) from error

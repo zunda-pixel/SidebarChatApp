@@ -44,6 +44,10 @@ python3 tests/verify_selection_video.py --deselection "$output/deselection.mp4"
 
 The check follows the title through the vertical toolbar to the screen edge and requires it to stay absent once the transition settles. In the recording, inspect the frames where the moving title passes behind the clock. The title should continue moving on both sides of the clock, and the digits should remain legible. Keep the recording and the timestamp printed by the check. When the check fails, review the frame at the reported timestamp.
 
+### Rapid reselection
+
+With the same simulator settings, select sample chat 1 and let it settle. Record at 60 fps. Tap the selected row at `150,105`, wait about 2.7 seconds, then tap the list at `430,320` while the tiled sidebar is still settling. Keep recording for six seconds. Use the final heading to determine the row selected during the transition. Clip the recording to the second opening and run `python3 tests/verify_selection_video.py --row 7 opening.mp4`, substituting the actual row number. The full title must be visible as soon as it fits left of the clock. Keep the complete recording and the timestamps of any clipped frames.
+
 ## Gotchas
 
 Verify in the recording that the preview is visibly inside the right pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.
