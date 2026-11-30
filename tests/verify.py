@@ -240,6 +240,37 @@ class Journey:
         after = self.wait(f"{prefix}-closed", closed)
         require(before == after, "The detail toolbar moved during the overlay transition")
 
+    def verify_chat_rotation(self):
+        def visible_list(entries):
+            self.element(entries, "会話一覧", "Heading")
+            rows = [
+                item for item in entries
+                if item["role"] == "StaticText"
+                and (item.get("label") or "").startswith("サンプルチャット ")
+                and 80 <= item["frame"]["y"] <= 600
+            ]
+            require(len(rows) >= 3, "The conversation list must have visible rows after rotation")
+
+        self.wait("rotation-initial-portrait", visible_list)
+        for attempt in range(1, 4):
+            self.run("swipe", "--from", "310,760", "--to", "310,230", "--duration", "0.28")
+            self.run("ios", "rotate", "landscape-left")
+            time.sleep(self.settle)
+            self.wait(f"rotation-landscape-{attempt}", visible_list)
+            if attempt == 1:
+                def sidebar_control(entries):
+                    visible = any(item.get("label") == "Hide Sidebar" for item in entries)
+                    label = "Hide Sidebar" if visible else "Toggle sidebar"
+                    return visible, self.element(entries, label, "Button")
+
+                visible, button = self.wait("rotation-sidebar-control", sidebar_control)
+                if not visible:
+                    self.tap(button)
+                self.wait("rotation-sidebar-open", visible_list)
+            self.run("ios", "rotate", "portrait")
+            time.sleep(self.settle)
+            self.wait(f"rotation-portrait-{attempt}", visible_list)
+
     def verify_portrait_tab_bar(self):
         def bottom_tab(entries):
             self.element(entries, "会話一覧", "Heading")
@@ -516,6 +547,7 @@ def main():
     parser.add_argument("--separator-screenshots", nargs=2, type=Path, metavar=("HOME", "CHAT"),
                         help="Compare landscape list separators with the tiled sidebar open")
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
@@ -542,7 +574,9 @@ def main():
                 "record-video", "--fps", "60", "--output", str(journey.output / "transitions.mp4")
             ))
         try:
-            if args.portrait_tab_bar:
+            if args.chat_rotation:
+                journey.verify_chat_rotation()
+            elif args.portrait_tab_bar:
                 journey.verify_portrait_tab_bar()
             elif args.chat_sidebar_titles:
                 journey.verify_chat_sidebar_titles(native_overlay=args.native_overlay)

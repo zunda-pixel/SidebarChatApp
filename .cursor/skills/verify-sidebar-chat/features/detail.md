@@ -26,6 +26,8 @@ On the inner iPhone Duo display in landscape-left, use light appearance and defa
 
 On the iPhone Duo inner display, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --record --settle 3`. The journey opens a chat full-width with Back and no tabs, rotates to split view with the same chat selected, returns to the pushed conversation in portrait, and uses Back to restore the list and tabs.
 
+For the rotation regression, start at the unselected conversation list in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-rotation --record --settle 3`. The journey rotates immediately after scrolling and checks that the title and conversation rows are visible at each stop. Keep the recording and accessibility outlines.
+
 For the interactive back gesture, select sample chat 1 in portrait. Swipe slowly from `2,440` to `55,440` and verify that the conversation stays open and the lower tabs stay hidden. Then swipe from `2,440` to `520,440` and verify that the same list and lower tabs return. Capture both swipes in a `sim-use record-video` recording.
 
 ### Push navigation from a message

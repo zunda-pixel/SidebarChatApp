@@ -7,6 +7,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private let compactMessages = ChatMessagesViewController()
     private var usesCompactStack = false
     private var placementUpdatePending = false
+    private var rotation: UUID?
     private var hostingSidebarButtonPreference: Bool?
 
     override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
@@ -61,7 +62,26 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         }
     }
 
-    func updateTabPlacement() {
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        let transition = UUID()
+        rotation = transition
+        if !coordinator.animate(alongsideTransition: nil, completion: { [weak self] _ in
+            guard let self, rotation == transition else { return }
+            rotation = nil
+            requestTabPlacementUpdate()
+        }) {
+            rotation = nil
+            requestTabPlacementUpdate()
+        }
+    }
+
+    func requestTabPlacementUpdate() {
+        DispatchQueue.main.async { [weak self] in self?.updateTabPlacement() }
+    }
+
+    private func updateTabPlacement() {
+        guard rotation == nil else { return }
         guard let sidebar = tabBarController?.sidebar else { return }
         let compact = sidebar.preferredPlacement == .tabBar
         guard compact != usesCompactStack else { return }
@@ -90,8 +110,14 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
                 setViewControllers([compactList], animated: false)
             }
         } else {
-            setViewControllers([chat], animated: false)
             chat.restoreConversation(conversation)
+            setViewControllers([chat], animated: false)
+            tabBarController?.setTabBarHidden(false, animated: false)
+            sidebar.preferredLayout = conversation == nil ? .tile : .overlap
+            if conversation != nil {
+                sidebar.isHidden = true
+                chat.refreshRestoredDetailToolbar()
+            }
         }
         setNeedsUpdateOfVerticalBarConfiguration()
     }
@@ -665,7 +691,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             list.selectConversation(title)
             detail.navigationItem.title = title
             showConversation(title)
-            tabBarController?.sidebar.isHidden = true
+            navigationItem.rightBarButtonItem = detailSizeButton
+        }
+    }
+
+    func refreshRestoredDetailToolbar() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, conversationIsSelected, detailNavigation?.topViewController === detail else { return }
+            navigationItem.rightBarButtonItem = nil
+            navigationItem.rightBarButtonItem = detailSizeButton
+            navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         }
     }
 
