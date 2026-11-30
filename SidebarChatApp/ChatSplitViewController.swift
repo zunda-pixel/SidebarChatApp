@@ -485,9 +485,8 @@ private final class ConversationTransitionControl: UIControl {
     }
 }
 
-private final class ConversationTitleCell: UICollectionViewCell {
+private final class ConversationTitleCell: UICollectionViewListCell {
     let titleLabel = UILabel()
-    let topSeparator = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -502,24 +501,18 @@ private final class ConversationTitleCell: UICollectionViewCell {
             titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
-        let bottomSeparator = UIView()
-        for separator in [topSeparator, bottomSeparator] {
-            separator.backgroundColor = .separator
-            separator.translatesAutoresizingMaskIntoConstraints = false
-            contentView.addSubview(separator)
-            NSLayoutConstraint.activate([
-                separator.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-                separator.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-                separator.heightAnchor.constraint(equalToConstant: 1)
-            ])
-        }
-        NSLayoutConstraint.activate([
-            topSeparator.topAnchor.constraint(equalTo: contentView.topAnchor),
-            bottomSeparator.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
-        ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
         automaticallyUpdatesBackgroundConfiguration = false
+    }
+
+    override func preferredLayoutAttributesFitting(
+        _ layoutAttributes: UICollectionViewLayoutAttributes
+    ) -> UICollectionViewLayoutAttributes {
+        layoutAttributes.size.height = ceil(UIFontMetrics(forTextStyle: .body).scaledValue(
+            for: 53, compatibleWith: traitCollection
+        ))
+        return layoutAttributes
     }
 
     @available(*, unavailable)
@@ -559,25 +552,14 @@ private final class ChatListViewController: UICollectionViewController {
     }
 
     private let cellRegistration = UICollectionView.CellRegistration<ConversationTitleCell, String> {
-        cell, indexPath, title in
+        cell, _, title in
         cell.titleLabel.text = title
         cell.accessibilityLabel = title
-        cell.topSeparator.isHidden = indexPath.item != 0
     }
 
     init() {
-        let configuration = UICollectionViewCompositionalLayoutConfiguration()
-        configuration.contentInsetsReference = .none
-        let layout = UICollectionViewCompositionalLayout(sectionProvider: { _, environment in
-            let height = ceil(UIFontMetrics(forTextStyle: .body).scaledValue(
-                for: 53, compatibleWith: environment.traitCollection
-            ))
-            let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .absolute(height))
-            let item = NSCollectionLayoutItem(layoutSize: size)
-            let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
-            return NSCollectionLayoutSection(group: group)
-        }, configuration: configuration)
-        super.init(collectionViewLayout: layout)
+        let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
+        super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
     }
 
     @available(*, unavailable)
