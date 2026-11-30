@@ -21,15 +21,19 @@ final class ChatListViewController: UICollectionViewController {
     private lazy var doneItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
         self?.setSelectingConversations(false)
     })
-    private lazy var trashButton: UIButton = {
-        var configuration = UIButton.Configuration.glass()
-        configuration.image = UIImage(systemName: "trash")
-        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+    private lazy var trashItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(image: UIImage(systemName: "trash"), primaryAction: UIAction { [weak self] _ in
             self?.confirmDeletion()
         })
-        button.accessibilityLabel = "Delete Selected Conversations"
-        button.isHidden = true
-        return button
+        item.accessibilityLabel = "Delete Selected Conversations"
+        return item
+    }()
+    private lazy var selectionToolbar: UIToolbar = {
+        let toolbar = UIToolbar()
+        toolbar.items = [.flexibleSpace(), trashItem]
+        toolbar.isHidden = true
+        toolbar.translatesAutoresizingMaskIntoConstraints = false
+        return toolbar
     }()
     var onDeleteConversations: ((Set<String>) -> Void)?
     var selectedRow: IndexPath? {
@@ -71,13 +75,12 @@ final class ChatListViewController: UICollectionViewController {
     func installSelectionControls(in host: UIViewController) {
         selectionNavigationItem = host.navigationItem
         host.navigationItem.rightBarButtonItem = selectItem
-        trashButton.translatesAutoresizingMaskIntoConstraints = false
-        host.view.addSubview(trashButton)
+        host.view.addSubview(selectionToolbar)
         NSLayoutConstraint.activate([
-            trashButton.trailingAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
-            trashButton.bottomAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
-            trashButton.widthAnchor.constraint(equalToConstant: 48),
-            trashButton.heightAnchor.constraint(equalToConstant: 48)
+            selectionToolbar.leadingAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.leadingAnchor),
+            selectionToolbar.trailingAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.trailingAnchor),
+            selectionToolbar.bottomAnchor.constraint(equalTo: host.view.bottomAnchor, constant: -24),
+            selectionToolbar.heightAnchor.constraint(equalToConstant: 50)
         ])
     }
 
@@ -93,9 +96,9 @@ final class ChatListViewController: UICollectionViewController {
         collectionView.isEditing = selecting
         searchField.resignFirstResponder()
         searchField.isHidden = selecting
-        trashButton.isHidden = !selecting
+        selectionToolbar.isHidden = !selecting
         selectionNavigationItem?.rightBarButtonItem = selecting ? doneItem : selectItem
-        updateTrashButton()
+        updateTrashItem()
         for row in collectionView.indexPathsForVisibleItems {
             if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
                 updateSelection(of: cell, at: row)
@@ -104,10 +107,10 @@ final class ChatListViewController: UICollectionViewController {
         view.setNeedsLayout()
     }
 
-    private func updateTrashButton() {
+    private func updateTrashItem() {
         let count = checkedTitles.count
-        trashButton.isEnabled = count > 0
-        trashButton.accessibilityValue = count == 1 ? "1 conversation selected" : "\(count) conversations selected"
+        trashItem.isEnabled = count > 0
+        trashItem.accessibilityValue = count == 1 ? "1 conversation selected" : "\(count) conversations selected"
     }
 
     private func confirmDeletion() {
@@ -115,8 +118,7 @@ final class ChatListViewController: UICollectionViewController {
         guard !titles.isEmpty else { return }
         let title = titles.count == 1 ? "Delete Conversation?" : "Delete \(titles.count) Conversations?"
         let confirmation = UIAlertController(title: title, message: nil, preferredStyle: .actionSheet)
-        confirmation.popoverPresentationController?.sourceView = trashButton
-        confirmation.popoverPresentationController?.sourceRect = trashButton.bounds
+        confirmation.popoverPresentationController?.sourceItem = trashItem
         confirmation.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         confirmation.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
             guard let self else { return }
@@ -226,7 +228,7 @@ final class ChatListViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        collectionView.reserveBottomSpace(for: selectingConversations ? trashButton : searchAtTop ? nil : searchField)
+        collectionView.reserveBottomSpace(for: selectingConversations ? selectionToolbar : searchAtTop ? nil : searchField)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -281,7 +283,7 @@ final class ChatListViewController: UICollectionViewController {
                 updateSelection(of: cell, at: affectedRow)
             }
         }
-        updateTrashButton()
+        updateTrashItem()
     }
 
     override func collectionView(

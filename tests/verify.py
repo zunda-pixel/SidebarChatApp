@@ -222,6 +222,8 @@ class Journey:
             item = next((item for item in entries if item.get("label") == trash), {})
             require(item.get("value") == f"{count} conversations selected",
                     f"Expected {count} checked conversations after dragging")
+            require(item.get("region", {}).get("label") == "Toolbar",
+                    "Keep the trash action in the list's bottom toolbar")
             require(visible_rows(entries)[:4] == rows[:4], "Dragging across checkmarks must leave rows in place")
 
         self.run("swipe", f"{x},{start}", f"{x},{end}", "--duration", "0.8")
