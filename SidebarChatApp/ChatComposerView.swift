@@ -43,7 +43,7 @@ final class ChatComposerView: UIView {
         sendWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
             sendWidth,
-            sendButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+            sendButton.heightAnchor.constraint(equalToConstant: 44)
         ])
         sendButton.addAction(UIAction { [weak self] _ in self?.onSend?() }, for: .primaryActionTriggered)
 
@@ -61,6 +61,7 @@ final class ChatComposerView: UIView {
             background.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -glassInset)
         ])
         let content = UIStackView(arrangedSubviews: [textField, sendButton])
+        content.alignment = .center
         content.isLayoutMarginsRelativeArrangement = true
         content.insetsLayoutMarginsFromSafeArea = false
         content.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 4)
@@ -70,7 +71,8 @@ final class ChatComposerView: UIView {
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
             content.trailingAnchor.constraint(equalTo: trailingAnchor),
             content.topAnchor.constraint(equalTo: topAnchor),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor)
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+            textField.heightAnchor.constraint(equalTo: content.heightAnchor)
         ])
     }
 

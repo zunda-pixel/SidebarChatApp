@@ -283,7 +283,7 @@ class Journey:
         self.tap(self.wait("search-result", lambda entries: filtered(entries, search_at_top=True)))
         def send_button(entries):
             frame = self.element(entries, "Send", "Button")
-            require(min(frame["width"], frame["height"]) >= 44, "Keep the send button easy to tap")
+            require(frame["width"] == frame["height"] == 44, "Keep the Send hit target at 44 × 44 pt")
             field = self.element(entries, "Message", "TextField")
             require(frame["x"] >= field["x"] + field["width"], "Keep Send to the right of the composer field")
             require(44 <= field["height"] <= 46, "Use a compact single-line composer at the default text size")
