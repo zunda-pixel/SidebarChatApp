@@ -520,6 +520,7 @@ final class ChatSplitViewController: UIViewController {
         stopOpeningTitleAlignment()
         let expanded = !detailIsExpanded
         if !expanded {
+            messages.finishBubbleResize()
             messages.prepareForNarrowerPane(splitDetailWidth)
         }
         let transition = UUID()
@@ -535,6 +536,7 @@ final class ChatSplitViewController: UIViewController {
         } completion: { [weak self] finished in
             guard let self, detailSizeTransition == transition else { return }
             detailSizeTransition = nil
+            messages.finishBubbleResize()
             updateColumnGeometry()
             updateNavigationTitles()
             if finished && conversationIsSelected {
@@ -582,6 +584,7 @@ final class ChatSplitViewController: UIViewController {
         list.clearSelection()
         conversationIsSelected = false
         detailSizeTransition = nil
+        messages.finishBubbleResize()
         updateScrollIndicator()
         separator.alpha = 0
         navigationItem.rightBarButtonItem = nil

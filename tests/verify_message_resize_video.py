@@ -2,7 +2,7 @@
 """Check that message text stays visible while expanding and restoring chat 5."""
 import argparse
 
-from verify_selection_video import CONTENT_RIGHT, FPS, WIDTH, frames
+from verify_selection_video import CONTENT_RIGHT, FPS, WIDTH, frames, ink_bounds
 
 
 def list_edge(frame):
@@ -35,11 +35,15 @@ def verify(path):
     edges = []
     counts = []
     widths = []
+    text_widths = []
     for frame in frames(path):
         edge = list_edge(frame)
         edges.append(edge)
         counts.append(message_ink(frame, edge))
         widths.append(long_bubble_width(frame, edge))
+        # Isolate the third message from the neighboring outgoing bubbles.
+        text = ink_bounds(frame, edge + 24, CONTENT_RIGHT - 8, 158, 193, 140)
+        text_widths.append(text[1] - text[0] if text else 0)
     if not edges or not 300 <= edges[0] <= 330 or min(edges) != 0 or abs(edges[-1] - edges[0]) > 3:
         raise ValueError("Record both full expansion and restoration with sample chat 5 selected")
     baseline = counts[0]
@@ -62,6 +66,11 @@ def verify(path):
     }
     if len(intermediate_widths) < 3 or moving_widths[-1] - moving_widths[0] < 60:
         raise ValueError("The long bubble must widen progressively as the pane expands")
+    if not any(
+        width > text_widths[0] + 30 and edge > 5
+        for edge, width in zip(edges[:expanded_index], text_widths[:expanded_index])
+    ):
+        raise ValueError("The long message must reflow before pane expansion finishes")
     print(f"Message text stayed visible across {len(counts)} frames.")
 
 

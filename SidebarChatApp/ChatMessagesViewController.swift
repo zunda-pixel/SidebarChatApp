@@ -11,6 +11,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var conversation: String?
     private var messages: [Message] = []
     private var maximumBubbleWidth: CGFloat = 0
+    private var bubbleDisplayLink: CADisplayLink?
     private let messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { cell, _, message in
         cell.configure(text: message.text, isOutgoing: message.isOutgoing)
     }
@@ -38,13 +39,37 @@ final class ChatMessagesViewController: UICollectionViewController {
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
-    // Keep the text layout fixed until the pane finishes expanding.
     func resizeBubbleBackgrounds(expandingTo paneWidth: CGFloat?) {
         let limit = paneWidth.map { bubbleWidthLimit(for: $0) }
         for case let cell as ChatMessageCell in collectionView.visibleCells {
             cell.setBackgroundWidthLimit(limit)
         }
         collectionView.layoutIfNeeded()
+        if paneWidth != nil, bubbleDisplayLink == nil {
+            let displayLink = CADisplayLink(target: self, selector: #selector(updateAnimatedBubbleText))
+            displayLink.add(to: .main, forMode: .common)
+            bubbleDisplayLink = displayLink
+        }
+    }
+
+    @objc private func updateAnimatedBubbleText() {
+        for case let cell as ChatMessageCell in collectionView.visibleCells {
+            cell.updateAnimatedText()
+        }
+    }
+
+    func finishBubbleResize() {
+        bubbleDisplayLink?.invalidate()
+        bubbleDisplayLink = nil
+        guard isViewLoaded else { return }
+        for case let cell as ChatMessageCell in collectionView.visibleCells {
+            cell.finishAnimatedText()
+        }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        finishBubbleResize()
     }
 
     func prepareForNarrowerPane(_ width: CGFloat) {
@@ -100,6 +125,14 @@ private final class ChatMessageCell: UICollectionViewCell {
     private let bubble = UIView()
     private let bubbleBackground = UIView()
     private let messageLabel = UILabel()
+    private lazy var animatedLabel: UILabel = {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.isAccessibilityElement = false
+        label.isHidden = true
+        bubbleBackground.addSubview(label)
+        return label
+    }()
     private lazy var incomingAlignment = bubble.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
     private lazy var outgoingAlignment = bubble.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
     private lazy var maximumWidth = bubble.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
@@ -144,14 +177,14 @@ private final class ChatMessageCell: UICollectionViewCell {
     }
 
     func setMaximumBubbleWidth(_ width: CGFloat) {
-        backgroundWidth.isActive = false
+        finishAnimatedText()
         maximumWidth.constant = width
         maximumWidth.isActive = width > 0
     }
 
     func setBackgroundWidthLimit(_ limit: CGFloat?) {
         guard let limit else {
-            backgroundWidth.isActive = false
+            finishAnimatedText()
             return
         }
         let textWidth = messageLabel.sizeThatFits(
@@ -159,6 +192,31 @@ private final class ChatMessageCell: UICollectionViewCell {
         ).width
         backgroundWidth.constant = min(limit, ceil(textWidth) + 2 * Self.textInset)
         backgroundWidth.isActive = true
+    }
+
+    // Keep cell height stable while drawing text at the currently visible width.
+    func updateAnimatedText() {
+        guard backgroundWidth.isActive,
+              let presentation = bubbleBackground.layer.presentation(),
+              presentation.bounds.width > bubble.bounds.width + 1 else { return }
+        let width = presentation.bounds.width - 2 * Self.textInset
+        if animatedLabel.isHidden {
+            animatedLabel.font = messageLabel.font
+            animatedLabel.text = messageLabel.text
+            animatedLabel.textColor = messageLabel.textColor
+            animatedLabel.isHidden = false
+            messageLabel.alpha = 0
+        }
+        animatedLabel.frame = CGRect(x: Self.textInset, y: messageLabel.frame.minY,
+                                     width: width, height: messageLabel.bounds.height)
+    }
+
+    func finishAnimatedText() {
+        if backgroundWidth.isActive {
+            animatedLabel.isHidden = true
+            messageLabel.alpha = 1
+            backgroundWidth.isActive = false
+        }
     }
 
     @available(*, unavailable)
