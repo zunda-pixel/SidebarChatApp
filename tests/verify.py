@@ -725,6 +725,7 @@ class Journey:
         self.wait("home-list-restored", lambda entries: self.element(entries, "Item 1", "StaticText"))
         self.run("swipe", "320,775", "320,250", "--duration", "0.4")
         self.wait("home-scrolled-rows", lambda entries: self.element(entries, "Item 20", "StaticText"))
+        self.run("swipe", "320,250", "320,775", "--duration", "0.4")
         self.tap(self.wait("portrait-chat-from-home", lambda entries: self.element(entries, "Chat", "RadioButton")))
         chat_first_row = self.wait("portrait-bottom-tab", bottom_tab)
         require(abs(home_first_row["width"] - chat_first_row["width"]) <= 2,
@@ -734,6 +735,16 @@ class Journey:
         list_center = home_first_row["x"] + home_first_row["width"] / 2
         require(abs(home_center - list_center) <= 2 and abs(home_title["y"] - chat_title["y"]) <= 2,
                 "Center the standard Home title at the Chat title’s height in portrait")
+        def minimized_tab(entries):
+            require(not any(item["role"] == "RadioButton" and item.get("label") in ("Home", "Chat")
+                            for item in entries), "Minimize the full tab bar while scrolling down")
+
+        self.run("swipe", "180,775", "180,200", "--duration", "0.45")
+        self.wait("portrait-tab-minimized", minimized_tab)
+        self.run("screenshot", "--output", str(self.output / "portrait-minimized-tab.png"))
+        self.run("tap", "--x", "45", "--y", "899")
+        self.run("swipe", "180,200", "180,815", "--duration", "0.4")
+        self.wait("portrait-tab-expanded-after-tap", bottom_tab)
         self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "Home")))
 
         def home_screen(entries):
@@ -787,13 +798,13 @@ class Journey:
         restored_row = self.wait("portrait-deselected", bottom_tab)
         require(abs(restored_row["y"] - initial_row["y"]) <= 1, "Returning must preserve list position")
         self.run("screenshot", "--output", str(self.output / "portrait-chat-tab-underlap.png"))
+        expanded_tab = self.wait("portrait-expanded-tab", lambda entries: self.element(entries, "Chat", "RadioButton"))
         for _ in range(4):
             self.run("swipe", "180,775", "180,190", "--duration", "0.4")
 
         def chat_last_row(entries):
             last = self.element(entries, "Sample Chat 40", "StaticText")
-            tab = self.element(entries, "Chat", "RadioButton")
-            require(last["y"] + last["height"] <= tab["y"] + 2,
+            require(last["y"] + last["height"] <= expanded_tab["y"] + 2,
                     "The final Chat row must scroll above the bottom tab bar")
 
         self.wait("portrait-chat-last-row", chat_last_row)

@@ -4,6 +4,7 @@ final class ConversationTabBarController: UITabBarController {
     static func makeDefault() -> ConversationTabBarController {
         let tabs = ConversationTabBarController()
         tabs.mode = .tabSidebar
+        tabs.tabBarMinimizeBehavior = .onScrollDown
         tabs.tabs = [
             UITab(
                 title: "Home",
