@@ -334,6 +334,9 @@ class Journey:
     def verify_chat_sidebar_titles(self, native_overlay=False):
         def closed_layout(entries, selected=True, expanded=False):
             leading_title = self.element(entries, CHAT if expanded else "会話一覧", "Heading")
+            if selected:
+                require(sum(entry.get("label") == CHAT and entry["role"] == "Heading" for entry in entries) == 1,
+                        "Show exactly one conversation detail heading")
             sidebar_buttons = [entry for entry in entries if entry["role"] == "Button"
                                and entry.get("label") in ("Toggle sidebar", "Hide Sidebar")]
             if expanded:
