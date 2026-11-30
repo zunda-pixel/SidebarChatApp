@@ -36,12 +36,11 @@ final class ConversationTabBarController: UITabBarController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         let size = view.bounds.size
-        let usesBottomTabBar = traitCollection.userInterfaceIdiom == .phone
-            && size.width >= 600 && size.height > size.width
-        let placement: UITabBarController.Sidebar.Placement = usesBottomTabBar ? .tabBar : .sidebar
+        let usesSidebar = traitCollection.horizontalSizeClass == .regular
+            && (traitCollection.userInterfaceIdiom == .pad || size.width > size.height)
+        let placement: UITabBarController.Sidebar.Placement = usesSidebar ? .sidebar : .tabBar
         if sidebar.preferredPlacement != placement {
             sidebar.preferredPlacement = placement
-            mode = usesBottomTabBar ? .tabBar : .tabSidebar
         }
     }
 }
