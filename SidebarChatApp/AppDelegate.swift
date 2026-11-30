@@ -49,9 +49,7 @@ final class ConversationTabBarController: UITabBarController {
 
 
 private final class HomeTabViewController: UIViewController, UITabBarController.Sidebar.Delegate {
-    private let sidebarBar = UINavigationBar()
     private let content = HomeViewController()
-    private lazy var navigationBarTop = sidebarBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
 
     private lazy var sidebarButtonGroup: UIBarButtonItemGroup = {
         let item = tabBarController.flatMap(sidebarToggleBarButtonItemGroup(for:))?.barButtonItems.first
@@ -70,31 +68,35 @@ private final class HomeTabViewController: UIViewController, UITabBarController.
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        navigationItem.style = .editor
-        navigationItem.title = "ホーム"
+        content.navigationItem.style = .editor
+        content.navigationItem.title = "ホーム"
+        let navigation = UINavigationController(rootViewController: content)
         let appearance = UINavigationBarAppearance()
         appearance.configureWithTransparentBackground()
-        sidebarBar.standardAppearance = appearance
-        sidebarBar.setItems([navigationItem], animated: false)
-        sidebarBar.translatesAutoresizingMaskIntoConstraints = false
-        addChild(content)
-        content.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(content.view)
-        view.addSubview(sidebarBar)
-        let scrollEdge = UIScrollEdgeElementContainerInteraction()
-        scrollEdge.scrollView = content.collectionView
-        scrollEdge.edge = .top
-        sidebarBar.addInteraction(scrollEdge)
+        navigation.navigationBar.standardAppearance = appearance
+        navigation.navigationBar.scrollEdgeAppearance = appearance
+
+        let split = UISplitViewController(style: .doubleColumn)
+        split.preferredSplitBehavior = .tile
+        split.preferredDisplayMode = .oneBesideSecondary
+        split.preferredPrimaryColumnWidthFraction = 1
+        split.maximumPrimaryColumnWidth = .greatestFiniteMagnitude
+        split.minimumSecondaryColumnWidth = 0
+        split.traitOverrides.horizontalSizeClass = .regular
+        split.displayModeButtonVisibility = .never
+        split.presentsWithGesture = false
+        split.setViewController(navigation, for: .primary)
+
+        addChild(split)
+        split.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(split.view)
         NSLayoutConstraint.activate([
-            content.view.topAnchor.constraint(equalTo: view.topAnchor),
-            content.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            content.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            content.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            sidebarBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            sidebarBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            navigationBarTop
+            split.view.topAnchor.constraint(equalTo: view.topAnchor),
+            split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        content.didMove(toParent: self)
+        split.didMove(toParent: self)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -106,10 +108,6 @@ private final class HomeTabViewController: UIViewController, UITabBarController.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateSidebarButton()
-        let topInset = max(0, sidebarBar.frame.maxY - view.safeAreaInsets.top)
-        if content.additionalSafeAreaInsets.top != topInset {
-            content.additionalSafeAreaInsets.top = topInset
-        }
     }
 
     func tabBarController(
@@ -129,10 +127,8 @@ private final class HomeTabViewController: UIViewController, UITabBarController.
     private func updateSidebarButton() {
         guard let sidebar = tabBarController?.sidebar else { return }
         let group = sidebar.isAvailable && sidebar.isHidden ? sidebarButtonGroup : nil
-        // Match the editor navigation bar's top spacing in the sidebar layout.
-        navigationBarTop.constant = sidebar.isAvailable ? 24 : 0
-        if navigationItem.leadingItemGroups.first !== group {
-            navigationItem.leadingItemGroups = group.map { [$0] } ?? []
+        if content.navigationItem.leadingItemGroups.first !== group {
+            content.navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
     }
 }

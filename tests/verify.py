@@ -187,16 +187,15 @@ class Journey:
                             for item in entries), "Portrait must omit the sidebar button")
             return self.element(entries, CHAT, "StaticText")
 
-        def initial_home(entries):
-            self.element(entries, "ホーム", "Heading")
-            return self.element(entries, "チャット", "RadioButton")
-
-        self.wait("portrait-initial-home", initial_home)
+        home_title = self.wait("portrait-initial-home", lambda entries: self.element(entries, "ホーム", "Heading"))
         self.wait("home-first-row", lambda entries: self.element(entries, "項目 1", "StaticText"))
         self.run("swipe", "320,775", "320,250", "--duration", "0.4")
         self.wait("home-scrolled-rows", lambda entries: self.element(entries, "項目 20", "StaticText"))
-        self.tap(self.wait("portrait-chat-from-home", initial_home))
+        self.tap(self.wait("portrait-chat-from-home", lambda entries: self.element(entries, "チャット", "RadioButton")))
         self.wait("portrait-bottom-tab", bottom_tab)
+        chat_title = self.wait("portrait-chat-title", lambda entries: self.element(entries, "会話一覧", "Heading"))
+        require(abs(home_title["x"] - chat_title["x"]) <= 2 and abs(home_title["y"] - chat_title["y"]) <= 2,
+                "Align the Home and Chat navigation titles in portrait")
         self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "ホーム")))
 
         def home_screen(entries):
