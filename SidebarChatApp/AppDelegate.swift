@@ -77,12 +77,16 @@ private final class HomeTabViewController: UIViewController, UITabBarController.
         sidebarBar.standardAppearance = appearance
         sidebarBar.setItems([navigationItem], animated: false)
         sidebarBar.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(sidebarBar)
         addChild(content)
         content.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(content.view)
+        view.addSubview(sidebarBar)
+        let scrollEdge = UIScrollEdgeElementContainerInteraction()
+        scrollEdge.scrollView = content.collectionView
+        scrollEdge.edge = .top
+        sidebarBar.addInteraction(scrollEdge)
         NSLayoutConstraint.activate([
-            content.view.topAnchor.constraint(equalTo: sidebarBar.bottomAnchor),
+            content.view.topAnchor.constraint(equalTo: view.topAnchor),
             content.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             content.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             content.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -102,6 +106,10 @@ private final class HomeTabViewController: UIViewController, UITabBarController.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateSidebarButton()
+        let topInset = max(0, sidebarBar.frame.maxY - view.safeAreaInsets.top)
+        if content.additionalSafeAreaInsets.top != topInset {
+            content.additionalSafeAreaInsets.top = topInset
+        }
     }
 
     func tabBarController(
@@ -149,6 +157,7 @@ private final class HomeViewController: UICollectionViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        collectionView.topEdgeEffect.style = .soft
         collectionView.backgroundColor = .systemBackground
         collectionView.allowsSelection = false
     }

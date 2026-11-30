@@ -35,7 +35,7 @@ def source_rules(root):
     require(not failures, "\n".join(failures))
 
 
-def verify_soft_edge_screenshot(path):
+def verify_soft_edge_screenshot(path, home=False):
     # The final digit of chat 1 is to the right of the navigation title.
     # Check local contrast at the title's height to detect a fully hidden row label.
     width, height = 950, 668
@@ -44,6 +44,13 @@ def verify_soft_edge_screenshot(path):
         "-frames:v", "1", "-f", "rawvideo", "pipe:1",
     ], timeout=15)
     require(len(pixels) == width * height, "Expected one screenshot frame")
+    if home:
+        # The Home title ends above this strip. Row text stays visible there through the soft edge.
+        strip = [pixel for y in range(56, 67) for pixel in pixels[y * width + 299:y * width + 348]]
+        require(max(strip) - min(strip) >= 16, "Home row text is missing behind the navigation bar")
+        print("Home row text is visible behind the navigation bar.")
+        return
+
     contrast = max(
         max(pixels[y * width + 165:y * width + 177])
         - min(pixels[y * width + 149:y * width + 162])
@@ -278,6 +285,7 @@ def main():
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--native-overlay", action="store_true", help="Also test UIKit edge gestures")
     parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
+    parser.add_argument("--home-soft-edge-screenshot", type=Path, help="Check the dark-mode Home title overlap screenshot")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
@@ -286,6 +294,8 @@ def main():
     source_rules(args.source_root)
     if args.soft_edge_screenshot:
         verify_soft_edge_screenshot(args.soft_edge_screenshot)
+    if args.home_soft_edge_screenshot:
+        verify_soft_edge_screenshot(args.home_soft_edge_screenshot, home=True)
     if args.device:
         require(args.settle >= 0, "--settle must be non-negative")
         journey = Journey(args.device, args.output.resolve(), args.settle)

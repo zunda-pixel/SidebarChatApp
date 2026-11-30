@@ -34,6 +34,10 @@ python3 tests/verify.py --soft-edge-screenshot /tmp/sidebar-soft-edge.png
 
 The screenshot check requires FFmpeg. The row highlight and blurred row text should be visible behind the navigation title. The test checks for the final digit of chat 1 next to the title at that height. The title and sidebar button should stay readable, and the effect should stop at the divider. Inspect the same state in dark appearance. At the initial scroll position, the first row should sit below the title.
 
+### Home soft top edge
+
+On iPhone Duo in dark mode, open the inner display in landscape with the sidebar tiled and Home selected. Relaunch at the top of Home and swipe from `450,335` to `450,214` with `--duration 0.8`. Take a screenshot once scrolling settles and run `python3 tests/verify.py --home-soft-edge-screenshot /tmp/home-soft-dark.png`. Check that a row is visible through the soft effect behind the title and that the title remains readable.
+
 ### System edge gesture on iPhone Duo
 
 On the physical iPhone Duo, select a conversation and swipe inward from the very left edge. Check that the sidebar overlays the existing panes and that any visible selection tint and the detail title stay present. Dismiss the overlay by tapping outside, then repeat with the detail expanded. After each dismissal, the same detail and size should remain. Use the toolbar sidebar button from the normal detail size to confirm that tiled opening still clears the selection.
