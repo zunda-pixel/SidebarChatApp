@@ -57,3 +57,10 @@ Inspect both screenshots and moving frames. Run in both appearances. In dark mod
 ### Chat titles after closing the sidebar
 
 On the unfolded iPhone Duo simulator in landscape, open Chat at the unselected list and close the sidebar. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-sidebar-titles --settle 2`. The journey selects the first chat, opens and closes the sidebar, and expands the detail. The titles should share the sidebar button’s vertical center, and the leading title should start 16 pt from the trailing edge of the sidebar button’s accessibility frame, matching Home.
+
+
+### List title during tiled sidebar transitions
+
+On the open iPhone Duo simulator in landscape-left, use light appearance, default text size and Slow Animations. Start in Chat with the sidebar closed and select the first conversation. Record at 60 fps with `sim-use record-video`. Tap the selected row to open the tiled sidebar, wait for it to settle, then tap a different conversation to close it. Stop the recording after the new detail settles. Review the entire navigation row frame by frame. The list title must stay readable throughout both transitions, move with the content, and align with the Home title when the sidebar is closed. Keep the recording and note the first failing timestamp if the title vanishes or is obscured.
+
+Run `python3 tests/verify_sidebar_title_video.py /tmp/sidebar.mp4` on the original, unrotated recording. The check requires FFmpeg and reports the first frame where the title is obscured.

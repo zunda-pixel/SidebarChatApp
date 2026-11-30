@@ -14,6 +14,10 @@ Run the scripted journey with recording. For timing checks, enable Simulator Slo
 
 Inspect intermediate frames. The three panes should slide together without a vertical jump, overlap, or temporary squeeze. Compare successive frames for apparent detail enlargement and premature title disappearance. The title and content should travel with the detail pane. The divider follows the list edge to the top and disappears when the detail closes. During expansion the list title and sidebar button travel with the list, and the right toolbar button remains available.
 
+### Sidebar and title during expansion
+
+On the open iPhone Duo in landscape-left, close the sidebar, select the first conversation, and wait for both titles. Record at 60 fps with `sim-use record-video`, tap the right toolbar's expand button, wait until settled, then tap restore and stop the recording after both titles return. Check the frames in both directions. The detail title should move horizontally with the preview, and the list title should leave and enter with the list rows. The preview should slide horizontally at a constant height and return to its starting position. Run the `--chat-sidebar-titles` assertions to check the settled preview frames. Capture the recording and the first timestamp of any title jump, disappearance, or mismatch.
+
 ### Selection slide regression
 
 Use a light-mode iPhone Duo simulator with the inner display open in landscape-left, default text size and Slow Animations enabled. Scroll to the top and open the sidebar with no conversation selected. The fifth row must be visible. Record this single selection and keep the settled result at the end.

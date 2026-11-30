@@ -39,17 +39,6 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 }
 
-private func makeSidebarTitleSpacing() -> UIBarButtonItem {
-    let spacer = UIView()
-    spacer.isUserInteractionEnabled = false
-    // Match the title position of the Home navigation bar beside the sidebar button.
-    spacer.widthAnchor.constraint(equalToConstant: 48).isActive = true
-    spacer.heightAnchor.constraint(equalToConstant: 1).isActive = true
-    let item = UIBarButtonItem(customView: spacer)
-    item.hidesSharedBackground = true
-    return item
-}
-
 private let conversationPaneBackground = UIColor { traits in
     let baseTraits = UITraitCollection(traitsFrom: [
         traits,
@@ -61,8 +50,8 @@ private let conversationPaneBackground = UIColor { traits in
 final class ChatSplitViewController: UIViewController {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
-    private let listTitleSpacing = makeSidebarTitleSpacing()
-    private let expandedTitleSpacing = makeSidebarTitleSpacing()
+    private let listTitle = "会話一覧"
+    private var detailTitle: String?
     private let separator = UIView()
     private let list = ChatListViewController()
     private let edgeScrollIndicator = UIView()
@@ -76,6 +65,7 @@ final class ChatSplitViewController: UIViewController {
     )
     private let detail = UIViewController()
     private var detailIsExpanded = false
+    private var detailSizeTransition: UUID?
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     private let listFraction: CGFloat = 0.42
@@ -93,7 +83,7 @@ final class ChatSplitViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.clipsToBounds = true
-        listColumn.navigationItem.title = "会話一覧"
+        listColumn.navigationItem.title = listTitle
         listColumn.navigationItem.style = .editor
         detail.navigationItem.style = .editor
         detail.navigationItem.titleAlignment = .leading
@@ -236,6 +226,7 @@ final class ChatSplitViewController: UIViewController {
             if !conversationIsSelected {
                 hideDetail()
             }
+            updateNavigationTitles()
         }
     }
 
@@ -293,19 +284,31 @@ final class ChatSplitViewController: UIViewController {
         if additionalSafeAreaInsets.top != topInset {
             additionalSafeAreaInsets.top = topInset
         }
-        let listSpacing = usesOuterSidebarButton ? listTitleSpacing : nil
-        if listColumn.navigationItem.leftBarButtonItem !== listSpacing {
-            listColumn.navigationItem.leftBarButtonItem = listSpacing
-        }
-        let detailSpacing = usesOuterSidebarButton && detailIsExpanded ? expandedTitleSpacing : nil
-        if detail.navigationItem.leftBarButtonItem !== detailSpacing {
-            detail.navigationItem.leftBarButtonItem = detailSpacing
-        }
+        updateNavigationTitles()
         updateColumnGeometry()
         alignSeparator()
         updateScrollIndicator()
         if detail.view.isDescendant(of: view), !detailPreviewWidth.isActive {
             NSLayoutConstraint.activate([detailPreviewWidth, detailPreviewCenterY])
+        }
+    }
+
+    private func updateNavigationTitles() {
+        // Keep the list title in one navigation bar while UIKit moves the sidebar.
+        let usesOuterTitle = detailSizeTransition == nil
+            && tabBarController?.sidebar.isAvailable == true
+        let usesOuterDetailTitle = usesOuterTitle && detailIsExpanded
+        let outerTitle = usesOuterTitle ? (usesOuterDetailTitle ? detailTitle : listTitle) : nil
+        let listPaneTitle = usesOuterTitle ? nil : listTitle
+        let detailPaneTitle = usesOuterDetailTitle ? nil : detailTitle
+        if navigationItem.title != outerTitle {
+            navigationItem.title = outerTitle
+        }
+        if listColumn.navigationItem.title != listPaneTitle {
+            listColumn.navigationItem.title = listPaneTitle
+        }
+        if detail.navigationItem.title != detailPaneTitle {
+            detail.navigationItem.title = detailPaneTitle
         }
     }
 
@@ -349,9 +352,10 @@ final class ChatSplitViewController: UIViewController {
 
     private func selectConversation(_ title: String) {
         // Lay out the native title while the already-sized detail column is still offscreen.
-        detail.navigationItem.title = title
+        detailTitle = title
         detailPreview.text = "\(title)のプレビュー"
         if !conversationIsSelected {
+            detail.navigationItem.title = title
             detailPreview.isHidden = false
             detail.navigationController?.view.layoutIfNeeded()
         }
@@ -374,7 +378,7 @@ final class ChatSplitViewController: UIViewController {
     }
 
     private func showConversation(_ title: String) {
-        detail.navigationItem.title = title
+        detailTitle = title
         detailPreview.text = "\(title)のプレビュー"
         conversationIsSelected = true
         if sidebarTransition == nil {
@@ -392,13 +396,20 @@ final class ChatSplitViewController: UIViewController {
     private func toggleDetailSize() {
         guard conversationIsSelected else { return }
         let expanded = !detailIsExpanded
+        let transition = UUID()
+        detailSizeTransition = transition
+        updateNavigationTitles()
         separator.isHidden = false
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.setDetailExpanded(expanded)
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
-            guard let self, finished, conversationIsSelected, detailIsExpanded == expanded else { return }
-            separator.isHidden = expanded
+            guard let self, detailSizeTransition == transition else { return }
+            detailSizeTransition = nil
+            updateNavigationTitles()
+            if finished && conversationIsSelected {
+                separator.isHidden = expanded
+            }
         }
     }
 
@@ -438,6 +449,7 @@ final class ChatSplitViewController: UIViewController {
     private func clearConversation() {
         list.clearSelection()
         conversationIsSelected = false
+        detailSizeTransition = nil
         updateScrollIndicator()
         separator.alpha = 0
         navigationItem.rightBarButtonItem = nil
@@ -446,6 +458,7 @@ final class ChatSplitViewController: UIViewController {
     }
 
     private func hideDetail() {
+        detailTitle = nil
         detail.navigationItem.title = nil
         detailPreview.isHidden = true
         separator.isHidden = true
