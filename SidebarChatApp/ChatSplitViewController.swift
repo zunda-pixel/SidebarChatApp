@@ -260,7 +260,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         ])
         let listHost = listColumn.view!
         let searchField = list.searchField
-        addChatInputBar(searchField, to: listHost)
+        addChatInputBar(searchField, to: listHost, leadingInset: 20, minimumHeight: 48)
+        let placeholderColor = UIColor { traits in
+            if traits.userInterfaceStyle == .dark || traits.accessibilityContrast == .high {
+                return .secondaryLabel
+            }
+            return UIColor(red: 133.0 / 255, green: 138.0 / 255, blue: 148.0 / 255, alpha: 1)
+        }
+        searchField.attributedPlaceholder = NSAttributedString(
+            string: searchField.placeholder ?? "",
+            attributes: [.foregroundColor: placeholderColor]
+        )
         listHost.keyboardLayoutGuide.usesBottomSafeArea = false
         let searchBottom = searchField.bottomAnchor.constraint(equalTo: listHost.bottomAnchor, constant: -24)
         searchBottom.priority = .defaultHigh
@@ -833,14 +843,17 @@ private final class ChatInputPane: UIViewController {
 }
 
 @discardableResult
-private func addChatInputBar(_ bar: UIView, to host: UIView, horizontalInset: CGFloat = 16) -> NSLayoutConstraint {
+private func addChatInputBar(
+    _ bar: UIView, to host: UIView, horizontalInset: CGFloat = 16,
+    leadingInset: CGFloat? = nil, minimumHeight: CGFloat = 44
+) -> NSLayoutConstraint {
     bar.translatesAutoresizingMaskIntoConstraints = false
     host.addSubview(bar)
     let trailing = bar.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -horizontalInset)
     NSLayoutConstraint.activate([
-        bar.leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor, constant: horizontalInset),
+        bar.leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor, constant: leadingInset ?? horizontalInset),
         trailing,
-        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: minimumHeight)
     ])
     return trailing
 }

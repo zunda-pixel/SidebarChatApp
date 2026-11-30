@@ -331,6 +331,8 @@ class Journey:
         screen = landscape["screen"]
         bottom_gap = screen["y"] + screen["height"] - field["y"] - field["height"]
         require(abs(bottom_gap - 24) <= 1, f"The search field must be 24 pt above the screen bottom, got {bottom_gap} pt")
+        require(abs(field["height"] - 48) <= 1, f"Expected a 48 pt search bar, got {field['height']} pt")
+        require(abs(field["x"] - screen["x"] - 20) <= 1, "Inset the landscape search bar 20 pt from the leading edge")
         def aligned_composer(entries):
             sent(entries)
             field = self.element(entries, "メッセージ", "TextField")
