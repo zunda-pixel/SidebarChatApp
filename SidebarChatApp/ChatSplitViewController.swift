@@ -528,6 +528,9 @@ final class ChatSplitViewController: UIViewController {
         separator.isHidden = false
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.setDetailExpanded(expanded)
+            self.messages.resizeBubbleBackgrounds(
+                expandingTo: expanded ? self.fullWidth - self.view.safeAreaInsets.right : nil
+            )
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
             guard let self, detailSizeTransition == transition else { return }

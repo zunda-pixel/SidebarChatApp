@@ -25,13 +25,26 @@ final class ChatMessagesViewController: UICollectionViewController {
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout(section: section))
     }
 
+    private func bubbleWidthLimit(for paneWidth: CGFloat) -> CGFloat {
+        floor(min(paneWidth * 0.80, paneWidth - 2 * Self.horizontalInset))
+    }
+
     func updatePaneWidth(_ width: CGFloat) {
-        let limit = floor(min(width * 0.80, width - 2 * Self.horizontalInset))
+        let limit = bubbleWidthLimit(for: width)
         guard limit > 0, limit != maximumBubbleWidth else { return }
         maximumBubbleWidth = limit
         guard isViewLoaded else { return }
         collectionView.reloadData()
         collectionView.collectionViewLayout.invalidateLayout()
+    }
+
+    // Keep the text layout fixed until the pane finishes expanding.
+    func resizeBubbleBackgrounds(expandingTo paneWidth: CGFloat?) {
+        let limit = paneWidth.map { bubbleWidthLimit(for: $0) }
+        for case let cell as ChatMessageCell in collectionView.visibleCells {
+            cell.setBackgroundWidthLimit(limit)
+        }
+        collectionView.layoutIfNeeded()
     }
 
     func prepareForNarrowerPane(_ width: CGFloat) {
@@ -83,16 +96,24 @@ final class ChatMessagesViewController: UICollectionViewController {
 }
 
 private final class ChatMessageCell: UICollectionViewCell {
+    private static let textInset: CGFloat = 14
     private let bubble = UIView()
+    private let bubbleBackground = UIView()
     private let messageLabel = UILabel()
     private lazy var incomingAlignment = bubble.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
     private lazy var outgoingAlignment = bubble.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
     private lazy var maximumWidth = bubble.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
 
+    private lazy var backgroundLeading = bubbleBackground.leadingAnchor.constraint(equalTo: bubble.leadingAnchor)
+    private lazy var backgroundTrailing = bubbleBackground.trailingAnchor.constraint(equalTo: bubble.trailingAnchor)
+    private lazy var backgroundWidth = bubbleBackground.widthAnchor.constraint(equalToConstant: 0)
+
     override init(frame: CGRect) {
         super.init(frame: frame)
-        bubble.layer.cornerRadius = 16
-        bubble.layer.cornerCurve = .continuous
+        bubbleBackground.layer.cornerRadius = 16
+        bubbleBackground.layer.cornerCurve = .continuous
+        bubbleBackground.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(bubbleBackground)
         bubble.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(bubble)
 
@@ -102,13 +123,19 @@ private final class ChatMessageCell: UICollectionViewCell {
         messageLabel.translatesAutoresizingMaskIntoConstraints = false
         bubble.addSubview(messageLabel)
 
+        let restingBackgroundWidth = bubbleBackground.widthAnchor.constraint(equalTo: bubble.widthAnchor)
+        restingBackgroundWidth.priority = .defaultLow
         NSLayoutConstraint.activate([
             incomingAlignment,
+            backgroundLeading,
+            bubbleBackground.topAnchor.constraint(equalTo: bubble.topAnchor),
+            bubbleBackground.bottomAnchor.constraint(equalTo: bubble.bottomAnchor),
+            restingBackgroundWidth,
             bubble.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor),
             bubble.topAnchor.constraint(equalTo: contentView.topAnchor),
             bubble.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-            messageLabel.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: 14),
-            messageLabel.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -14),
+            messageLabel.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: Self.textInset),
+            messageLabel.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -Self.textInset),
             messageLabel.topAnchor.constraint(equalTo: bubble.topAnchor, constant: 9),
             messageLabel.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -9)
         ])
@@ -117,8 +144,21 @@ private final class ChatMessageCell: UICollectionViewCell {
     }
 
     func setMaximumBubbleWidth(_ width: CGFloat) {
+        backgroundWidth.isActive = false
         maximumWidth.constant = width
         maximumWidth.isActive = width > 0
+    }
+
+    func setBackgroundWidthLimit(_ limit: CGFloat?) {
+        guard let limit else {
+            backgroundWidth.isActive = false
+            return
+        }
+        let textWidth = messageLabel.sizeThatFits(
+            CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        ).width
+        backgroundWidth.constant = min(limit, ceil(textWidth) + 2 * Self.textInset)
+        backgroundWidth.isActive = true
     }
 
     @available(*, unavailable)
@@ -130,7 +170,10 @@ private final class ChatMessageCell: UICollectionViewCell {
         incomingAlignment.isActive = false
         outgoingAlignment.isActive = false
         (isOutgoing ? outgoingAlignment : incomingAlignment).isActive = true
-        bubble.backgroundColor = isOutgoing ? .systemBlue.withAlphaComponent(0.16) : .secondarySystemFill
+        backgroundLeading.isActive = false
+        backgroundTrailing.isActive = false
+        (isOutgoing ? backgroundTrailing : backgroundLeading).isActive = true
+        bubbleBackground.backgroundColor = isOutgoing ? .systemBlue.withAlphaComponent(0.16) : .secondarySystemFill
         messageLabel.text = text
         messageLabel.accessibilityValue = isOutgoing ? "送信" : "受信"
     }

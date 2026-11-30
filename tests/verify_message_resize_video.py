@@ -52,8 +52,16 @@ def verify(path):
         raise ValueError("The long bubble should widen after expansion")
     if abs(widths[-1] - widths[0]) > 5:
         raise ValueError("Restoration must return the long bubble to its starting width")
-    if any(width > widths[0] + 12 for edge, width in zip(edges, widths) if edge > 5):
-        raise ValueError("Keep the long bubble at the split width during the slide")
+    expanded_index = edges.index(0)
+    moving_widths = [
+        width for edge, width in zip(edges[:expanded_index], widths[:expanded_index])
+        if 5 < edge < edges[0] - 15
+    ]
+    intermediate_widths = {
+        width for width in moving_widths if widths[0] + 15 < width < max(widths) - 15
+    }
+    if len(intermediate_widths) < 3 or moving_widths[-1] - moving_widths[0] < 60:
+        raise ValueError("The long bubble must widen progressively as the pane expands")
     print(f"Message text stayed visible across {len(counts)} frames.")
 
 
