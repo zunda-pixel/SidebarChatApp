@@ -6,6 +6,8 @@ import subprocess
 WIDTH = 760
 HEIGHT = 535
 FPS = 30
+# In this device setup the vertical toolbar starts at x=867 of 951 points.
+CONTENT_RIGHT = round(WIDTH * 867 / 951)
 
 
 def frames(path):
@@ -49,8 +51,8 @@ def ink_bounds(frame, left, right, top, bottom, threshold):
 
 
 def measure(frame, edge):
-    title = ink_bounds(frame, edge, min(edge + 190, 692), 27, 50, 170)
-    preview = ink_bounds(frame, edge + 20, min(edge + 340, 755), 260, 307, 218)
+    title = ink_bounds(frame, edge, min(edge + 190, CONTENT_RIGHT), 27, 50, 170)
+    preview = ink_bounds(frame, edge + 20, min(edge + 340, CONTENT_RIGHT), 260, 307, 218)
     return title, preview
 
 
@@ -82,7 +84,7 @@ def verify(path):
                 if title[0] > previous_title_x + 3:
                     errors.append(f"{timestamp}: the title moves back to the right")
                 previous_title_x = title[0]
-        if final_preview[1] + edge - final_edge < 748:
+        if final_preview[1] + edge - final_edge < CONTENT_RIGHT - 7:
             preview_checks += 1
             if not preview or abs(preview[0] - edge - (final_preview[0] - final_edge)) > 8:
                 errors.append(f"{timestamp}: the preview shifts relative to the pane")

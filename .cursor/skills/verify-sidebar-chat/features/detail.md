@@ -36,6 +36,8 @@ python3 tests/verify_selection_video.py "$output/selection.mp4"
 
 The check requires FFmpeg. It compares visible intermediate frames with the settled frame, using the selected row edge as the divider reference. It checks title width and leftward motion once the title fits onscreen, and compares the preview's vertical position and horizontal offset from the divider. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output.
 
+With sample chat 5 still selected and the sidebar closed, start a second 60 fps recording using the same command with `deselection.mp4` as the output. Run `sim-use tap --point 150,320` to tap the selected fifth row, wait six seconds and stop recording. Review the frames as the detail title reaches the trailing content edge beside the vertical toolbar. Its visible portion should move right and be progressively clipped at that edge. No text may linger or fade in the toolbar area after the panes stop. Keep the recording and note the last frame with visible title text.
+
 ## Gotchas
 
 Verify in the recording that the preview is visibly inside the right pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.

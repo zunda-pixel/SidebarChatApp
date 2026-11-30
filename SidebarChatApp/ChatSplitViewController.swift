@@ -134,9 +134,18 @@ final class ChatSplitViewController: UIViewController {
         split.setViewController(secondary, for: .secondary)
 
         addChild(split)
+        // Clip outgoing panes at the content edge beside the vertical toolbar.
+        let splitViewport = UIView()
+        splitViewport.clipsToBounds = true
+        splitViewport.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(splitViewport)
         split.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(split.view)
+        splitViewport.addSubview(split.view)
         NSLayoutConstraint.activate([
+            splitViewport.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            splitViewport.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            splitViewport.topAnchor.constraint(equalTo: view.topAnchor),
+            splitViewport.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             splitLeading,
             splitTrailing,
             split.view.topAnchor.constraint(equalTo: view.topAnchor),
@@ -353,7 +362,7 @@ final class ChatSplitViewController: UIViewController {
         let listWidth = fullWidth * listFraction
         let toolbarInset = view.safeAreaInsets.right
         let detailWidth = max(0, fullWidth - listWidth - toolbarInset)
-        // In the list-only state, lay out the live detail column beyond the right edge.
+        // In the list-only state, keep the detail column at its settled width beyond the viewport.
         if split.minimumSecondaryColumnWidth != detailWidth {
             split.minimumSecondaryColumnWidth = detailWidth
         }
