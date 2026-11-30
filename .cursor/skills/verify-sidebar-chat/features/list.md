@@ -84,3 +84,7 @@ On the open iPhone Duo simulator in landscape-left, open Chat, tap Toggle sideba
 ### Delete selected conversations
 
 On a disposable iPhone Duo simulator with the sample conversations present, open Chat in landscape-left with Sample Chat 5 selected. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --conversation-deletion`. The journey checks Sample Chat 5 and 6, cancels deletion, confirms deletion, then checks both titles are absent after switching to portrait and relaunching the app. It also verifies that the deleted detail closes and neighbouring conversations remain.
+
+### Select conversations with two fingers
+
+Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar closed and Sample Chat 1 through 4 present. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --two-finger-selection`. The gesture should enter selection mode and check four rows. A tap should uncheck one row, and after Done a tap should open a conversation normally.

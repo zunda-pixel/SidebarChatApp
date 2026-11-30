@@ -82,14 +82,25 @@ final class ChatListViewController: UICollectionViewController {
     }
 
     private func setSelectingConversations(_ selecting: Bool) {
+        guard selectingConversations != selecting else { return }
         selectingConversations = selecting
         checkedTitles.removeAll()
+        if !selecting {
+            for row in collectionView.indexPathsForSelectedItems ?? [] {
+                collectionView.deselectItem(at: row, animated: false)
+            }
+        }
+        collectionView.isEditing = selecting
         searchField.resignFirstResponder()
         searchField.isHidden = selecting
         trashButton.isHidden = !selecting
         selectionNavigationItem?.rightBarButtonItem = selecting ? doneItem : selectItem
         updateTrashButton()
-        collectionView.reloadData()
+        for row in collectionView.indexPathsForVisibleItems {
+            if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
+                updateSelection(of: cell, at: row)
+            }
+        }
         view.setNeedsLayout()
     }
 
@@ -111,8 +122,8 @@ final class ChatListViewController: UICollectionViewController {
                 clearSelection()
             }
             messageSession.deleteConversations(titles)
-            reloadConversations()
             setSelectingConversations(false)
+            reloadConversations()
             onDeleteConversations?(titles)
         })
         present(alert, animated: true)
@@ -133,13 +144,13 @@ final class ChatListViewController: UICollectionViewController {
         guard filteredChats.indices.contains(row.item) else { return }
         let title = filteredChats[row.item]
         if selectingConversations {
-            if !checkedTitles.insert(title).inserted {
-                checkedTitles.remove(title)
+            let checked = !checkedTitles.contains(title)
+            if checked {
+                collectionView.selectItem(at: row, animated: false, scrollPosition: [])
+            } else {
+                collectionView.deselectItem(at: row, animated: false)
             }
-            if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
-                updateSelection(of: cell, at: row)
-            }
-            updateTrashButton()
+            setChecked(checked, at: row)
             return
         }
         setSelectedTitle(selectedTitle == title ? nil : title)
@@ -196,6 +207,7 @@ final class ChatListViewController: UICollectionViewController {
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.topEdgeEffect.style = .soft
         collectionView.keyboardDismissMode = .interactive
+        collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.backgroundColor = conversationPaneBackground
     }
 
@@ -245,9 +257,45 @@ final class ChatListViewController: UICollectionViewController {
         cell.applySelection(selected, showsCheckmark: selectingConversations)
     }
 
+    private func setChecked(_ checked: Bool, at row: IndexPath) {
+        guard filteredChats.indices.contains(row.item) else { return }
+        let title = filteredChats[row.item]
+        if checked {
+            checkedTitles.insert(title)
+        } else {
+            checkedTitles.remove(title)
+        }
+        if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
+            updateSelection(of: cell, at: row)
+        }
+        updateTrashButton()
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView, shouldBeginMultipleSelectionInteractionAt indexPath: IndexPath
+    ) -> Bool {
+        true
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView, didBeginMultipleSelectionInteractionAt indexPath: IndexPath
+    ) {
+        setSelectingConversations(true)
+    }
+
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        if selectingConversations {
+            setChecked(true, at: indexPath)
+            return
+        }
         collectionView.deselectItem(at: indexPath, animated: false)
         toggleSelection(at: indexPath)
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
+        if selectingConversations {
+            setChecked(false, at: indexPath)
+        }
     }
 }
 

@@ -203,6 +203,31 @@ class Journey:
                     "The message must fit in the detail pane")
         return button
 
+    def verify_two_finger_selection(self):
+        first = self.wait("first-row", lambda entries: self.element(entries, "Sample Chat 1", "StaticText"))
+        last = self.wait("fourth-row", lambda entries: self.element(entries, "Sample Chat 4", "StaticText"))
+        x = first["x"] + 100
+        start = first["y"] + first["height"] / 2
+        end = last["y"] + last["height"] / 2
+        self.run("ios", "multi-touch",
+                 "--x1", str(x), "--y1", str(start), "--x2", str(x + 35), "--y2", str(start),
+                 "--x1-end", str(x), "--y1-end", str(end), "--x2-end", str(x + 35), "--y2-end", str(end),
+                 "--duration", "0.8", "--steps", "20")
+
+        def checked(entries, count):
+            self.element(entries, "Done", "Button")
+            trash = next((item for item in entries if item.get("label") == "Delete Selected Conversations"), {})
+            require(trash.get("value") == f"{count} conversations selected",
+                    f"Expected {count} conversations to be checked")
+            return self.element(entries, "Done", "Button")
+
+        self.wait("gesture-selected-four", lambda entries: checked(entries, 4))
+        self.tap(last)
+        self.tap(self.wait("tap-unchecked-one", lambda entries: checked(entries, 3)))
+        self.wait("selection-mode-dismissed", lambda entries: self.element(entries, "Select", "Button"))
+        self.tap(first)
+        self.wait("conversation-opened", lambda entries: self.element(entries, "Sample Chat 1", "Heading"))
+
     def verify_conversation_deletion(self):
         trash = "Delete Selected Conversations"
         first, second = "Sample Chat 5", "Sample Chat 6"
@@ -880,6 +905,7 @@ def main():
     mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Sample Chat 6")
     mode.add_argument("--folded-detail", action="store_true", help="Check Sample Chat 5 across Duo hinge changes")
     mode.add_argument("--conversation-deletion", action="store_true", help="Delete sample chats 5 and 6 from the simulator")
+    mode.add_argument("--two-finger-selection", action="store_true", help="Check two-finger conversation selection")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
@@ -920,6 +946,8 @@ def main():
                 journey.verify_folded_detail()
             elif args.conversation_deletion:
                 journey.verify_conversation_deletion()
+            elif args.two_finger_selection:
+                journey.verify_two_finger_selection()
             elif args.detail_push:
                 journey.verify_detail_push()
             elif args.rows_only:
