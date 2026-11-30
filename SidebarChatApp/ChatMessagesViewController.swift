@@ -45,7 +45,7 @@ final class ChatMessagesViewController: UICollectionViewController {
             cell.setBackgroundWidthLimit(limit)
         }
         collectionView.layoutIfNeeded()
-        if paneWidth != nil, bubbleDisplayLink == nil {
+        if bubbleDisplayLink == nil {
             let displayLink = CADisplayLink(target: self, selector: #selector(updateAnimatedBubbleText))
             displayLink.add(to: .main, forMode: .common)
             bubbleDisplayLink = displayLink
@@ -73,7 +73,20 @@ final class ChatMessagesViewController: UICollectionViewController {
     }
 
     func prepareForNarrowerPane(_ width: CGFloat) {
+        guard bubbleWidthLimit(for: width) != maximumBubbleWidth else { return }
+        let widths = collectionView.indexPathsForVisibleItems.reduce(into: [IndexPath: CGFloat]()) { widths, indexPath in
+            if let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell {
+                widths[indexPath] = cell.visibleBubbleWidth
+            }
+        }
+        // Reserve enough height for the narrow text while keeping the starting line breaks.
         updatePaneWidth(width)
+        collectionView.layoutIfNeeded()
+        for (indexPath, width) in widths {
+            if let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell {
+                cell.prepareForNarrowing(from: width)
+            }
+        }
         collectionView.layoutIfNeeded()
     }
 
@@ -184,7 +197,7 @@ private final class ChatMessageCell: UICollectionViewCell {
 
     func setBackgroundWidthLimit(_ limit: CGFloat?) {
         guard let limit else {
-            finishAnimatedText()
+            backgroundWidth.constant = bubble.bounds.width
             return
         }
         let textWidth = messageLabel.sizeThatFits(
@@ -194,12 +207,27 @@ private final class ChatMessageCell: UICollectionViewCell {
         backgroundWidth.isActive = true
     }
 
+    var visibleBubbleWidth: CGFloat {
+        bubbleBackground.layer.presentation()?.bounds.width ?? bubbleBackground.bounds.width
+    }
+
+    func prepareForNarrowing(from width: CGFloat) {
+        guard width > bubble.bounds.width + 1 else { return }
+        backgroundWidth.constant = width
+        backgroundWidth.isActive = true
+        showAnimatedText(bubbleWidth: width)
+    }
+
     // Keep cell height stable while drawing text at the currently visible width.
     func updateAnimatedText() {
-        guard backgroundWidth.isActive,
-              let presentation = bubbleBackground.layer.presentation(),
-              presentation.bounds.width > bubble.bounds.width + 1 else { return }
-        let width = presentation.bounds.width - 2 * Self.textInset
+        guard backgroundWidth.isActive else { return }
+        let width = visibleBubbleWidth
+        guard !animatedLabel.isHidden || width > bubble.bounds.width + 1 else { return }
+        showAnimatedText(bubbleWidth: width)
+    }
+
+    private func showAnimatedText(bubbleWidth: CGFloat) {
+        let width = bubbleWidth - 2 * Self.textInset
         if animatedLabel.isHidden {
             animatedLabel.font = messageLabel.font
             animatedLabel.text = messageLabel.text

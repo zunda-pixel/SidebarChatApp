@@ -20,7 +20,7 @@ On the open iPhone Duo in landscape-left, close the sidebar, select the first co
 
 ### Message text during expansion and restoration
 
-Use light appearance, default text size and Slow Animations on the inner iPhone Duo display in landscape-left. Close the sidebar, select sample chat 5 and wait until all six messages are visible. Record with `sim-use record-video --fps 60 --scale 1`. Tap the size button at `903,148`, wait six seconds, tap the same point to restore and wait six seconds before stopping. Run `python3 -B tests/verify_message_resize_video.py resize.mp4` on the raw capture. Long messages and their backgrounds should widen progressively during expansion, with the text reflowing before the pane settles. The text and backgrounds should return to the narrow layout before restoration begins. Keep the recording and note the first failing timestamp if the check reports clipping.
+Use light appearance, default text size and Slow Animations on the inner iPhone Duo display in landscape-left. Close the sidebar, select sample chat 5 and wait until all six messages are visible. Record with `sim-use record-video --fps 60 --scale 1`. Tap the size button at `903,148`, wait six seconds, tap the same point to restore and wait six seconds before stopping. Run `python3 -B tests/verify_message_resize_video.py resize.mp4` on the raw capture. Long messages and their backgrounds should widen progressively during expansion, with the text reflowing before the pane settles. During restoration, the backgrounds should contract progressively and the text should reflow while the pane is still moving. Keep the recording and note the first failing timestamp if the check reports clipping.
 
 ### Selection slide regression
 

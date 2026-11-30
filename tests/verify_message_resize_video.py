@@ -71,6 +71,15 @@ def verify(path):
         for edge, width in zip(edges[:expanded_index], text_widths[:expanded_index])
     ):
         raise ValueError("The long message must reflow before pane expansion finishes")
+    restore_index = max(index for index, edge in enumerate(edges) if edge == 0)
+    restoring_text_widths = [
+        width for edge, width in zip(edges[restore_index + 1:], text_widths[restore_index + 1:])
+        if 5 < edge < edges[-1] - 15
+    ]
+    if not restoring_text_widths or max(restoring_text_widths) < text_widths[-1] + 30:
+        raise ValueError("The long message must still use wider wrapping after narrowing begins")
+    if restoring_text_widths[0] < restoring_text_widths[-1] + 30:
+        raise ValueError("The long message must reflow progressively while narrowing")
     print(f"Message text stayed visible across {len(counts)} frames.")
 
 

@@ -520,7 +520,6 @@ final class ChatSplitViewController: UIViewController {
         stopOpeningTitleAlignment()
         let expanded = !detailIsExpanded
         if !expanded {
-            messages.finishBubbleResize()
             messages.prepareForNarrowerPane(splitDetailWidth)
         }
         let transition = UUID()
