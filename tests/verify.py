@@ -268,6 +268,7 @@ class Journey:
             require(min(frame["width"], frame["height"]) >= 44, "Keep the send button easy to tap")
             field = self.element(entries, "メッセージ", "TextField")
             require(frame["x"] >= field["x"] + field["width"], "Keep Send to the right of the composer field")
+            require(44 <= field["height"] <= 46, "Use a compact single-line composer at the default text size")
             return frame
 
         def empty_composer(entries):
@@ -289,7 +290,18 @@ class Journey:
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         self.wait("landscape-search", lambda entries: filtered(entries, search_at_top=False))
-        self.wait("landscape-composer-sent", sent)
+        def aligned_composer(entries):
+            sent(entries)
+            field = self.element(entries, "メッセージ", "TextField")
+            button = send_button(entries, enabled=False)
+            incoming = self.element(entries, chat + "へようこそ。", "StaticText")
+            outgoing = self.element(entries, REPLY, "StaticText")
+            require(abs(field["x"] - incoming["x"] - 2) <= 1,
+                    "Align the composer and incoming bubble leading edges")
+            require(abs(button["x"] + button["width"] + 4 - outgoing["x"] - outgoing["width"] - 14) <= 1,
+                    "Align the composer and outgoing bubble trailing edges")
+
+        self.wait("landscape-composer-sent", aligned_composer)
 
     def verify_chat_rotation(self):
         def visible_list(entries):

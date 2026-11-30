@@ -6,7 +6,7 @@ final class ChatMessageSession {
 }
 
 final class ChatMessagesViewController: UICollectionViewController {
-    private static let horizontalInset: CGFloat = 20
+    static let horizontalInset: CGFloat = 20
 
     private struct Message {
         let text: String
@@ -19,6 +19,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private var bubbleDisplayLink: CADisplayLink?
+    private var composerTrailingConstraint: NSLayoutConstraint?
     var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
     var messageSession = ChatMessageSession()
@@ -55,7 +56,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         bar.cornerConfiguration = .capsule()
         let content = UIStackView(arrangedSubviews: [textField, sendButton])
         content.isLayoutMarginsRelativeArrangement = true
-        content.directionalLayoutMargins = .init(top: 4, leading: 16, bottom: 4, trailing: 4)
+        content.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 4)
         content.translatesAutoresizingMaskIntoConstraints = false
         bar.contentView.addSubview(content)
         NSLayoutConstraint.activate([
@@ -104,10 +105,16 @@ final class ChatMessagesViewController: UICollectionViewController {
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout(section: section))
     }
 
+    func alignComposerTrailing(_ constraint: NSLayoutConstraint) {
+        composerTrailingConstraint = constraint
+        constraint.constant = -trailingBubbleInset
+    }
+
     func setVerticalToolbarVisible(_ visible: Bool) {
         let inset = visible ? 0 : Self.horizontalInset
         guard inset != trailingBubbleInset else { return }
         trailingBubbleInset = inset
+        composerTrailingConstraint?.constant = -inset
         guard isViewLoaded else { return }
         for case let cell as ChatMessageCell in collectionView.visibleCells {
             cell.setTrailingBubbleInset(inset)

@@ -24,7 +24,7 @@ On the inner iPhone Duo display in landscape-left, use light appearance and defa
 
 ### Search and local message entry
 
-On the iPhone Duo inner display, start at the unselected conversation list in portrait with an empty search field. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-inputs --record --settle 3`. The journey filters conversations, opens a result, sends a local message and rotates to the split view to verify both search and the sent bubble. Check that search is above the list in portrait with the bottom tab bar and below it with the sidebar. Check that the composer remains below messages and above the software keyboard when visible. Capture the focused composer as evidence. Its glass surface and prominent send button should be visually distinct, with Send available after typing.
+On the iPhone Duo inner display, start at the unselected conversation list in portrait with an empty search field. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-inputs --record --settle 3`. The journey filters conversations, opens a result, sends a local message and rotates to the split view to verify both search and the sent bubble. Check that search is above the list in portrait with the bottom tab bar and below it with the sidebar. Check that the composer remains below messages and above the software keyboard when visible. Capture the focused composer as evidence. At the default text size, the single-line composer is compact and its ends align with the incoming and outgoing bubbles in the split view. Send should become available after typing.
 
 ### Single-column chat with bottom tabs
 
