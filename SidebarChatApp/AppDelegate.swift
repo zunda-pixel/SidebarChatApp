@@ -16,6 +16,23 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let tabs = UITabBarController()
         tabs.mode = .tabSidebar
         tabs.tabs = [
+            UITab(title: "ホーム", image: UIImage(systemName: "house"), identifier: "home") { _ in
+                let home = UIViewController()
+                home.view.backgroundColor = .systemBackground
+
+                let title = UILabel()
+                title.text = "ホーム"
+                title.font = .preferredFont(forTextStyle: .body)
+                title.adjustsFontForContentSizeCategory = true
+                title.translatesAutoresizingMaskIntoConstraints = false
+                home.view.addSubview(title)
+                let safeArea = home.view.safeAreaLayoutGuide
+                NSLayoutConstraint.activate([
+                    title.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
+                    title.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
+                ])
+                return home
+            },
             UITab(title: "チャット", image: UIImage(systemName: "bubble.left"), identifier: "chat") { _ in
                 ChatSplitViewController()
             }
