@@ -12,6 +12,10 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private var rotation: UUID?
     private var hostingSidebarButtonPreference: Bool?
 
+    var hasSelectedSplitConversation: Bool {
+        !usesCompactStack && chat.selectedConversation != nil
+    }
+
     override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
         tabBarController?.sidebar.isAvailable == true ? .disabled : .automatic
     }

@@ -194,6 +194,27 @@ class Journey:
                     "The message must fit in the detail pane")
         return button
 
+    def verify_sidebar_resume(self):
+        def split(entries):
+            self.element(entries, "Sample Chat 6", "Heading")
+            require(not any(item.get("label") == "Hide Sidebar" for item in entries),
+                    "The sidebar must stay closed when returning to the conversation")
+            return self.element(entries, "Sample Chat 7", "StaticText")["width"]
+
+        width = self.wait("before-resume", split)
+        self.run("screenshot", "--output", str(self.output / "before-resume.png"))
+        for attempt in range(1, 7):
+            self.run("ios", "button", "home")
+            time.sleep(0.75)
+            subprocess.run(["xcrun", "simctl", "launch", self.device, "com.example.SidebarChatApp"],
+                           check=True, timeout=15)
+            time.sleep(1.2)
+            try:
+                require(self.wait(f"resume-{attempt}", split) == width,
+                        "Returning to the app must preserve the conversation list width")
+            finally:
+                self.run("screenshot", "--output", str(self.output / f"resume-{attempt}.png"))
+
     def verify_scrolled_rows(self):
         chat = "Sample Chat 14"
 
@@ -748,6 +769,7 @@ def main():
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
+    mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Sample Chat 6")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
@@ -782,6 +804,8 @@ def main():
                 journey.verify_portrait_tab_bar()
             elif args.chat_sidebar_titles:
                 journey.verify_chat_sidebar_titles(native_overlay=args.native_overlay)
+            elif args.sidebar_resume:
+                journey.verify_sidebar_resume()
             elif args.detail_push:
                 journey.verify_detail_push()
             elif args.rows_only:
