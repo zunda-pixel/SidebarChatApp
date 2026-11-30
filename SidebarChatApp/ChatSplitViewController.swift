@@ -576,7 +576,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         ])
         let composerTrailing = installChatInputBar(
             messages.composer, in: detail.view, below: messages.view,
-            horizontalInset: ChatMessagesViewController.horizontalInset, tracking: messages.textField
+            horizontalInset: ChatMessagesViewController.horizontalInset, tracking: messages.composer.textField
         )
         messages.alignComposerTrailing(composerTrailing)
         messages.didMove(toParent: detail)

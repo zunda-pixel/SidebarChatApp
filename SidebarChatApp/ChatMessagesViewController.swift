@@ -23,84 +23,26 @@ final class ChatMessagesViewController: UICollectionViewController {
         onScroll?()
     }
     var messageSession = ChatMessageSession()
-    let textField = UITextField()
-    private let sendButton = UIButton(type: .system)
-
-    private(set) lazy var composer: UIView = {
-        textField.placeholder = "メッセージ"
-        textField.accessibilityLabel = "メッセージ"
-        textField.adjustsFontForContentSizeCategory = true
-        textField.font = .preferredFont(forTextStyle: .body)
-        textField.returnKeyType = .send
-        textField.addAction(UIAction { [weak self] _ in self?.updateDraft() }, for: .editingChanged)
-        textField.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .editingDidEndOnExit)
-        var sendStyle = UIButton.Configuration.filled()
-        sendStyle.image = UIImage(systemName: "arrow.up")
-        sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
-        sendStyle.baseForegroundColor = .white
-        sendStyle.cornerStyle = .fixed
-        sendStyle.background.cornerRadius = 14
-        sendStyle.background.backgroundInsets = .init(top: 8, leading: 3, bottom: 8, trailing: 3)
-        sendStyle.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: 0)
-        sendButton.configuration = sendStyle
-        sendButton.accessibilityLabel = "送信"
-        sendButton.isHidden = true
-        let sendWidth = sendButton.widthAnchor.constraint(equalToConstant: 44)
-        sendWidth.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            sendWidth,
-            sendButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-        ])
-        sendButton.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .primaryActionTriggered)
-
-        let bar = UIView()
-        let background = UIVisualEffectView(effect: UIGlassEffect())
-        background.cornerConfiguration = .capsule()
-        background.isUserInteractionEnabled = false
-        background.translatesAutoresizingMaskIntoConstraints = false
-        bar.addSubview(background)
-        // Keep the 44 pt controls tappable around the 41 pt glass capsule.
-        let glassInset: CGFloat = 1.5
-        NSLayoutConstraint.activate([
-            background.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
-            background.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
-            background.topAnchor.constraint(equalTo: bar.topAnchor, constant: glassInset),
-            background.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -glassInset)
-        ])
-        let content = UIStackView(arrangedSubviews: [textField, sendButton])
-        content.isLayoutMarginsRelativeArrangement = true
-        content.insetsLayoutMarginsFromSafeArea = false
-        content.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 4)
-        content.translatesAutoresizingMaskIntoConstraints = false
-        bar.addSubview(content)
-        NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: bar.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
-            content.topAnchor.constraint(equalTo: bar.topAnchor),
-            content.bottomAnchor.constraint(equalTo: bar.bottomAnchor)
-        ])
-        bar.isHidden = conversation == nil
-        return bar
+    private(set) lazy var composer: ChatComposerView = {
+        let composer = ChatComposerView()
+        composer.onTextChanged = { [weak self] in self?.updateDraft() }
+        composer.onSend = { [weak self] in self?.sendMessage() }
+        composer.isHidden = conversation == nil
+        return composer
     }()
 
     private func updateDraft() {
         guard let conversation else { return }
-        let text = textField.text ?? ""
-        messageSession.drafts[conversation] = text
-        updateSendButtonVisibility()
-    }
-
-    private func updateSendButtonVisibility() {
-        sendButton.isHidden = (textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        messageSession.drafts[conversation] = composer.text
     }
 
     private func sendMessage() {
         guard let conversation else { return }
-        let text = (textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         messageSession.messages[conversation, default: []].append(text)
         messages.append(.init(text: text, isOutgoing: true))
-        textField.text = nil
+        composer.text = ""
         updateDraft()
         let row = IndexPath(item: messages.count - 1, section: 0)
         collectionView.insertItems(at: [row])
@@ -230,9 +172,8 @@ final class ChatMessagesViewController: UICollectionViewController {
         guard title != conversation else { return }
         conversation = title
         composer.isHidden = title == nil
-        if title == nil { textField.resignFirstResponder() }
-        textField.text = title.flatMap { messageSession.drafts[$0] }
-        updateSendButtonVisibility()
+        if title == nil { composer.endEditing(false) }
+        composer.text = title.flatMap { messageSession.drafts[$0] } ?? ""
         messages = title.map { title in
             [
                 .init(text: "\(title)へようこそ。", isOutgoing: false),

@@ -25,6 +25,7 @@
       "path": "SidebarChatApp",
       "children": [
         { "path": "AppDelegate.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
+        { "path": "ChatComposerView.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "ChatDetailNavigationController.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "ChatEdgeScrollIndicator.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "ChatInputLayout.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
