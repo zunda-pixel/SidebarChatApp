@@ -114,9 +114,11 @@ final class ChatListViewController: UICollectionViewController {
         let titles = checkedTitles
         guard !titles.isEmpty else { return }
         let title = titles.count == 1 ? "Delete Conversation?" : "Delete \(titles.count) Conversations?"
-        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+        let confirmation = UIAlertController(title: title, message: nil, preferredStyle: .actionSheet)
+        confirmation.popoverPresentationController?.sourceView = trashButton
+        confirmation.popoverPresentationController?.sourceRect = trashButton.bounds
+        confirmation.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        confirmation.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
             guard let self else { return }
             if let selectedTitle, titles.contains(selectedTitle) {
                 clearSelection()
@@ -126,7 +128,7 @@ final class ChatListViewController: UICollectionViewController {
             reloadConversations()
             onDeleteConversations?(titles)
         })
-        present(alert, animated: true)
+        present(confirmation, animated: true)
     }
     var onSelectionChange: ((String?) -> Void)?
     var onScrollBeginDragging: (() -> Void)?

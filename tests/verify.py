@@ -306,10 +306,23 @@ class Journey:
             require(item.get("value") == "2 conversations selected", "Keep both conversations checked")
             return self.element(entries, trash, "Button")
 
-        self.tap(self.wait("trash-ready", checked))
-        self.tap(self.wait("cancel-deletion", lambda entries: self.element(entries, "Cancel", "Button")))
+        anchor = self.wait("trash-ready", checked)
+        self.tap(anchor)
+
+        def confirmation(entries):
+            title = self.element(entries, "Delete 2 Conversations?", "StaticText")
+            button = self.element(entries, "Delete", "Button")
+            require(title["y"] < button["y"] < anchor["y"],
+                    "Place the confirmation above the trash button")
+            require(abs(button["x"] + button["width"] / 2 - anchor["x"] - anchor["width"] / 2) <= 2,
+                    "Anchor the confirmation horizontally to the trash button")
+            return button
+
+        self.wait("anchored-deletion-confirmation", confirmation)
+        self.run("screenshot", "--output", str(self.output / "delete-confirmation.png"))
+        self.run("tap", "--point", "650,300")
         self.tap(self.wait("trash-after-cancel", checked))
-        self.tap(self.wait("confirm-deletion", lambda entries: self.element(entries, "Delete", "Button")))
+        self.tap(self.wait("confirm-deletion", confirmation))
 
         def deleted(entries):
             require(not any(item.get("label") in (first, second) for item in entries),
