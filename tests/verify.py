@@ -289,10 +289,25 @@ class Journey:
             return self.element(entries, "チャット")
 
         self.tap(self.wait("portrait-home-screen", home_screen))
-        self.tap(self.wait("portrait-chat-restored", bottom_tab))
-        self.wait("portrait-detail", lambda entries: self.element(entries, FIRST_MESSAGE, "StaticText"))
-        self.tap(self.wait("portrait-selected-row", lambda entries: self.element(entries, CHAT, "StaticText")))
-        self.wait("portrait-deselected", bottom_tab)
+        initial_row = self.wait("portrait-chat-restored", bottom_tab)
+        self.tap(initial_row)
+
+        def compact_detail(entries):
+            self.element(entries, CHAT, "Heading")
+            self.element(entries, FIRST_MESSAGE, "StaticText")
+            require(not any(item.get("label") in ("会話一覧", "ホーム", "チャット", "会話詳細を拡大")
+                            for item in entries), "Show only the pushed conversation in compact detail")
+            return self.element(entries, "Back")
+
+        self.wait("portrait-detail", compact_detail)
+        self.run("ios", "rotate", "landscape-left")
+        time.sleep(self.settle)
+        self.wait("landscape-preserved-detail", self.detail)
+        self.run("ios", "rotate", "portrait")
+        time.sleep(self.settle)
+        self.tap(self.wait("portrait-preserved-detail", compact_detail))
+        restored_row = self.wait("portrait-deselected", bottom_tab)
+        require(abs(restored_row["y"] - initial_row["y"]) <= 1, "Returning must preserve list position")
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         def sidebar_button(entries):

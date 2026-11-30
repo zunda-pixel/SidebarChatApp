@@ -41,6 +41,7 @@ final class ConversationTabBarController: UITabBarController {
         let placement: UITabBarController.Sidebar.Placement = usesSidebar ? .sidebar : .tabBar
         if sidebar.preferredPlacement != placement {
             sidebar.preferredPlacement = placement
+            (selectedViewController as? ChatTabViewController)?.updateTabPlacement()
         }
     }
 }

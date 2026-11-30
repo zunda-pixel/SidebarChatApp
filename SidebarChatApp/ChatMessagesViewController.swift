@@ -14,6 +14,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private var bubbleDisplayLink: CADisplayLink?
+    var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { [weak self] cell, _, message in
         cell.configure(text: message.text, isOutgoing: message.isOutgoing,
@@ -116,6 +117,13 @@ final class ChatMessagesViewController: UICollectionViewController {
         collectionView.alwaysBounceVertical = true
         collectionView.allowsSelection = false
         _ = messageCell
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if sizesBubblesToView {
+            updatePaneWidth(view.safeAreaLayoutGuide.layoutFrame.width)
+        }
     }
 
     func showConversation(_ title: String?) {

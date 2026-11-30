@@ -22,6 +22,12 @@ On the open iPhone Duo in landscape-left, close the sidebar, select the first co
 
 On the inner iPhone Duo display in landscape-left, use light appearance and default text size. Close the sidebar, select sample chat 5, and leave the detail at its initial scroll position. Record with `sim-use record-video --fps 60 --scale 1`. In the detail pane, run `sim-use swipe --from 575,520 --to 575,112 --duration 2`. Review the recording while the outgoing blue bubble passes behind the title. Its background and text should remain visible through the soft effect, and the title should stay legible. Run `python3 tests/verify.py --detail-soft-edge-video detail-scroll.mp4` and keep the recording as evidence.
 
+### Single-column chat with bottom tabs
+
+On the iPhone Duo inner display, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --record --settle 3`. The journey opens a chat full-width with Back and no tabs, rotates to split view with the same chat selected, returns to the pushed conversation in portrait, and uses Back to restore the list and tabs.
+
+For the interactive back gesture, select sample chat 1 in portrait. Swipe slowly from `2,440` to `55,440` and verify that the conversation stays open and the lower tabs stay hidden. Then swipe from `2,440` to `520,440` and verify that the same list and lower tabs return. Capture both swipes in a `sim-use record-video` recording.
+
 ### Push navigation from a message
 
 On the inner iPhone Duo display in landscape-left, close the sidebar and select sample chat 5 in split view. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --detail-push --record --settle 4`. The meeting-place button should push inside the detail pane while the list remains in place. Use the native Back button, reopen the destination, then select sample chat 6 from the list. The new conversation should open directly to its messages. Keep the recording of both panes.

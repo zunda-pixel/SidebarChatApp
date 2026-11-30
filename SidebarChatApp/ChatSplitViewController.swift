@@ -3,6 +3,10 @@ import UIKitCorePrivate
 
 final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate {
     private let chat = ChatSplitViewController()
+    private let compactList = ChatListViewController()
+    private let compactMessages = ChatMessagesViewController()
+    private var usesCompactStack = false
+    private var placementUpdatePending = false
     private var hostingSidebarButtonPreference: Bool?
 
     override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
@@ -12,6 +16,23 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     init() {
         super.init(nibName: nil, bundle: nil)
         setViewControllers([chat], animated: false)
+        compactList.title = "会話一覧"
+        compactList.navigationItem.backButtonDisplayMode = .minimal
+        compactList.onSelectionChange = { [weak self] title in
+            guard let self, let title, topViewController === compactList, transitionCoordinator == nil else { return }
+            compactList.clearSelection()
+            configureCompactConversation(title)
+            pushViewController(compactMessages, animated: true)
+        }
+        compactMessages.sizesBubblesToView = true
+        compactMessages.navigationItem.backButtonDisplayMode = .minimal
+        compactMessages.hidesBottomBarWhenPushed = true
+        compactMessages.onOpenMeetingPlace = { [weak self] in
+            guard let self, topViewController === compactMessages, transitionCoordinator == nil else { return }
+            let destination = makeMeetingPlace()
+            destination.hidesBottomBarWhenPushed = true
+            pushViewController(destination, animated: true)
+        }
     }
 
     @available(*, unavailable)
@@ -21,6 +42,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        updateTabPlacement()
         tabBarController?.sidebar.delegate = self
         if let tabs = tabBarController,
            let configuration = visualStyle(of: tabs)?.configuration,
@@ -39,6 +61,46 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         }
     }
 
+    func updateTabPlacement() {
+        guard let sidebar = tabBarController?.sidebar else { return }
+        let compact = sidebar.preferredPlacement == .tabBar
+        guard compact != usesCompactStack else { return }
+        if let coordinator = transitionCoordinator, !placementUpdatePending {
+            placementUpdatePending = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.placementUpdatePending = false
+                    self.updateTabPlacement()
+                }
+            }
+            if placementUpdatePending { return }
+        }
+        guard !placementUpdatePending else { return }
+
+        let conversation = usesCompactStack
+            ? (viewControllers.contains(compactMessages) ? compactMessages.title : nil)
+            : chat.selectedConversation
+        usesCompactStack = compact
+        if compact {
+            chat.restoreConversation(nil)
+            if let conversation {
+                configureCompactConversation(conversation)
+                setViewControllers([compactList, compactMessages], animated: false)
+            } else {
+                setViewControllers([compactList], animated: false)
+            }
+        } else {
+            setViewControllers([chat], animated: false)
+            chat.restoreConversation(conversation)
+        }
+        setNeedsUpdateOfVerticalBarConfiguration()
+    }
+
+    private func configureCompactConversation(_ title: String) {
+        compactMessages.title = title
+        compactMessages.showConversation(title)
+    }
+
     func tabBarController(
         _ tabBarController: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
     ) {
@@ -50,7 +112,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
         animator: any UITabBarController.Sidebar.Animating
     ) {
-        chat.sidebarVisibilityWillChange(sidebar, animator: animator)
+        if !usesCompactStack, sidebar.preferredPlacement == .sidebar {
+            chat.sidebarVisibilityWillChange(sidebar, animator: animator)
+        }
     }
 }
 
@@ -587,6 +651,24 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateColumnGeometry()
     }
 
+    var selectedConversation: String? {
+        conversationIsSelected ? detailTitle : pendingConversation
+    }
+
+    func restoreConversation(_ title: String?) {
+        loadViewIfNeeded()
+        sidebarTransition = nil
+        pendingConversation = nil
+        clearConversation()
+        hideDetail()
+        if let title {
+            list.selectConversation(title)
+            detail.navigationItem.title = title
+            showConversation(title)
+            tabBarController?.sidebar.isHidden = true
+        }
+    }
+
     private func hideDetail() {
         detailNavigation?.popToRootViewController(animated: false)
         detailTitle = nil
@@ -601,22 +683,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
               detailNavigation.topViewController === detail,
               detailNavigation.transitionCoordinator == nil else { return }
 
-        let destination = UIViewController()
-        destination.title = "待ち合わせ場所"
-        destination.view.backgroundColor = conversationPaneBackground
-        let location = UILabel()
-        location.text = "14時に駅の改札前"
-        location.font = .preferredFont(forTextStyle: .body)
-        location.adjustsFontForContentSizeCategory = true
-        location.numberOfLines = 0
-        location.translatesAutoresizingMaskIntoConstraints = false
-        destination.view.addSubview(location)
-        let content = destination.view.safeAreaLayoutGuide
-        NSLayoutConstraint.activate([
-            location.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
-            location.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
-            location.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20)
-        ])
+        let destination = makeMeetingPlace()
         navigationItem.rightBarButtonItem = nil
         detailNavigation.pushViewController(destination, animated: true)
     }
@@ -649,6 +716,26 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detail.setContentScrollView(messages.collectionView, for: .top)
         updateDetailSizeButton()
     }
+}
+
+private func makeMeetingPlace() -> UIViewController {
+    let destination = UIViewController()
+    destination.title = "待ち合わせ場所"
+    destination.view.backgroundColor = conversationPaneBackground
+    let location = UILabel()
+    location.text = "14時に駅の改札前"
+    location.font = .preferredFont(forTextStyle: .body)
+    location.adjustsFontForContentSizeCategory = true
+    location.numberOfLines = 0
+    location.translatesAutoresizingMaskIntoConstraints = false
+    destination.view.addSubview(location)
+    let content = destination.view.safeAreaLayoutGuide
+    NSLayoutConstraint.activate([
+        location.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+        location.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+        location.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20)
+    ])
+    return destination
 }
 
 private final class ConversationTransitionControl: UIControl {
@@ -753,6 +840,10 @@ private final class ChatListViewController: UICollectionViewController {
     func toggleSelection(at row: IndexPath) {
         setSelectedRow(selectedRow == row ? nil : row)
         onSelectionChange?(selectedRow.map { chats[$0.item] })
+    }
+
+    func selectConversation(_ title: String) {
+        setSelectedRow(chats.firstIndex(of: title).map { IndexPath(item: $0, section: 0) })
     }
 
     func clearSelection() {
