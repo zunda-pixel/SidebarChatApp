@@ -261,10 +261,8 @@ class Journey:
             return row
 
         self.tap(self.wait("search-result", lambda entries: filtered(entries, search_at_top=True)))
-        def send_button(entries, *, enabled):
+        def send_button(entries):
             frame = self.element(entries, "送信", "Button")
-            button = next(item for item in entries if item.get("label") == "送信" and item["role"] == "Button")
-            require(("disabled" not in button.get("states", [])) == enabled, "Send is enabled only with a draft")
             require(min(frame["width"], frame["height"]) >= 44, "Keep the send button easy to tap")
             field = self.element(entries, "メッセージ", "TextField")
             require(frame["x"] >= field["x"] + field["width"], "Keep Send to the right of the composer field")
@@ -272,18 +270,37 @@ class Journey:
             return frame
 
         def empty_composer(entries):
-            send_button(entries, enabled=False)
+            require(not any(item.get("label") == "送信" and item["role"] == "Button" for item in entries),
+                    "An empty composer must not show a send button")
             return self.element(entries, "メッセージ", "TextField")
 
         self.tap(self.wait("composer-field", empty_composer))
         self.run("paste", message)
-        ready = self.wait("composer-send", lambda entries: send_button(entries, enabled=True))
-        self.run("screenshot", "--output", str(self.output / "composer-editing.png"))
+        ready = self.wait("composer-send", send_button)
+        screenshot = self.output / "composer-editing.png"
+        self.run("screenshot", "--output", str(screenshot))
+        width, height = 669, 951
+        pixels = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-i", str(screenshot),
+            "-vf", f"scale={width}:{height},format=rgb24",
+            "-frames:v", "1", "-f", "rawvideo", "pipe:1"
+        ], timeout=15)
+        blue = []
+        for y in range(int(ready["y"]), int(ready["y"] + ready["height"])):
+            for x in range(int(ready["x"]), int(ready["x"] + ready["width"])):
+                offset = (y * width + x) * 3
+                red, green, blue_channel = pixels[offset:offset + 3]
+                if blue_channel - red > 80 and blue_channel - green > 30:
+                    blue.append((x, y))
+        require(blue, "The enabled send button must show a blue background")
+        xs, ys = zip(*blue)
+        require(max(xs) - min(xs) >= max(ys) - min(ys) + 6,
+                "The visible send button must be a horizontal capsule")
         self.tap(ready)
 
         def sent(entries):
             bubble = self.element(entries, message, "StaticText")
-            composer = self.element(entries, "メッセージ", "TextField")
+            composer = empty_composer(entries)
             require(bubble["y"] + bubble["height"] <= composer["y"], "The sent bubble must remain above the composer")
 
         self.wait("composer-sent", sent)
@@ -293,12 +310,11 @@ class Journey:
         def aligned_composer(entries):
             sent(entries)
             field = self.element(entries, "メッセージ", "TextField")
-            button = send_button(entries, enabled=False)
             incoming = self.element(entries, chat + "へようこそ。", "StaticText")
             outgoing = self.element(entries, REPLY, "StaticText")
             require(abs(field["x"] - incoming["x"] - 2) <= 1,
                     "Align the composer and incoming bubble leading edges")
-            require(abs(button["x"] + button["width"] + 4 - outgoing["x"] - outgoing["width"] - 14) <= 1,
+            require(abs(field["x"] + field["width"] + 4 - outgoing["x"] - outgoing["width"] - 14) <= 1,
                     "Align the composer and outgoing bubble trailing edges")
 
         self.wait("landscape-composer-sent", aligned_composer)

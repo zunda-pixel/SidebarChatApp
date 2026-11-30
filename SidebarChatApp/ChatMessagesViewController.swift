@@ -34,18 +34,22 @@ final class ChatMessagesViewController: UICollectionViewController {
         textField.returnKeyType = .send
         textField.addAction(UIAction { [weak self] _ in self?.updateDraft() }, for: .editingChanged)
         textField.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .editingDidEndOnExit)
-        var sendStyle = UIButton.Configuration.prominentGlass()
+        var sendStyle = UIButton.Configuration.filled()
         sendStyle.image = UIImage(systemName: "arrow.up")
         sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
         sendStyle.baseBackgroundColor = .systemBlue
         sendStyle.baseForegroundColor = .white
-        sendStyle.cornerStyle = .capsule
+        sendStyle.cornerStyle = .fixed
+        sendStyle.background.cornerRadius = 14
+        sendStyle.background.backgroundInsets = .init(top: 8, leading: 3, bottom: 8, trailing: 3)
         sendStyle.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: 0)
         sendButton.configuration = sendStyle
         sendButton.accessibilityLabel = "送信"
-        sendButton.isEnabled = false
+        sendButton.isHidden = true
+        let sendWidth = sendButton.widthAnchor.constraint(equalToConstant: 44)
+        sendWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            sendButton.widthAnchor.constraint(equalToConstant: 44),
+            sendWidth,
             sendButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
         sendButton.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .primaryActionTriggered)
@@ -73,7 +77,11 @@ final class ChatMessagesViewController: UICollectionViewController {
         guard let conversation else { return }
         let text = textField.text ?? ""
         messageSession.drafts[conversation] = text
-        sendButton.isEnabled = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        updateSendButtonVisibility()
+    }
+
+    private func updateSendButtonVisibility() {
+        sendButton.isHidden = (textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func sendMessage() {
@@ -213,7 +221,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         composer.isHidden = title == nil
         if title == nil { textField.resignFirstResponder() }
         textField.text = title.flatMap { messageSession.drafts[$0] }
-        sendButton.isEnabled = !(textField.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        updateSendButtonVisibility()
         messages = title.map { title in
             [
                 .init(text: "\(title)へようこそ。", isOutgoing: false),
