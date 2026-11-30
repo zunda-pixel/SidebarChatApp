@@ -33,18 +33,37 @@ final class ChatMessagesViewController: UICollectionViewController {
         textField.returnKeyType = .send
         textField.addAction(UIAction { [weak self] _ in self?.updateDraft() }, for: .editingChanged)
         textField.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .editingDidEndOnExit)
-        sendButton.setImage(UIImage(systemName: "arrow.up.circle.fill"), for: .normal)
+        var sendStyle = UIButton.Configuration.prominentGlass()
+        sendStyle.image = UIImage(systemName: "arrow.up")
+        sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        sendStyle.baseBackgroundColor = .systemBlue
+        sendStyle.baseForegroundColor = .white
+        sendStyle.cornerStyle = .capsule
+        sendStyle.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: 0)
+        sendButton.configuration = sendStyle
         sendButton.accessibilityLabel = "送信"
         sendButton.isEnabled = false
-        sendButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        NSLayoutConstraint.activate([
+            sendButton.widthAnchor.constraint(equalToConstant: 44),
+            sendButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        ])
         sendButton.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .primaryActionTriggered)
 
-        let bar = UIStackView(arrangedSubviews: [textField, sendButton])
-        bar.isLayoutMarginsRelativeArrangement = true
-        bar.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 2)
-        bar.backgroundColor = .secondarySystemFill
-        bar.layer.cornerRadius = 22
-        bar.layer.cornerCurve = .continuous
+        let glass = UIGlassEffect()
+        glass.isInteractive = true
+        let bar = UIVisualEffectView(effect: glass)
+        bar.cornerConfiguration = .capsule()
+        let content = UIStackView(arrangedSubviews: [textField, sendButton])
+        content.isLayoutMarginsRelativeArrangement = true
+        content.directionalLayoutMargins = .init(top: 4, leading: 16, bottom: 4, trailing: 4)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        bar.contentView.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: bar.contentView.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: bar.contentView.trailingAnchor),
+            content.topAnchor.constraint(equalTo: bar.contentView.topAnchor),
+            content.bottomAnchor.constraint(equalTo: bar.contentView.bottomAnchor)
+        ])
         bar.isHidden = conversation == nil
         return bar
     }()

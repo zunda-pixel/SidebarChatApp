@@ -261,9 +261,24 @@ class Journey:
             return row
 
         self.tap(self.wait("search-result", lambda entries: filtered(entries, search_at_top=True)))
-        self.tap(self.wait("composer-field", lambda entries: self.element(entries, "メッセージ", "TextField")))
+        def send_button(entries, *, enabled):
+            frame = self.element(entries, "送信", "Button")
+            button = next(item for item in entries if item.get("label") == "送信" and item["role"] == "Button")
+            require(("disabled" not in button.get("states", [])) == enabled, "Send is enabled only with a draft")
+            require(min(frame["width"], frame["height"]) >= 44, "Keep the send button easy to tap")
+            field = self.element(entries, "メッセージ", "TextField")
+            require(frame["x"] >= field["x"] + field["width"], "Keep Send to the right of the composer field")
+            return frame
+
+        def empty_composer(entries):
+            send_button(entries, enabled=False)
+            return self.element(entries, "メッセージ", "TextField")
+
+        self.tap(self.wait("composer-field", empty_composer))
         self.run("paste", message)
-        self.tap(self.wait("composer-send", lambda entries: self.element(entries, "送信", "Button")))
+        ready = self.wait("composer-send", lambda entries: send_button(entries, enabled=True))
+        self.run("screenshot", "--output", str(self.output / "composer-editing.png"))
+        self.tap(ready)
 
         def sent(entries):
             bubble = self.element(entries, message, "StaticText")
