@@ -67,10 +67,7 @@ private final class HomeTabViewController: UINavigationController, UITabBarContr
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        let appearance = UINavigationBarAppearance()
-        appearance.configureWithTransparentBackground()
-        navigationBar.standardAppearance = appearance
-        navigationBar.scrollEdgeAppearance = appearance
+
     }
 
     override func viewWillAppear(_ animated: Bool) {
