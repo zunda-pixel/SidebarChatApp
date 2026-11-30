@@ -203,6 +203,33 @@ class Journey:
                     "The message must fit in the detail pane")
         return button
 
+    def verify_checkmark_drag(self):
+        self.tap(self.wait("select-conversations", lambda entries: self.element(entries, "Select", "Button")))
+        trash = "Delete Selected Conversations"
+
+        def visible_rows(entries):
+            rows = [item["frame"] for item in entries if item["role"] == "StaticText"
+                    and (item.get("label") or "").startswith("Sample Chat ")]
+            require(len(rows) >= 4, "Expected at least four visible conversations")
+            return sorted(rows, key=lambda row: row["y"])
+
+        rows = self.wait("rows-before-checkmark-drag", visible_rows)
+        x = rows[0]["x"] + 32
+        start = rows[0]["y"] + rows[0]["height"] / 2
+        end = rows[3]["y"] + rows[3]["height"] / 2
+
+        def verify_count(entries, count):
+            item = next((item for item in entries if item.get("label") == trash), {})
+            require(item.get("value") == f"{count} conversations selected",
+                    f"Expected {count} checked conversations after dragging")
+            require(visible_rows(entries)[:4] == rows[:4], "Dragging across checkmarks must leave rows in place")
+
+        self.run("swipe", f"{x},{start}", f"{x},{end}", "--duration", "0.8")
+        self.wait("checked-by-drag", lambda entries: verify_count(entries, 4))
+        self.run("screenshot", "--output", str(self.output / "checked-by-drag.png"))
+        self.run("swipe", f"{x},{end}", f"{x},{start}", "--duration", "0.8")
+        self.wait("unchecked-by-drag", lambda entries: verify_count(entries, 0))
+
     def verify_two_finger_selection(self):
         first = self.wait("first-row", lambda entries: self.element(entries, "Sample Chat 1", "StaticText"))
         second = self.wait("second-row", lambda entries: self.element(entries, "Sample Chat 2", "StaticText"))
@@ -932,6 +959,7 @@ def main():
     mode.add_argument("--folded-detail", action="store_true", help="Check Sample Chat 5 across Duo hinge changes")
     mode.add_argument("--conversation-deletion", action="store_true", help="Delete sample chats 5 and 6 from the simulator")
     mode.add_argument("--two-finger-selection", action="store_true", help="Check two-finger conversation selection")
+    mode.add_argument("--checkmark-drag", action="store_true", help="Check one-finger selection across checkmarks")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
@@ -974,6 +1002,8 @@ def main():
                 journey.verify_conversation_deletion()
             elif args.two_finger_selection:
                 journey.verify_two_finger_selection()
+            elif args.checkmark_drag:
+                journey.verify_checkmark_drag()
             elif args.detail_push:
                 journey.verify_detail_push()
             elif args.rows_only:

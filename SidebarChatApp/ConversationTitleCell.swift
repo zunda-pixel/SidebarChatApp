@@ -6,7 +6,6 @@ final class ConversationTitleCell: UICollectionViewListCell {
     lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     let titleLabel = UILabel()
     private let selectionBackground = UIView()
-    private let selectionMark = UIImageView()
     private lazy var titleLeading = titleLabel.leadingAnchor.constraint(
         equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: Self.titlePadding
     )
@@ -21,27 +20,20 @@ final class ConversationTitleCell: UICollectionViewListCell {
         selectionBackground.isUserInteractionEnabled = false
         selectionBackground.backgroundColor = tintColor
         selectionBackground.layer.cornerCurve = .continuous
-        contentView.addSubview(selectionBackground)
+        insertSubview(selectionBackground, belowSubview: contentView)
         titleLabel.font = .preferredFont(forTextStyle: .body)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(titleLabel)
-        selectionMark.translatesAutoresizingMaskIntoConstraints = false
-        selectionMark.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 20)
-        selectionMark.isAccessibilityElement = false
-        selectionMark.isHidden = true
-        contentView.addSubview(selectionMark)
         NSLayoutConstraint.activate([
-            selectionBackground.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
-            selectionBackground.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
-            selectionBackground.topAnchor.constraint(equalTo: contentView.topAnchor),
-            selectionBackground.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            selectionBackground.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.selectionMargin),
+            selectionBackground.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.selectionMargin),
+            selectionBackground.topAnchor.constraint(equalTo: topAnchor),
+            selectionBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
             titleLeading,
             titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding),
-            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            selectionMark.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 12),
-            selectionMark.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
+            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
@@ -70,10 +62,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
             accessibilityTraits.remove(.selected)
         }
         titleLabel.textColor = selected ? .white : .label
-        titleLeading.constant = showsCheckmark ? 44 : Self.titlePadding
-        selectionMark.isHidden = !showsCheckmark
-        selectionMark.image = showsCheckmark ? UIImage(systemName: selected ? "checkmark.circle.fill" : "circle") : nil
-        selectionMark.tintColor = selected ? .white : .tertiaryLabel
+        titleLeading.constant = showsCheckmark ? 0 : Self.titlePadding
+        if showsCheckmark != !accessories.isEmpty {
+            accessories = showsCheckmark ? [.multiselect(options: .init(backgroundColor: .white))] : []
+        }
     }
 
     override func preferredLayoutAttributesFitting(
