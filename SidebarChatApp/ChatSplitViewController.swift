@@ -278,9 +278,9 @@ final class ChatSplitViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let usesOuterSidebarButton = tabBarController?.sidebar.isAvailable == true
-            && tabBarController?.sidebar.isHidden == true
-        let topInset = usesOuterSidebarButton ? -(navigationController?.navigationBar.bounds.height ?? 0) : 0
+        // The outer navigation bar owns the header in both sidebar positions.
+        let usesOuterNavigationBar = tabBarController?.sidebar.isAvailable == true
+        let topInset = usesOuterNavigationBar ? -(navigationController?.navigationBar.bounds.height ?? 0) : 0
         if additionalSafeAreaInsets.top != topInset {
             additionalSafeAreaInsets.top = topInset
         }

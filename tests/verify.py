@@ -323,8 +323,15 @@ class Journey:
                 self.element(entries, PREVIEW, "StaticText"),
             )
 
-        selected = self.wait("chat-title-row", lambda entries: closed_layout(entries, selected=False))
-        self.tap(selected)
+        first_row = lambda entries: self.element(entries, CHAT, "StaticText")
+        closed_row = self.wait("chat-title-row", lambda entries: closed_layout(entries, selected=False))
+        self.tap(self.wait("chat-open-tiled-sidebar", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
+        hide = self.wait("chat-tiled-sidebar", lambda entries: self.element(entries, "Hide Sidebar", "Button"))
+        open_row = self.wait("chat-tiled-sidebar-row", first_row)
+        require(abs(open_row["y"] - closed_row["y"]) <= 2,
+                f"Keep the first row at the same height with the tiled sidebar open ({closed_row['y']} vs {open_row['y']})")
+        self.tap(hide)
+        self.tap(self.wait("chat-title-row-restored", lambda entries: closed_layout(entries, selected=False)))
         self.wait("chat-titles-before-sidebar", closed_layout)
         self.tap(self.wait("chat-open-sidebar", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
         self.tap(self.wait("chat-close-sidebar", lambda entries: self.element(entries, "Hide Sidebar", "Button")))
