@@ -5,7 +5,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private let chat = ChatSplitViewController()
     private let compactList = ChatListViewController()
     private let compactMessages = ChatMessagesViewController()
-    private lazy var compactListPane = ChatInputPane(content: compactList, inputBar: compactList.searchField)
+    private lazy var compactListPane = ChatInputPane(content: compactList, inputBar: compactList.searchField, placement: .top)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
     private var usesCompactStack = false
     private var placementUpdatePending = false
@@ -767,12 +767,19 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 }
 
 private final class ChatInputPane: UIViewController {
+    enum Placement {
+        case top
+        case bottom
+    }
+
     private let content: UIViewController
     private let inputBar: UIView
+    private let placement: Placement
 
-    init(content: UIViewController, inputBar: UIView) {
+    init(content: UIViewController, inputBar: UIView, placement: Placement = .bottom) {
         self.content = content
         self.inputBar = inputBar
+        self.placement = placement
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -789,23 +796,39 @@ private final class ChatInputPane: UIViewController {
         view.addSubview(content.view)
         NSLayoutConstraint.activate([
             content.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            content.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            content.view.topAnchor.constraint(equalTo: view.topAnchor)
+            content.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
         ])
-        installChatInputBar(inputBar, in: view, below: content.view)
+        switch placement {
+        case .top:
+            addChatInputBar(inputBar, to: view)
+            NSLayoutConstraint.activate([
+                inputBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+                content.view.topAnchor.constraint(equalTo: inputBar.bottomAnchor, constant: 8),
+                content.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+            ])
+        case .bottom:
+            content.view.topAnchor.constraint(equalTo: view.topAnchor).isActive = true
+            installChatInputBar(inputBar, in: view, below: content.view)
+        }
         content.didMove(toParent: self)
         setContentScrollView(content.view as? UIScrollView, for: .top)
     }
 }
 
-private func installChatInputBar(_ bar: UIView, in host: UIView, below content: UIView) {
+private func addChatInputBar(_ bar: UIView, to host: UIView) {
     bar.translatesAutoresizingMaskIntoConstraints = false
     host.addSubview(bar)
     NSLayoutConstraint.activate([
         bar.leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor, constant: 16),
         bar.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    ])
+}
+
+private func installChatInputBar(_ bar: UIView, in host: UIView, below content: UIView) {
+    addChatInputBar(bar, to: host)
+    NSLayoutConstraint.activate([
         bar.bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor, constant: -8),
-        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         content.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8)
     ])
 }

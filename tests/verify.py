@@ -248,14 +248,19 @@ class Journey:
         self.tap(self.wait("search-field", lambda entries: self.element(entries, search, "TextField")))
         self.run("type", "5")
 
-        def filtered(entries):
+        def filtered(entries, *, search_at_top):
             row = self.element(entries, chat, "StaticText")
             require(not any(item.get("label") == other for item in entries), "Search must filter unrelated rows")
             field = self.element(entries, search, "TextField")
-            require(field["y"] >= row["y"] + row["height"], "Search belongs below the list")
+            if search_at_top:
+                title = self.element(entries, "会話一覧", "Heading")
+                require(title["y"] + title["height"] <= field["y"] and field["y"] + field["height"] <= row["y"],
+                        "With bottom tabs, search belongs between the title and the list")
+            else:
+                require(field["y"] >= row["y"] + row["height"], "With the sidebar, search belongs below the list")
             return row
 
-        self.tap(self.wait("search-result", filtered))
+        self.tap(self.wait("search-result", lambda entries: filtered(entries, search_at_top=True)))
         self.tap(self.wait("composer-field", lambda entries: self.element(entries, "メッセージ", "TextField")))
         self.run("paste", message)
         self.tap(self.wait("composer-send", lambda entries: self.element(entries, "送信", "Button")))
@@ -268,7 +273,7 @@ class Journey:
         self.wait("composer-sent", sent)
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
-        self.wait("landscape-search", filtered)
+        self.wait("landscape-search", lambda entries: filtered(entries, search_at_top=False))
         self.wait("landscape-composer-sent", sent)
 
     def verify_chat_rotation(self):
