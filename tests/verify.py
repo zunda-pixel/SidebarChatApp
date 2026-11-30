@@ -89,6 +89,17 @@ def verify_soft_edge_screenshot(path, home=False):
     print("Chat 1 text is visible behind the navigation title.")
 
 
+def verify_bubble_toolbar_gap(path):
+    width, pixels = screenshot_pixels(path)
+    # The first outgoing bubble crosses y=163 and the button is widest at y=148.
+    bubble = [x for x in range(760, 870) if pixels[163 * width + x] < 242]
+    button = [x for x in range(872, 891) if pixels[148 * width + x] < 245]
+    require(bubble and button, f"Expected the outgoing bubble and vertical toolbar in {path}")
+    gap = min(button) - max(bubble)
+    require(10 <= gap <= 14, f"Expected a gap of about 12 pt, found {gap} in {path}")
+    print(f"Outgoing bubble to toolbar gap: {gap} pt ({path.name}).")
+
+
 def verify_detail_soft_edge_video(path):
     from verify_selection_video import WIDTH, frames
 
@@ -447,6 +458,7 @@ def main():
     parser.add_argument("--native-overlay", action="store_true", help="Also test UIKit edge gestures")
     parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
     parser.add_argument("--home-soft-edge-screenshot", type=Path, help="Check the dark-mode Home title overlap screenshot")
+    parser.add_argument("--bubble-toolbar-screenshots", nargs="+", type=Path, help="Check the light-mode gap beside the toolbar")
     parser.add_argument("--detail-soft-edge-video", type=Path, help="Check the light-mode detail title during scrolling")
     parser.add_argument("--separator-screenshots", nargs=2, type=Path, metavar=("HOME", "CHAT"),
                         help="Compare landscape list separators with the tiled sidebar open")
@@ -461,6 +473,8 @@ def main():
         verify_soft_edge_screenshot(args.soft_edge_screenshot)
     if args.home_soft_edge_screenshot:
         verify_soft_edge_screenshot(args.home_soft_edge_screenshot, home=True)
+    for screenshot in args.bubble_toolbar_screenshots or []:
+        verify_bubble_toolbar_gap(screenshot)
     if args.detail_soft_edge_video:
         verify_detail_soft_edge_video(args.detail_soft_edge_video)
     if args.separator_screenshots:

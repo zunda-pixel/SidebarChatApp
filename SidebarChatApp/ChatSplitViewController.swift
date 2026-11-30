@@ -363,6 +363,7 @@ final class ChatSplitViewController: UIViewController {
     private func updateColumnGeometry() {
         let listWidth = fullWidth * listFraction
         let toolbarInset = view.safeAreaInsets.right
+        messages.setVerticalToolbarVisible(toolbarInset > 0 && tabBarController?.sidebar.isAvailable == true)
         // In the list-only layout the row already ends at the toolbar inset.
         list.separatorsReachTrailingEdge = !conversationIsSelected && toolbarInset > 0
         let detailWidth = splitDetailWidth

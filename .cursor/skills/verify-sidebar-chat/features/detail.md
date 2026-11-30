@@ -22,6 +22,10 @@ On the open iPhone Duo in landscape-left, close the sidebar, select the first co
 
 On the inner iPhone Duo display in landscape-left, use light appearance and default text size. Close the sidebar, select sample chat 5, and leave the detail at its initial scroll position. Record with `sim-use record-video --fps 60 --scale 1`. In the detail pane, run `sim-use swipe --from 575,520 --to 575,112 --duration 2`. Review the recording while the outgoing blue bubble passes behind the title. Its background and text should remain visible through the soft effect, and the title should stay legible. Run `python3 tests/verify.py --detail-soft-edge-video detail-scroll.mp4` and keep the recording as evidence.
 
+### Outgoing bubble spacing beside the toolbar
+
+On the inner iPhone Duo display in landscape-left, use light appearance and default text size. Close the sidebar and select sample chat 5. Capture the settled split view with `sim-use screenshot --output split.png`. Tap the size button at `903,148`, wait for expansion to settle and capture `expanded.png`. Run `python3 tests/verify.py --bubble-toolbar-screenshots split.png expanded.png`. In both screenshots the outgoing bubble should end at the trailing safe-area edge, about 12 pt from the left edge of the button. Keep both screenshots.
+
 ### Message text during expansion and restoration
 
 Use light appearance, default text size and Slow Animations on the inner iPhone Duo display in landscape-left. Close the sidebar, select sample chat 5 and wait until all six messages are visible. Record with `sim-use record-video --fps 60 --scale 1`. Tap the size button at `903,148`, wait six seconds, tap the same point to restore and wait six seconds before stopping. Run `python3 -B tests/verify_message_resize_video.py resize.mp4` on the raw capture. Long messages and their backgrounds should widen progressively during expansion, with the text reflowing before the pane settles. During restoration, the backgrounds should contract progressively and the text should reflow while the pane is still moving. Keep the recording and note the first failing timestamp if the check reports clipping.

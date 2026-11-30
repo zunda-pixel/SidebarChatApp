@@ -11,6 +11,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var conversation: String?
     private var messages: [Message] = []
     private var maximumBubbleWidth: CGFloat = 0
+    private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private var bubbleDisplayLink: CADisplayLink?
     private let messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { cell, _, message in
         cell.configure(text: message.text, isOutgoing: message.isOutgoing)
@@ -22,8 +23,18 @@ final class ChatMessagesViewController: UICollectionViewController {
         let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = 8
-        section.contentInsets = .init(top: 16, leading: Self.horizontalInset, bottom: 16, trailing: Self.horizontalInset)
+        section.contentInsets = .init(top: 16, leading: Self.horizontalInset, bottom: 16, trailing: 0)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout(section: section))
+    }
+
+    func setVerticalToolbarVisible(_ visible: Bool) {
+        let inset = visible ? 0 : Self.horizontalInset
+        guard inset != trailingBubbleInset else { return }
+        trailingBubbleInset = inset
+        guard isViewLoaded else { return }
+        for case let cell as ChatMessageCell in collectionView.visibleCells {
+            cell.setTrailingBubbleInset(inset)
+        }
     }
 
     private func bubbleWidthLimit(for paneWidth: CGFloat) -> CGFloat {
@@ -129,6 +140,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: messages[indexPath.item])
         cell.setMaximumBubbleWidth(maximumBubbleWidth)
+        cell.setTrailingBubbleInset(trailingBubbleInset)
         return cell
     }
 }
@@ -187,6 +199,10 @@ private final class ChatMessageCell: UICollectionViewCell {
         ])
 
         messageLabel.isAccessibilityElement = true
+    }
+
+    func setTrailingBubbleInset(_ inset: CGFloat) {
+        outgoingAlignment.constant = -inset
     }
 
     func setMaximumBubbleWidth(_ width: CGFloat) {
