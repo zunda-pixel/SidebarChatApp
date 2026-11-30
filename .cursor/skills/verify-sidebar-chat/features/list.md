@@ -40,7 +40,7 @@ On the physical iPhone Duo, select a conversation and swipe inward from the very
 
 ### Tab bar on the inner display
 
-Open the Duo simulator with `sim-use ios fold open`, rotate to portrait, and relaunch the app on Home. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --settle 3` to check both bottom tabs, the centered Home title, conversation selection and deselection, and sidebar availability after rotating to landscape and back.
+Open the Duo simulator with `sim-use ios fold open`, rotate to portrait, and relaunch the app on Home. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --settle 3` to check both bottom tabs, the Home navigation title and sidebar button alignment, conversation selection and deselection, and sidebar availability after rotating to landscape and back.
 
 ## Gotchas
 

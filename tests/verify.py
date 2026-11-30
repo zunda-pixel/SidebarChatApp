@@ -181,20 +181,15 @@ class Journey:
             return self.element(entries, CHAT, "StaticText")
 
         def initial_home(entries):
-            self.element(entries, "ホーム", "StaticText")
+            self.element(entries, "ホーム", "Heading")
             return self.element(entries, "チャット", "RadioButton")
 
         self.tap(self.wait("portrait-initial-home", initial_home))
-        list_row = self.wait("portrait-bottom-tab", bottom_tab)
+        self.wait("portrait-bottom-tab", bottom_tab)
         self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "ホーム")))
 
         def home_screen(entries):
-            title = self.element(entries, "ホーム", "StaticText")
-            tab = self.element(entries, "ホーム", "RadioButton")
-            center_x = title["x"] + title["width"] / 2
-            center_y = title["y"] + title["height"] / 2
-            require(abs(center_x - list_row["width"] / 2) <= 8 and abs(center_y - tab["y"] / 2) <= 40,
-                    "The Home title must be centered above the tab bar")
+            self.element(entries, "ホーム", "Heading")
             require(not any(item.get("label") == "会話一覧" for item in entries),
                     "The Home tab must replace the conversation list")
             return self.element(entries, "チャット")
@@ -213,8 +208,11 @@ class Journey:
             raise RuntimeError("Expected a sidebar control in landscape")
 
         label, frame = self.wait("landscape-sidebar-button", sidebar_button)
-        if label == "Toggle sidebar":
+        if label == "Hide Sidebar":
             self.tap(frame)
+        chat_button = self.wait("landscape-chat-sidebar-closed",
+                                lambda entries: self.element(entries, "Toggle sidebar", "Button"))
+        self.tap(chat_button)
 
         def sidebar_tabs(entries):
             self.element(entries, "Hide Sidebar", "Button")
@@ -233,9 +231,10 @@ class Journey:
             self.tap(frame)
 
         def home_sidebar_button(entries):
-            self.element(entries, "ホーム", "StaticText")
+            self.element(entries, "ホーム", "Heading")
             button = self.element(entries, "Toggle sidebar", "Button")
-            require(button["x"] < 50 and button["y"] < 80, "Show the only Home sidebar button at the top left")
+            require(abs(button["x"] - chat_button["x"]) <= 2 and abs(button["y"] - chat_button["y"]) <= 2,
+                    "Align the Home sidebar button with the Chat sidebar button")
             return button
 
         self.tap(self.wait("landscape-home-sidebar-closed", home_sidebar_button))

@@ -50,6 +50,7 @@ final class ConversationTabBarController: UITabBarController {
 
 private final class HomeViewController: UIViewController, UITabBarController.Sidebar.Delegate {
     private let sidebarBar = UINavigationBar()
+    private lazy var navigationBarTop = sidebarBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
 
     private lazy var sidebarButtonGroup: UIBarButtonItemGroup = {
         let item = tabBarController.flatMap(sidebarToggleBarButtonItemGroup(for:))?.barButtonItems.first
@@ -69,6 +70,7 @@ private final class HomeViewController: UIViewController, UITabBarController.Sid
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         navigationItem.style = .editor
+        navigationItem.title = "ホーム"
         let appearance = UINavigationBarAppearance()
         appearance.configureWithTransparentBackground()
         sidebarBar.standardAppearance = appearance
@@ -78,20 +80,9 @@ private final class HomeViewController: UIViewController, UITabBarController.Sid
         NSLayoutConstraint.activate([
             sidebarBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             sidebarBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            sidebarBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+            navigationBarTop
         ])
 
-        let title = UILabel()
-        title.text = "ホーム"
-        title.font = .preferredFont(forTextStyle: .body)
-        title.adjustsFontForContentSizeCategory = true
-        title.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(title)
-        let safeArea = view.safeAreaLayoutGuide
-        NSLayoutConstraint.activate([
-            title.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
-            title.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
-        ])
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -122,7 +113,8 @@ private final class HomeViewController: UIViewController, UITabBarController.Sid
     private func updateSidebarButton() {
         guard let sidebar = tabBarController?.sidebar else { return }
         let group = sidebar.isAvailable && sidebar.isHidden ? sidebarButtonGroup : nil
-        sidebarBar.isHidden = group == nil
+        // Match the editor navigation bar's top spacing in the sidebar layout.
+        navigationBarTop.constant = sidebar.isAvailable ? 24 : 0
         if navigationItem.leadingItemGroups.first !== group {
             navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
