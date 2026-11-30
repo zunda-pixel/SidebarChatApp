@@ -68,14 +68,24 @@ def divider_x(frame, edge):
     return x if contrast(x) >= 57 else None
 
 
-def verify(path, row=None):
+def verify(path, row=None, interrupted=False):
     measured = []
+    widest_sidebar = 0
     for index, frame in enumerate(frames(path)):
+        if interrupted:
+            # The light tiled sidebar is blue-gray below its controls.
+            y = 450
+            for x in range(4, WIDTH // 3):
+                pixel = (y * WIDTH + x) * 3
+                if frame[pixel] < 244 and frame[pixel + 2] - frame[pixel] >= 4:
+                    widest_sidebar = max(widest_sidebar, x + 1)
         edge = list_edge(frame, row)
         if edge is not None:
             measured.append((index, edge, divider_x(frame, edge), *measure(frame, edge)))
     if not measured:
         raise ValueError("No highlighted target row found in the recording")
+    if interrupted and not 0 < widest_sidebar < round(WIDTH * 280 / 951) - 5:
+        raise ValueError("The recording must show the tiled sidebar reversing before fully opening")
     _, final_edge, final_divider, final_title, final_preview = measured[-1]
     if final_divider is None or not final_title or not final_preview:
         raise ValueError("The final detail must show the divider, title and preview")
@@ -176,11 +186,12 @@ if __name__ == "__main__":
     parser.add_argument("--deselection", action="store_true", help="check the outgoing detail title")
     parser.add_argument("--row", type=int, choices=range(1, 11), metavar="1–10",
                         help="selected row to track in the opening recording")
+    parser.add_argument("--interrupted", action="store_true", help="require the tiled sidebar to reverse in flight")
     args = parser.parse_args()
     try:
         if args.deselection:
             verify_deselection(args.video)
         else:
-            verify(args.video, args.row)
+            verify(args.video, args.row, interrupted=args.interrupted)
     except ValueError as error:
         raise SystemExit(str(error)) from error

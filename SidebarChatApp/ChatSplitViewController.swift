@@ -285,16 +285,6 @@ final class ChatSplitViewController: UIViewController {
             }
             stopOpeningTitleAlignment()
             updateNavigationTitles()
-            if !sidebar.isHidden, pendingConversation != nil {
-                // Let UIKit finish the tiled transition before starting the next slide.
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, sidebarTransition == nil, !sidebar.isHidden,
-                          let title = pendingConversation else { return }
-                    pendingConversation = nil
-                    view.layoutIfNeeded()
-                    selectConversation(title)
-                }
-            }
         }
     }
 
@@ -432,8 +422,10 @@ final class ChatSplitViewController: UIViewController {
     private func selectConversation(_ title: String) {
         if let sidebar = tabBarController?.sidebar,
            sidebarTransition != nil, !sidebar.isHidden, sidebar.preferredLayout == .tile {
-            pendingConversation = title
-            return
+            // Resolve the list-only geometry before UIKit reverses the sidebar.
+            detailTitle = nil
+            updateColumnGeometry()
+            view.layoutIfNeeded()
         }
         // Lay out the native title while the already-sized detail column is still offscreen.
         detailTitle = title

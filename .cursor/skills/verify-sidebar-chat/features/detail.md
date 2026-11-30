@@ -46,7 +46,14 @@ The check follows the title through the vertical toolbar to the screen edge and 
 
 ### Rapid reselection
 
-With the same simulator settings, select sample chat 1 and let it settle. Record at 60 fps. Tap the selected row at `150,105`, wait about 2.7 seconds, then tap the list at `430,320` while the tiled sidebar is still settling. Keep recording for six seconds. Use the final heading to determine the row selected during the transition. Clip the recording to the second opening and run `python3 tests/verify_selection_video.py --row 7 opening.mp4`, substituting the actual row number. The full title must be visible as soon as it fits left of the clock. Keep the complete recording and the timestamps of any clipped frames.
+Use the inner display in landscape-left with light appearance, default text size and Slow Animations off. Select sample chat 1 and let it settle. Record at 60 fps and send the two taps in one batch.
+
+```sh
+sim-use ios batch --device "$SIM_USE_DEVICE" --step 'tap --point 150,105' --step 'sleep 0.12' --step 'tap --point 430,320'
+python3 tests/verify_selection_video.py --interrupted --row 7 reversal.mp4
+```
+
+Keep recording for two seconds after the batch. Use the final heading to determine the selected row and substitute its number in the check. The tiled sidebar must reverse before reaching its fully open width, and the full title must be visible as soon as it fits left of the clock. Keep the complete recording and the timestamps of any clipped frames.
 
 ## Gotchas
 
