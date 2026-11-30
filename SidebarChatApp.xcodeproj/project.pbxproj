@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		13D81308783115C4818D8227 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE5F2B9D2B0D8BBF00ADC297 /* AppDelegate.swift */; };
 		F9A2B668D3B4BF22328BBE7B /* ChatSplitViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF445A9355C774F62D7631 /* ChatSplitViewController.swift */; };
+		4B73781A3068431D960952C4 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03510A477C9E4A45ACE7704E /* HomeViewController.swift */; };
 		A4D80B3E161748F6B7CAF005 /* UIKitCorePrivate in Frameworks */ = {isa = PBXBuildFile; productRef = A4D80B3E161748F6B7CAF004 /* UIKitCorePrivate */; };
 /* End PBXBuildFile section */
 
@@ -16,6 +17,7 @@
 		0A53374BA79C68538004992A /* SidebarChatApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SidebarChatApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5DE037DDB9134AA4E1955A36 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		86FF445A9355C774F62D7631 /* ChatSplitViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSplitViewController.swift; sourceTree = "<group>"; };
+		03510A477C9E4A45ACE7704E /* HomeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewController.swift; sourceTree = "<group>"; };
 		EE5F2B9D2B0D8BBF00ADC297 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -36,6 +38,7 @@
 			children = (
 				EE5F2B9D2B0D8BBF00ADC297 /* AppDelegate.swift */,
 				86FF445A9355C774F62D7631 /* ChatSplitViewController.swift */,
+				03510A477C9E4A45ACE7704E /* HomeViewController.swift */,
 				5DE037DDB9134AA4E1955A36 /* Info.plist */,
 			);
 			path = SidebarChatApp;
@@ -119,6 +122,7 @@
 			files = (
 				13D81308783115C4818D8227 /* AppDelegate.swift in Sources */,
 				F9A2B668D3B4BF22328BBE7B /* ChatSplitViewController.swift in Sources */,
+				4B73781A3068431D960952C4 /* HomeViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
