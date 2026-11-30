@@ -34,7 +34,7 @@ wait "$recording"
 python3 tests/verify_selection_video.py "$output/selection.mp4"
 ```
 
-The check requires FFmpeg. It compares visible intermediate frames with the settled frame, using the selected row edge as the divider reference. It checks title width and leftward motion once the title fits onscreen, and compares the preview's vertical position and horizontal offset from the divider. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output.
+The check requires FFmpeg. It compares visible intermediate frames with the settled frame. It locates the vertical divider above the rows, verifies that it follows the selected row edge, and checks that the title keeps the same gap once the title fits onscreen. It uses the selected row edge for frames where video compression obscures the thin line. It also checks title width and leftward motion, and compares the preview's vertical position and offset from the selected row edge. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output.
 
 With sample chat 5 still selected and the sidebar closed, start a second 60 fps recording using the same command with `deselection.mp4` as the output. Run `sim-use tap --point 150,320` to tap the selected fifth row, wait six seconds and stop recording.
 

@@ -27,13 +27,13 @@ def frames(path):
 
 
 def list_edge(frame):
-    # The tinted fifth row reaches the divider. Sample below the row's text.
-    y = 269
-    for x in range(WIDTH - 1, WIDTH // 3, -1):
-        index = (y * WIDTH + x) * 3
-        red, green, blue = frame[index:index + 3]
-        if blue - red >= 16 and green - red >= 8:
-            return x + 1
+    # Sample below the text of the first or fifth row.
+    for y in (99, 269):
+        for x in range(WIDTH - 1, WIDTH // 3, -1):
+            index = (y * WIDTH + x) * 3
+            red, green, blue = frame[index:index + 3]
+            if blue - red >= 16 and green - red >= 8:
+                return x + 1
     return None
 
 
@@ -56,23 +56,35 @@ def measure(frame, edge):
     return title, preview
 
 
+def divider_x(frame, edge):
+    # Find the vertical divider near the selected row's trailing edge,
+    # above the navigation title and the rows.
+    def contrast(x):
+        return sum(frame[(y * WIDTH + x - 3) * 3] - frame[(y * WIDTH + x) * 3]
+                   for y in range(5, 24))
+
+    x = max(range(edge - 3, min(edge + 8, WIDTH - 1)), key=contrast)
+    return x if contrast(x) >= 57 else None
+
+
 def verify(path):
     measured = []
     for index, frame in enumerate(frames(path)):
         edge = list_edge(frame)
         if edge is not None:
-            measured.append((index, edge, *measure(frame, edge)))
+            measured.append((index, edge, divider_x(frame, edge), *measure(frame, edge)))
     if not measured:
-        raise ValueError("No highlighted fifth row found in the recording")
-    _, final_edge, final_title, final_preview = measured[-1]
-    if not final_title or not final_preview:
-        raise ValueError("The final detail must show both title and preview")
+        raise ValueError("No highlighted first or fifth row found in the recording")
+    _, final_edge, final_divider, final_title, final_preview = measured[-1]
+    if final_divider is None or not final_title or not final_preview:
+        raise ValueError("The final detail must show the divider, title and preview")
 
     title_checks = 0
+    divider_checks = 0
     preview_checks = 0
     errors = []
     previous_title_x = WIDTH
-    for index, edge, title, preview in measured:
+    for index, edge, divider, title, preview in measured:
         if edge <= final_edge + 6:
             continue
         timestamp = f"{index / FPS:.2f}s"
@@ -81,6 +93,16 @@ def verify(path):
             if not title or abs((title[1] - title[0]) - (final_title[1] - final_title[0])) > 6:
                 errors.append(f"{timestamp}: the title is clipped")
             else:
+                # The thin separator can disappear into video compression on a
+                # subpixel frame. Its layout edge is also marked by the row tint.
+                reference = edge
+                if divider is not None:
+                    divider_checks += 1
+                    if abs(divider - edge) > 3:
+                        errors.append(f"{timestamp}: the divider is detached from the list")
+                    reference = divider
+                if abs(title[0] - reference - (final_title[0] - final_divider)) > 3:
+                    errors.append(f"{timestamp}: the title changes spacing from the divider")
                 if title[0] > previous_title_x + 3:
                     errors.append(f"{timestamp}: the title moves back to the right")
                 previous_title_x = title[0]
@@ -92,11 +114,11 @@ def verify(path):
                 errors.append(f"{timestamp}: the visible preview width changes")
             if preview and any(abs(preview[i] - final_preview[i]) > 3 for i in (2, 3)):
                 errors.append(f"{timestamp}: the preview moves vertically")
-    if not title_checks or not preview_checks:
+    if not title_checks or not preview_checks or not divider_checks:
         errors.append("Too few intermediate frames. Record at 60 fps with Slow Animations enabled.")
     if errors:
         raise ValueError("\n".join(errors))
-    print(f"Selection slide passed ({title_checks} title and {preview_checks} preview frames).")
+    print(f"Selection slide passed ({title_checks} title, {divider_checks} divider and {preview_checks} preview frames).")
 
 
 def verify_deselection(path):
