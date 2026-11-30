@@ -236,7 +236,9 @@ class Journey:
             self.run("ios", "fold", "half")
             state = lambda entries: folded(entries, start_expanded)
             self.tap(self.wait(f"folded-{start_expanded}", state))
-            self.wait(f"folded-after-tap-{start_expanded}", state)
+            self.tap(self.wait(f"folded-after-tap-{start_expanded}",
+                               lambda entries: folded(entries, not start_expanded)))
+            self.wait(f"folded-after-restore-{start_expanded}", state)
             self.run("screenshot", "--output", str(self.output / f"folded-{start_expanded}.png"))
         self.run("ios", "fold", "open")
         self.tap(self.wait("expanded-after-unfold", lambda entries: self.element(entries, restore, "Button")))

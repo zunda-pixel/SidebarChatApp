@@ -300,16 +300,19 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             .midX
         guard hingePosition != position else { return }
         hingePosition = position
-        detailSizeButton.isEnabled = position == nil
         guard conversationIsSelected else { return }
         detailSizeTransition = nil
         messages.finishBubbleResize()
-        separator.isHidden = detailIsExpanded
         updateColumnGeometry()
-        if position == nil || !detailIsExpanded {
-            split.show(.primary)
-        } else {
+        updatePrimaryColumnVisibility()
+    }
+
+    private func updatePrimaryColumnVisibility() {
+        separator.isHidden = detailIsExpanded
+        if hingePosition != nil && detailIsExpanded {
             split.hide(.primary)
+        } else {
+            split.show(.primary)
         }
     }
 
@@ -472,9 +475,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func toggleDetailSize() {
-        guard conversationIsSelected, hingePosition == nil else { return }
+        guard conversationIsSelected else { return }
         stopTitleAlignment()
         let expanded = !detailIsExpanded
+        if hingePosition != nil {
+            setDetailExpanded(expanded)
+            return
+        }
         if !expanded {
             messages.prepareForNarrowerPane(splitDetailWidth)
         }
@@ -507,8 +514,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detailIsExpanded = expanded
         updateColumnGeometry()
         updateDetailSizeButton()
-        if !expanded, hingePosition != nil {
-            split.show(.primary)
+        if hingePosition != nil {
+            updatePrimaryColumnVisibility()
         }
     }
 

@@ -29,6 +29,6 @@ For every user-reported regression, add or extend a check in the same change as 
 | Derive the selected conversation row, outgoing bubble and send button colors from inherited tint at full opacity. Use white text on the selected row and outgoing bubbles. | Chat input assertions and custom-tint screenshot review |
 | Returning from the Home Screen with a conversation selected keeps a previously closed sidebar closed and preserves list width. | Duo foreground restoration check |
 | Open conversations at the newest message, above the composer, in compact and split layouts. Older messages must not flash into view as the pane opens. | Portrait tab bar and detail push assertions, and a frame-by-frame selection recording |
-| On the half-open Duo in landscape, keep split conversations on either side of the hinge and expanded conversations full-width with the list hidden. Restore expansion controls when unfolded. | Folded detail simulator assertions and transition recording |
+| On the half-open Duo in landscape, keep split conversations on either side of the hinge and expanded conversations full-width with the list hidden. Allow switching between split and expanded while half-open. | Folded detail simulator assertions and transition recording |
 
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.
