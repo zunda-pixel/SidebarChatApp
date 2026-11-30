@@ -1,25 +1,45 @@
 import UIKit
 
 final class ConversationTitleCell: UICollectionViewListCell {
+    private static let selectionMargin: CGFloat = 20
+    private static let titlePadding: CGFloat = 16
     lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     let titleLabel = UILabel()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+        contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(
+            top: 0, leading: Self.selectionMargin, bottom: 0, trailing: Self.selectionMargin
+        )
         titleLabel.font = .preferredFont(forTextStyle: .body)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(titleLabel)
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
-            titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            titleLabel.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: Self.titlePadding),
+            titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding),
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
         automaticallyUpdatesBackgroundConfiguration = false
+    }
+
+    func applySelection(_ selected: Bool) {
+        var background = UIBackgroundConfiguration.clear()
+        if selected {
+            background.backgroundColor = nil
+            background.backgroundInsets = NSDirectionalEdgeInsets(
+                top: 0, leading: Self.selectionMargin, bottom: 0, trailing: Self.selectionMargin
+            )
+            background.cornerRadius = 18
+            accessibilityTraits.insert(.selected)
+        } else {
+            accessibilityTraits.remove(.selected)
+        }
+        backgroundConfiguration = background
+        titleLabel.textColor = selected ? .white : .label
     }
 
     override func preferredLayoutAttributesFitting(
@@ -37,8 +57,9 @@ final class ConversationTitleCell: UICollectionViewListCell {
     }
 }
 
-#Preview("Conversation Row", traits: .fixedLayout(width: 320, height: 53)) {
+#Preview("Selected Conversation Row", traits: .fixedLayout(width: 320, height: 53)) {
     let cell = ConversationTitleCell(frame: CGRect(x: 0, y: 0, width: 320, height: 53))
     cell.titleLabel.text = "Sample Chat 1"
+    cell.applySelection(true)
     return cell
 }

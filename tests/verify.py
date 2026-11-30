@@ -284,6 +284,30 @@ class Journey:
         before = self.wait("rows-scrolled", lambda entries: layout(entries, False))
         self.tap(before[2])
         selected = self.wait("rows-selected", lambda entries: layout(entries, True))
+        screenshot = self.output / "rounded-selection.png"
+        self.run("screenshot", "--output", str(screenshot))
+        width, height = 950, 668
+        pixels = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-i", str(screenshot),
+            "-vf", f"scale={width}:{height},format=rgb24",
+            "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+        ], timeout=15)
+        row = selected[2]
+        left = round(row["x"])
+        right = round(row["x"] + row["width"])
+        top = round(row["y"])
+        middle = top + round(row["height"] / 2)
+
+        def tinted(x, y):
+            offset = (y * width + x) * 3
+            red, green, blue = pixels[offset:offset + 3]
+            return blue - red > 75 and blue - green > 30
+
+        require(not tinted(left + 18, middle) and tinted(left + 22, middle)
+                and tinted(right - 22, middle) and not tinted(right - 18, middle),
+                "Inset the selected background by 20 pt on both sides")
+        require(not tinted(left + 22, top + 2) and tinted((left + right) // 2, top + 2),
+                "Round the selected background corners without adding a vertical row gap")
         self.tap(selected[2])
         cleared = self.wait("rows-cleared", lambda entries: layout(entries, False))
         for state, rows in (("selected", selected), ("cleared", cleared)):

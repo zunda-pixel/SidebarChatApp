@@ -141,18 +141,7 @@ final class ChatListViewController: UICollectionViewController {
     }
 
     private func updateSelection(of cell: ConversationTitleCell, at indexPath: IndexPath) {
-        let isSelected = indexPath == selectedRow
-        var background = UIBackgroundConfiguration.clear()
-        if isSelected {
-            background.backgroundColor = nil
-        }
-        cell.backgroundConfiguration = background
-        cell.titleLabel.textColor = isSelected ? .white : .label
-        if isSelected {
-            cell.accessibilityTraits.insert(.selected)
-        } else {
-            cell.accessibilityTraits.remove(.selected)
-        }
+        cell.applySelection(indexPath == selectedRow)
     }
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
