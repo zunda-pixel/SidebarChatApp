@@ -3,6 +3,7 @@ import UIKitCorePrivate
 
 final class ConversationTabBarController: UITabBarController {
     private var dragHighWaterMark: CGFloat?
+    private var rotatingChatPlacement: UITabBarController.Sidebar.Placement?
 
     func beginListDrag(_ scrollView: UIScrollView) {
         dragHighWaterMark = scrollView.contentOffset.y
@@ -49,12 +50,39 @@ final class ConversationTabBarController: UITabBarController {
         return tabs
     }
 
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        let size = view.bounds.size
+    private func placement(for size: CGSize) -> UITabBarController.Sidebar.Placement {
         let usesSidebar = traitCollection.horizontalSizeClass == .regular
             && (traitCollection.userInterfaceIdiom == .pad || size.width > size.height)
-        let placement: UITabBarController.Sidebar.Placement = usesSidebar ? .sidebar : .tabBar
+        return usesSidebar ? .sidebar : .tabBar
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        let target = placement(for: size)
+        guard target != sidebar.preferredPlacement,
+              let chat = selectedViewController as? ChatTabViewController,
+              let updateChat = chat.prepareDetailRotation(to: target, size: size) else { return }
+        // Prepare the new stack before UIKit starts animating its bounds.
+        rotatingChatPlacement = target
+        sidebar.preferredPlacement = target
+        updateChat()
+        if !coordinator.animate(alongsideTransition: { [weak self] _ in
+            if target == .sidebar { self?.sidebar.isHidden = true }
+        }, completion: { [weak self] _ in
+            guard let self, rotatingChatPlacement == target else { return }
+            if target == .sidebar { sidebar.isHidden = true }
+            chat.finishDetailRotation()
+            rotatingChatPlacement = nil
+            view.setNeedsLayout()
+        }) {
+            chat.finishDetailRotation()
+            rotatingChatPlacement = nil
+        }
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        let placement = rotatingChatPlacement ?? placement(for: view.bounds.size)
         if sidebar.preferredPlacement != placement {
             sidebar.preferredPlacement = placement
             (selectedViewController as? ChatTabViewController)?.requestTabPlacementUpdate()

@@ -100,6 +100,23 @@ def verify_bubble_toolbar_gap(path):
     print(f"Outgoing bubble to toolbar gap: {gap} pt ({path.name}).")
 
 
+def verify_detail_rotation_video(path):
+    width, height = 120, 170
+    pixels = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(path),
+        "-vf", f"fps=60,scale={width}:{height},format=rgb24",
+        "-f", "rawvideo", "pipe:1",
+    ], timeout=30)
+    frame_bytes = width * height * 3
+    require(len(pixels) >= frame_bytes * 60, "Record both rotations with the conversation open")
+    for index, offset in enumerate(range(0, len(pixels), frame_bytes)):
+        frame = pixels[offset:offset + frame_bytes]
+        blue = sum(b - r > 60 and b - g > 20 and g > 80
+                   for r, g, b in zip(frame[::3], frame[1::3], frame[2::3]))
+        require(blue >= width * height // 100,
+                f"Outgoing bubbles disappear near {index / 60:.2f}s during detail rotation")
+
+
 def verify_detail_soft_edge_video(path):
     from verify_selection_video import WIDTH, frames
 
@@ -857,8 +874,13 @@ class Journey:
         label, frame = self.wait("landscape-sidebar-button", sidebar_button)
         if label == "Hide Sidebar":
             self.tap(frame)
-        chat_button = self.wait("landscape-chat-sidebar-closed",
-                                lambda entries: self.element(entries, "Toggle sidebar", "Button"))
+        def settled_sidebar_button(entries):
+            button = self.element(entries, "Toggle sidebar", "Button")
+            require(abs(button["width"] - 40) <= 1 and abs(button["height"] - 40) <= 1,
+                    "Wait for the sidebar control to finish resizing before tapping it")
+            return button
+
+        chat_button = self.wait("landscape-chat-sidebar-closed", settled_sidebar_button)
         self.tap(chat_button)
 
         def sidebar_tabs(entries):
@@ -1051,6 +1073,7 @@ def main():
     parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
     parser.add_argument("--home-soft-edge-screenshot", type=Path, help="Check the dark-mode Home title overlap screenshot")
     parser.add_argument("--bubble-toolbar-screenshots", nargs="+", type=Path, help="Check the light-mode gap beside the toolbar")
+    parser.add_argument("--detail-rotation-video", type=Path, help="Check for blank frames in an open conversation rotation")
     parser.add_argument("--detail-soft-edge-video", type=Path, help="Check the light-mode detail title during scrolling")
     parser.add_argument("--separator-screenshots", nargs=2, type=Path, metavar=("HOME", "CHAT"),
                         help="Compare landscape list separators with the tiled sidebar open")
@@ -1076,6 +1099,8 @@ def main():
         verify_soft_edge_screenshot(args.home_soft_edge_screenshot, home=True)
     for screenshot in args.bubble_toolbar_screenshots or []:
         verify_bubble_toolbar_gap(screenshot)
+    if args.detail_rotation_video:
+        verify_detail_rotation_video(args.detail_rotation_video)
     if args.detail_soft_edge_video:
         verify_detail_soft_edge_video(args.detail_soft_edge_video)
     if args.separator_screenshots:

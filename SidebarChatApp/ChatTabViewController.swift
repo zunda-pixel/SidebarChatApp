@@ -104,34 +104,76 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         }
         guard !placementUpdatePending else { return }
 
-        let conversation = usesCompactStack
+        applyTabPlacement(compact, conversation: currentConversation, scrollPosition: currentScrollPosition)
+    }
+
+    private var currentConversation: String? {
+        usesCompactStack
             ? (viewControllers.contains(compactDetailPane) ? compactDetailPane.title : nil)
             : chat.selectedConversation
-        let scrollPosition = usesCompactStack ? compactMessages.scrollPosition() : chat.messageScrollPosition
+    }
+
+    private var currentScrollPosition: ChatMessagesViewController.ScrollPosition? {
+        usesCompactStack ? compactMessages.scrollPosition() : chat.messageScrollPosition
+    }
+
+    func prepareDetailRotation(to placement: UITabBarController.Sidebar.Placement, size: CGSize) -> (() -> Void)? {
+        let compact = placement == .tabBar
+        guard compact != usesCompactStack, let conversation = currentConversation else { return nil }
+        let position = currentScrollPosition
+        return { [weak self] in
+            self?.applyTabPlacement(compact, conversation: conversation, scrollPosition: position, destinationSize: size)
+        }
+    }
+
+    private func applyTabPlacement(
+        _ compact: Bool, conversation: String?, scrollPosition: ChatMessagesViewController.ScrollPosition?,
+        destinationSize: CGSize? = nil
+    ) {
+        guard compact != usesCompactStack, let sidebar = tabBarController?.sidebar else { return }
         usesCompactStack = compact
         if compact {
             compactList.setSearchText(chat.searchText)
-            chat.restoreConversation(nil)
+            if destinationSize == nil { chat.restoreConversation(nil) }
             if let conversation {
                 configureCompactConversation(conversation)
                 compactMessages.restoreScrollPosition(scrollPosition)
+                prepareDestination(compactDetailPane, size: destinationSize)
                 setViewControllers([compactListPane, compactDetailPane], animated: false)
             } else {
                 setViewControllers([compactListPane], animated: false)
             }
         } else {
             chat.setSearchText(compactList.searchText)
-            compactMessages.showConversation(nil)
+            if destinationSize == nil { compactMessages.showConversation(nil) }
             chat.restoreConversation(conversation, scrollPosition: scrollPosition)
+            prepareDestination(chat, size: destinationSize)
             setViewControllers([chat], animated: false)
             tabBarController?.setTabBarHidden(false, animated: false)
             sidebar.preferredLayout = conversation == nil ? .tile : .overlap
             if conversation != nil {
                 sidebar.isHidden = true
-                chat.refreshRestoredDetailToolbar()
+                if destinationSize == nil { chat.refreshRestoredDetailToolbar() }
             }
         }
         setNeedsUpdateOfVerticalBarConfiguration()
+    }
+
+    func finishDetailRotation() {
+        // Keep the outgoing messages available for the duration of the rotation.
+        if usesCompactStack {
+            chat.restoreConversation(nil)
+        } else {
+            compactMessages.showConversation(nil)
+            chat.refreshRestoredDetailToolbar()
+        }
+    }
+
+    private func prepareDestination(_ controller: UIViewController, size: CGSize?) {
+        guard let size else { return }
+        controller.view.frame.size = size
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
     }
 
     private func configureCompactConversation(_ title: String) {
