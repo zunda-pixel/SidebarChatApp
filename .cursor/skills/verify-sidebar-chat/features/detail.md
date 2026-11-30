@@ -42,7 +42,7 @@ With sample chat 5 still selected and the sidebar closed, start a second 60 fps 
 python3 tests/verify_selection_video.py --deselection "$output/deselection.mp4"
 ```
 
-The check follows the title as it moves right, requires it to reach the trailing content edge before disappearing, and looks for new text in the vertical toolbar. Keep the recording and the timestamp printed by the check. When the check fails, review the frame at the reported timestamp.
+The check follows the title through the vertical toolbar to the screen edge and requires it to stay absent once the transition settles. In the recording, inspect the frames where the moving title passes behind the clock. The title should continue moving on both sides of the clock, and the digits should remain legible. Keep the recording and the timestamp printed by the check. When the check fails, review the frame at the reported timestamp.
 
 ## Gotchas
 

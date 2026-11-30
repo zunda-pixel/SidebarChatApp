@@ -83,6 +83,7 @@ final class ChatSplitViewController: UIViewController {
     private var detailSizeTransition: UUID?
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+    private lazy var listTrailing = list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor)
     private let listFraction: CGFloat = 0.42
     private lazy var detailSizeButton = UIBarButtonItem(
         image: nil,
@@ -103,6 +104,7 @@ final class ChatSplitViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.clipsToBounds = true
+        listColumn.view.backgroundColor = conversationPaneBackground
         listColumn.navigationItem.title = listTitle
         listColumn.navigationItem.style = .editor
         detail.navigationItem.style = .editor
@@ -134,18 +136,9 @@ final class ChatSplitViewController: UIViewController {
         split.setViewController(secondary, for: .secondary)
 
         addChild(split)
-        // Clip outgoing panes at the content edge beside the vertical toolbar.
-        let splitViewport = UIView()
-        splitViewport.clipsToBounds = true
-        splitViewport.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(splitViewport)
         split.view.translatesAutoresizingMaskIntoConstraints = false
-        splitViewport.addSubview(split.view)
+        view.addSubview(split.view)
         NSLayoutConstraint.activate([
-            splitViewport.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            splitViewport.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            splitViewport.topAnchor.constraint(equalTo: view.topAnchor),
-            splitViewport.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             splitLeading,
             splitTrailing,
             split.view.topAnchor.constraint(equalTo: view.topAnchor),
@@ -157,7 +150,7 @@ final class ChatSplitViewController: UIViewController {
         listColumn.view.addSubview(list.view)
         NSLayoutConstraint.activate([
             list.view.leadingAnchor.constraint(equalTo: listColumn.view.leadingAnchor),
-            list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor),
+            listTrailing,
             list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
             list.view.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
@@ -362,12 +355,17 @@ final class ChatSplitViewController: UIViewController {
         let listWidth = fullWidth * listFraction
         let toolbarInset = view.safeAreaInsets.right
         let detailWidth = max(0, fullWidth - listWidth - toolbarInset)
-        // In the list-only state, keep the detail column at its settled width beyond the viewport.
+        // Keep the settled detail column beyond the screen while reserving space beside the list.
         if split.minimumSecondaryColumnWidth != detailWidth {
             split.minimumSecondaryColumnWidth = detailWidth
         }
-        let trailing = conversationIsSelected ? 0 : detailWidth
-        let primary = conversationIsSelected ? listWidth : max(0, view.bounds.width - toolbarInset)
+        let outgoingInset = !conversationIsSelected && detailTitle != nil ? toolbarInset : 0
+        let trailing = conversationIsSelected ? 0 : detailWidth + outgoingInset
+        let primary = conversationIsSelected ? listWidth : max(0, view.bounds.width - toolbarInset + outgoingInset)
+        let listInset = -outgoingInset
+        if listTrailing.constant != listInset {
+            listTrailing.constant = listInset
+        }
         if splitTrailing.constant != trailing {
             splitTrailing.constant = trailing
         }
@@ -507,6 +505,7 @@ final class ChatSplitViewController: UIViewController {
         detail.navigationItem.title = nil
         detailPreview.isHidden = true
         separator.isHidden = true
+        updateColumnGeometry()
     }
 
     private func configureDetail() {
