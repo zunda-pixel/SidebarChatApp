@@ -903,19 +903,19 @@ private func positionBottomInput(
 extension UIScrollView {
     func reserveBottomSpace(for bar: UIView?) {
         let systemInset = adjustedContentInset.bottom - contentInset.bottom
-        let overlap = if let bar, !bar.isHidden, bar.window != nil {
-            bottomOverlap(with: convert(bar.bounds, from: bar))
-        } else {
-            CGFloat.zero
+        var overlap: CGFloat = 0
+        if let bar, !bar.isHidden, let host = superview, bar.window != nil {
+            // The viewport frame stays fixed as the scroll view's bounds origin moves.
+            let barFrame = host.convert(bar.bounds, from: bar)
+            if frame.intersects(barFrame) {
+                overlap = frame.maxY - barFrame.minY
+            }
         }
         let bottomInset = max(0, safeAreaInsets.bottom - systemInset, overlap - systemInset)
-        if contentInset.bottom != bottomInset {
+        let halfPixel = 0.5 / max(1, traitCollection.displayScale)
+        if abs(contentInset.bottom - bottomInset) >= halfPixel {
             contentInset.bottom = bottomInset
         }
-    }
-
-    private func bottomOverlap(with barFrame: CGRect) -> CGFloat {
-        bounds.intersects(barFrame) ? bounds.maxY - barFrame.minY : 0
     }
 }
 
