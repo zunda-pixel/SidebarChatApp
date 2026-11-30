@@ -225,6 +225,21 @@ class Journey:
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.wait("portrait-bottom-tab-restored", bottom_tab)
+        self.tap(self.wait("portrait-home-before-rotation", lambda entries: self.element(entries, "ホーム", "RadioButton")))
+        self.run("ios", "rotate", "landscape-left")
+        time.sleep(self.settle)
+        label, frame = self.wait("landscape-home-sidebar-control", sidebar_button)
+        if label == "Hide Sidebar":
+            self.tap(frame)
+
+        def home_sidebar_button(entries):
+            self.element(entries, "ホーム", "StaticText")
+            leading = [item for item in entries if item["frame"]["x"] < 50 and item["frame"]["y"] < 80]
+            return self.element(leading, "Toggle sidebar", "Button")
+
+        self.tap(self.wait("landscape-home-sidebar-closed", home_sidebar_button))
+        self.wait("landscape-home-sidebar-open", lambda entries: self.element(entries, "Hide Sidebar", "Button"))
+
 
     def exercise(self, native_overlay=False):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))

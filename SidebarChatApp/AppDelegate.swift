@@ -1,4 +1,5 @@
 import UIKit
+import UIKitCorePrivate
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -17,21 +18,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         tabs.mode = .tabSidebar
         tabs.tabs = [
             UITab(title: "ホーム", image: UIImage(systemName: "house"), identifier: "home") { _ in
-                let home = UIViewController()
-                home.view.backgroundColor = .systemBackground
-
-                let title = UILabel()
-                title.text = "ホーム"
-                title.font = .preferredFont(forTextStyle: .body)
-                title.adjustsFontForContentSizeCategory = true
-                title.translatesAutoresizingMaskIntoConstraints = false
-                home.view.addSubview(title)
-                let safeArea = home.view.safeAreaLayoutGuide
-                NSLayoutConstraint.activate([
-                    title.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
-                    title.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
-                ])
-                return home
+                UINavigationController(rootViewController: HomeViewController())
             },
             UITab(title: "チャット", image: UIImage(systemName: "bubble.left"), identifier: "chat") { _ in
                 ChatSplitViewController()
@@ -56,6 +43,74 @@ final class ConversationTabBarController: UITabBarController {
         if sidebar.preferredPlacement != placement {
             sidebar.preferredPlacement = placement
             mode = usesBottomTabBar ? .tabBar : .tabSidebar
+        }
+    }
+}
+
+
+private final class HomeViewController: UIViewController, UITabBarController.Sidebar.Delegate {
+    private lazy var sidebarButtonGroup: UIBarButtonItemGroup = {
+        let item = tabBarController.flatMap(sidebarToggleBarButtonItemGroup(for:))?.barButtonItems.first
+        let button = UIBarButtonItem(
+            image: item?.image ?? UIImage(systemName: "sidebar.left"),
+            primaryAction: UIAction { [weak self] _ in
+                guard let sidebar = self?.tabBarController?.sidebar, sidebar.isAvailable else { return }
+                sidebar.preferredLayout = .tile
+                sidebar.isHidden = false
+            }
+        )
+        button.accessibilityLabel = item?.accessibilityLabel ?? "Toggle sidebar"
+        return UIBarButtonItemGroup(barButtonItems: [button], representativeItem: nil)
+    }()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        navigationItem.style = .editor
+        view.backgroundColor = .systemBackground
+
+        let title = UILabel()
+        title.text = "ホーム"
+        title.font = .preferredFont(forTextStyle: .body)
+        title.adjustsFontForContentSizeCategory = true
+        title.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(title)
+        let safeArea = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            title.centerXAnchor.constraint(equalTo: safeArea.centerXAnchor),
+            title.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
+        ])
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        tabBarController?.sidebar.delegate = self
+        updateSidebarButton()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateSidebarButton()
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController,
+        sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
+        animator: any UITabBarController.Sidebar.Animating
+    ) {
+        animator.addAnimations { [weak self] in self?.updateSidebarButton() }
+    }
+
+    func tabBarController(
+        _ tabBarController: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
+    ) {
+        updateSidebarButton()
+    }
+
+    private func updateSidebarButton() {
+        guard let sidebar = tabBarController?.sidebar else { return }
+        let group = sidebar.isAvailable && sidebar.isHidden ? sidebarButtonGroup : nil
+        if navigationItem.leadingItemGroups.first !== group {
+            navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
     }
 }

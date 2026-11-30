@@ -136,13 +136,12 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             window.addSubview(edgeScrollIndicator)
         }
         updateScrollIndicator()
-        guard !hasAppeared else { return }
-        hasAppeared = true
         guard let sidebar = tabBarController?.sidebar else { return }
-        if sidebar.preferredPlacement != .tabBar {
+        sidebar.delegate = self
+        if !hasAppeared && sidebar.preferredPlacement != .tabBar {
             sidebar.isHidden = true
         }
-        sidebar.delegate = self
+        hasAppeared = true
         updateListSidebarButton()
     }
 
