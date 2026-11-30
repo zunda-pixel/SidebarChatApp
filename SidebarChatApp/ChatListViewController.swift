@@ -41,7 +41,12 @@ final class ChatListViewController: UICollectionViewController {
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
     }
     var onSelectionChange: ((String?) -> Void)?
+    var onScrollBeginDragging: (() -> Void)?
     var onScroll: (() -> Void)?
+
+    override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        onScrollBeginDragging?()
+    }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
         onScroll?()

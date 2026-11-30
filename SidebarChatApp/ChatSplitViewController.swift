@@ -120,6 +120,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
+        list.onScrollBeginDragging = { [weak self] in
+            guard let self, conversationIsSelected, !isMovingPanes else { return }
+            list.collectionView.showsVerticalScrollIndicator = true
+        }
         list.onScroll = { [weak self] in
             guard let self, !conversationIsSelected else { return }
             updateScrollIndicator(show: true)
@@ -229,17 +233,18 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         showConversation(title)
     }
 
+    private var isMovingPanes: Bool {
+        sidebarTransition != nil || titleAlignmentLink != nil || detailSizeTransition != nil
+    }
+
     private func updateScrollIndicator(show: Bool = false) {
-        // The window-edge thumb cannot follow a pane while it moves.
-        if sidebarTransition != nil || titleAlignmentLink != nil || detailSizeTransition != nil {
+        if isMovingPanes {
             edgeScrollIndicator.detach()
-            list.collectionView.showsVerticalScrollIndicator = conversationIsSelected
+            list.collectionView.showsVerticalScrollIndicator = false
             messages.collectionView.showsVerticalScrollIndicator = false
             return
         }
         let visible = conversationIsSelected ? messages.collectionView : list.collectionView
-        let other = conversationIsSelected ? list.collectionView : messages.collectionView
-        other?.showsVerticalScrollIndicator = true
         if let visible {
             edgeScrollIndicator.update(visible, show: show)
         }
