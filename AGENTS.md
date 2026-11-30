@@ -2,6 +2,8 @@
 
 Commit each completed fix. Use `sim-use` for simulator or device interaction. Keep changes to UIKit private access in UIKitCorePrivate and call the package from the app. Keep the package pinned to its published tag.
 
+When evaluating a new UIKit private API, first use separate experimental code to check the target runtime with `NSClassFromString` or `responds(to:)`, as appropriate. Call the API in the experiment and verify the expected behavior. Add the API to UIKitCorePrivate only after that behavior is verified.
+
 For every user-reported regression, add or extend a check in the same change as the fix. Prefer an automated check of the observable behavior. When automation is impractical, add a reproducible `sim-use` procedure with exact steps, a pass condition, and the evidence to capture. Reproduce the failure before fixing it when possible, then run the new check and the relevant existing checks. Record the rule and its verification method in the table below.
 
 | Rule | Verification |
