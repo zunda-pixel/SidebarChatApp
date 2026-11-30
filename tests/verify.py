@@ -369,15 +369,33 @@ class Journey:
                     "The folded composer must stay inside the detail pane")
             return button
 
+        self.run("swipe", "660,260", "660,470", "--duration", "0.55")
+        time.sleep(self.settle)
+        anchor_label = "They make their own iced tea, too."
+
+        def anchor_distance(entries):
+            message = self.element(entries, anchor_label, "StaticText")
+            composer = self.element(entries, "Message", "TextField")
+            return composer["y"] - message["y"]
+
+        initial_distance = self.wait("folded-scroll-anchor-before", anchor_distance)
+
+        def preserve_anchor(entries):
+            require(abs(anchor_distance(entries) - initial_distance) <= 24,
+                    "Keep the reading position relative to the composer during pane or hinge changes")
+
         for start_expanded in (False, True):
             self.run("ios", "fold", "open")
             button = self.wait("unfolded-detail", lambda entries: self.element(entries, expand, "Button"))
             if start_expanded:
                 self.tap(button)
                 self.wait("expanded-before-fold", lambda entries: self.element(entries, restore, "Button"))
+                self.wait("expanded-scroll-anchor", preserve_anchor)
             self.run("ios", "fold", "half")
+            self.wait(f"folded-scroll-anchor-{start_expanded}", preserve_anchor)
             state = lambda entries: folded(entries, start_expanded)
             self.tap(self.wait(f"folded-{start_expanded}", state))
+            self.wait(f"folded-toggle-scroll-anchor-{start_expanded}", preserve_anchor)
             self.tap(self.wait(f"folded-after-tap-{start_expanded}",
                                lambda entries: folded(entries, not start_expanded)))
             self.wait(f"folded-after-restore-{start_expanded}", state)
@@ -385,6 +403,7 @@ class Journey:
         self.run("ios", "fold", "open")
         self.tap(self.wait("expanded-after-unfold", lambda entries: self.element(entries, restore, "Button")))
         self.wait("restored-after-unfold", lambda entries: self.element(entries, "Conversations", "Heading"))
+        self.wait("unfolded-scroll-anchor-after", preserve_anchor)
 
     def verify_sidebar_resume(self):
         def split(entries):
@@ -531,7 +550,16 @@ class Journey:
                     "An empty composer must not show a send button")
             return self.element(entries, "Message", "TextField")
 
-        self.tap(self.wait("composer-field", empty_composer))
+        self.wait("composer-field", empty_composer)
+        self.run("swipe", "330,250", "330,560", "--duration", "0.55")
+
+        def reading_earlier_messages(entries):
+            composer = empty_composer(entries)
+            require(not any(item.get("label") == LATEST_MESSAGE and item["frame"]["y"] < composer["y"]
+                            for item in entries), "Scroll away from the latest message before sending")
+            return composer
+
+        self.tap(self.wait("composer-scrolled-field", reading_earlier_messages))
         self.run("paste", message)
         ready = self.wait("composer-send", send_button)
         screenshot = self.output / "composer-editing.png"

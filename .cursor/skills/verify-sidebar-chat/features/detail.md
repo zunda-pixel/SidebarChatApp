@@ -114,7 +114,7 @@ On the inner iPhone Duo display in landscape-left at default text size, open the
 
 ### Detail at the hinge
 
-On the iPhone Duo simulator, unfold to landscape-left, close the tiled sidebar, and select Sample Chat 5. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --folded-detail --record`. The journey folds from the split and expanded states, switches in both directions while folded, and verifies that the layout can still be restored after unfolding. Review the recording for the divider aligning with the hinge in split view. When folding from expanded view, only the detail should remain visible, with its title and composer inside the display. Keep the recording and the folded screenshots.
+On the iPhone Duo simulator, unfold to landscape-left, close the tiled sidebar, and select Sample Chat 5. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --folded-detail --record`. The journey scrolls back in the conversation and checks that “They make their own iced tea, too.” stays within 24 pt of its original distance from the composer while resizing and folding. It folds from the split and expanded states, switches in both directions while folded, and verifies that the layout can still be restored after unfolding. Review the recording for the divider aligning with the hinge in split view. When folding from expanded view, only the detail should remain visible, with its title and composer inside the display. Keep the recording and the folded screenshots.
 
 ### Navigation background during expansion and collapse
 

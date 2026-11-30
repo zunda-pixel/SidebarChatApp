@@ -107,12 +107,14 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let conversation = usesCompactStack
             ? (viewControllers.contains(compactDetailPane) ? compactDetailPane.title : nil)
             : chat.selectedConversation
+        let scrollPosition = usesCompactStack ? compactMessages.scrollPosition() : chat.messageScrollPosition
         usesCompactStack = compact
         if compact {
             compactList.setSearchText(chat.searchText)
             chat.restoreConversation(nil)
             if let conversation {
                 configureCompactConversation(conversation)
+                compactMessages.restoreScrollPosition(scrollPosition)
                 setViewControllers([compactListPane, compactDetailPane], animated: false)
             } else {
                 setViewControllers([compactListPane], animated: false)
@@ -120,7 +122,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         } else {
             chat.setSearchText(compactList.searchText)
             compactMessages.showConversation(nil)
-            chat.restoreConversation(conversation)
+            chat.restoreConversation(conversation, scrollPosition: scrollPosition)
             setViewControllers([chat], animated: false)
             tabBarController?.setTabBarHidden(false, animated: false)
             sidebar.preferredLayout = conversation == nil ? .tile : .overlap

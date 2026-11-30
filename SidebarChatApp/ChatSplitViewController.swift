@@ -566,11 +566,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateColumnGeometry()
     }
 
+    var messageScrollPosition: ChatMessagesViewController.ScrollPosition? { messages.scrollPosition() }
+
     var selectedConversation: String? {
         conversationIsSelected ? detailTitle : pendingConversation
     }
 
-    func restoreConversation(_ title: String?) {
+    func restoreConversation(_ title: String?, scrollPosition: ChatMessagesViewController.ScrollPosition? = nil) {
         loadViewIfNeeded()
         sidebarTransition = nil
         pendingConversation = nil
@@ -580,6 +582,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             list.selectConversation(title)
             detail.navigationItem.title = title
             showConversation(title)
+            messages.restoreScrollPosition(scrollPosition)
             navigationItem.rightBarButtonItem = detailSizeButton
         }
     }
