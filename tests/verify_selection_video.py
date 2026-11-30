@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check a sim-use recording of selecting sample chat 5 on a light iPhone Duo."""
+"""Check a recording of selecting or deselecting sample chat 5 on a light iPhone Duo."""
 import argparse
 import subprocess
 
@@ -11,10 +11,10 @@ CONTENT_RIGHT = round(WIDTH * 867 / 951)
 
 
 def frames(path):
-    # sim-use records the Duo's inner panel in its native portrait orientation.
+    # Rotate raw sim-use captures and preserve recordings already oriented as landscape.
     command = [
         "ffmpeg", "-v", "error", "-i", path, "-vf",
-        f"transpose=clock,scale={WIDTH}:{HEIGHT},fps={FPS}",
+        f"transpose=clock:passthrough=landscape,scale={WIDTH}:{HEIGHT},fps={FPS}",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
     ]
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
@@ -99,10 +99,68 @@ def verify(path):
     print(f"Selection slide passed ({title_checks} title and {preview_checks} preview frames).")
 
 
+def verify_deselection(path):
+    def toolbar_pixels(frame):
+        # Stay below the clock and above the status icon.
+        return b"".join(
+            frame[(y * WIDTH + CONTENT_RIGHT + 2) * 3:((y + 1) * WIDTH) * 3:3]
+            for y in range(38, 46)
+        )
+
+    visible = []
+    cleared_frames = 0
+    toolbar_overlap = None
+    reappearance = None
+    for index, frame in enumerate(frames(path)):
+        if index == 0:
+            original_title = ink_bounds(frame, WIDTH * 2 // 5, CONTENT_RIGHT, 31, 47, 125)
+            if not original_title:
+                raise ValueError("Start with the detail title visible in the settled split view.")
+            original_toolbar = toolbar_pixels(frame)
+
+        darker_pixels = sum(
+            pixel < 180 and pixel < original - 45
+            for pixel, original in zip(toolbar_pixels(frame), original_toolbar)
+        )
+        if darker_pixels >= 6 and toolbar_overlap is None:
+            toolbar_overlap = index
+
+        # The list title stays to the left of the original detail title.
+        title = ink_bounds(frame, original_title[0] - 3, CONTENT_RIGHT, 31, 47, 125)
+        if title:
+            if cleared_frames >= 2 and reappearance is None:
+                reappearance = index
+            visible.append((index, title))
+            cleared_frames = 0
+        elif visible:
+            cleared_frames += 1
+
+    if toolbar_overlap is not None:
+        raise ValueError(f"{toolbar_overlap / FPS:.2f}s: detail title overlaps the vertical toolbar")
+    if reappearance is not None:
+        raise ValueError(f"{reappearance / FPS:.2f}s: detail title reappears after clearing")
+    if not visible or cleared_frames < FPS // 2:
+        raise ValueError("Record from the settled selection through at least half a second after deselection.")
+
+    distinct_positions = {title[0] for _, title in visible}
+    if len(distinct_positions) < 4:
+        raise ValueError("Too few title positions. Record with Slow Animations enabled.")
+    for (_, previous), (index, title) in zip(visible, visible[1:]):
+        if title[0] < previous[0] - 3:
+            raise ValueError(f"{index / FPS:.2f}s: detail title moves back to the left")
+
+    last_index, last_title = visible[-1]
+    if last_title[0] < CONTENT_RIGHT - 10:
+        raise ValueError(f"{last_index / FPS:.2f}s: detail title disappears before reaching the content edge")
+    print(f"Deselection slide passed. Last visible title frame: {last_index / FPS:.2f}s.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("video", help="sim-use MP4 recording from the opening to the settled state")
+    parser.add_argument("video", help="MP4 recording from before the tap through the settled state")
+    parser.add_argument("--deselection", action="store_true", help="check the outgoing detail title")
+    args = parser.parse_args()
     try:
-        verify(parser.parse_args().video)
+        (verify_deselection if args.deselection else verify)(args.video)
     except ValueError as error:
         raise SystemExit(str(error)) from error
