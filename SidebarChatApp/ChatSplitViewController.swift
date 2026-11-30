@@ -41,7 +41,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
         view.clipsToBounds = true
         listColumn.navigationItem.title = "会話一覧"
         listColumn.navigationItem.style = .editor
@@ -65,11 +64,6 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         paneBarAppearance.configureWithOpaqueBackground()
         paneBarAppearance.backgroundColor = conversationPaneBackground
         paneBarAppearance.shadowColor = .clear
-        let listBarAppearance = UINavigationBarAppearance()
-        listBarAppearance.configureWithTransparentBackground()
-        primary.navigationBar.isTranslucent = true
-        primary.navigationBar.standardAppearance = listBarAppearance
-        primary.navigationBar.scrollEdgeAppearance = listBarAppearance
         split.setViewController(primary, for: .primary)
 
         configureDetail()
