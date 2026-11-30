@@ -75,6 +75,7 @@ final class ChatListViewController: UICollectionViewController {
     func installSelectionControls(in host: UIViewController) {
         selectionNavigationItem = host.navigationItem
         host.navigationItem.rightBarButtonItem = selectItem
+        guard !searchAtTop else { return }
         host.view.addSubview(selectionToolbar)
         NSLayoutConstraint.activate([
             selectionToolbar.leadingAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.leadingAnchor),
@@ -96,8 +97,12 @@ final class ChatListViewController: UICollectionViewController {
         collectionView.isEditing = selecting
         searchField.resignFirstResponder()
         searchField.isHidden = selecting
-        selectionToolbar.isHidden = !selecting
-        selectionNavigationItem?.rightBarButtonItem = selecting ? doneItem : selectItem
+        if !searchAtTop {
+            selectionToolbar.isHidden = !selecting
+        }
+        selectionNavigationItem?.rightBarButtonItems = selecting
+            ? (searchAtTop ? [doneItem, trashItem] : [doneItem])
+            : [selectItem]
         updateTrashItem()
         for row in collectionView.indexPathsForVisibleItems {
             if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
@@ -228,7 +233,8 @@ final class ChatListViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        collectionView.reserveBottomSpace(for: selectingConversations ? selectionToolbar : searchAtTop ? nil : searchField)
+        let bottomBar = searchAtTop ? nil : (selectingConversations ? selectionToolbar : searchField)
+        collectionView.reserveBottomSpace(for: bottomBar)
     }
 
     override func viewWillAppear(_ animated: Bool) {

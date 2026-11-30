@@ -693,9 +693,10 @@ class Journey:
             require(home["x"] < tab["x"], "Home must precede Chat")
             require(abs(home["y"] - tab["y"]) <= 2, "Home and Chat must share the bottom tab bar")
             require(tab["y"] >= row["y"] + row["height"], "The chat tab must be at the bottom")
-            underlap = self.element(entries, "Sample Chat 15", "StaticText")
-            row_center = underlap["y"] + underlap["height"] / 2
-            require(tab["y"] <= row_center <= tab["y"] + tab["height"],
+            row_centers = [item["frame"]["y"] + item["frame"]["height"] / 2
+                           for item in entries if item["role"] == "StaticText"
+                           and (item.get("label") or "").startswith("Sample Chat ")]
+            require(any(tab["y"] <= center <= tab["y"] + tab["height"] for center in row_centers),
                     "A conversation row must extend behind the bottom tab bar")
             require(not any(item.get("label") in ("Toggle sidebar", "Hide Sidebar")
                             for item in entries), "Portrait must omit the sidebar button")
@@ -737,7 +738,19 @@ class Journey:
             return self.element(entries, "Chat")
 
         self.tap(self.wait("portrait-home-screen", home_screen))
-        initial_row = self.wait("portrait-chat-restored", bottom_tab)
+        self.wait("portrait-chat-restored", bottom_tab)
+        self.tap(self.wait("portrait-select", lambda entries: self.element(entries, "Select", "Button")))
+        self.tap(self.wait("portrait-check-row", lambda entries: self.element(entries, CHAT, "StaticText")))
+
+        def portrait_trash(entries):
+            done = self.element(entries, "Done", "Button")
+            trash = self.element(entries, "Delete Selected Conversations", "Button")
+            require(abs(trash["y"] - done["y"]) <= 2,
+                    "Place the trash action beside Done in the tab layout's navigation bar")
+            return done
+
+        self.tap(self.wait("portrait-navigation-trash", portrait_trash))
+        initial_row = self.wait("portrait-chat-after-done", bottom_tab)
         self.tap(initial_row)
 
         def compact_detail(entries):
