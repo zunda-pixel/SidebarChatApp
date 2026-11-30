@@ -30,11 +30,18 @@ def list_edge(frame, row=None):
     # At the default text size each row is 53 points on the 669-point display.
     sample_lines = (99, 269) if row is None else (round((124 + 53 * (row - 1)) * HEIGHT / 669),)
     for y in sample_lines:
-        for x in range(WIDTH - 1, WIDTH // 3, -1):
+        start = None
+        for x in range(WIDTH):
             index = (y * WIDTH + x) * 3
             red, green, blue = frame[index:index + 3]
             if blue - red >= 16 and green - red >= 8:
-                return x + 1
+                if start is None:
+                    start = x
+            elif start is not None:
+                # The list highlight starts before the detail's blue bubbles.
+                if start < WIDTH // 3 and x - start >= 100 and x > WIDTH // 3:
+                    return x
+                start = None
     return None
 
 
@@ -53,8 +60,8 @@ def ink_bounds(frame, left, right, top, bottom, threshold):
 
 def measure(frame, edge):
     title = ink_bounds(frame, edge, min(edge + 190, CONTENT_RIGHT), 27, 50, 170)
-    preview = ink_bounds(frame, edge + 20, min(edge + 340, CONTENT_RIGHT), 260, 307, 218)
-    return title, preview
+    message = ink_bounds(frame, edge + 19, min(edge + 230, CONTENT_RIGHT), 84, 104, 140)
+    return title, message
 
 
 def divider_x(frame, edge):
@@ -86,16 +93,16 @@ def verify(path, row=None, interrupted=False):
         raise ValueError("No highlighted target row found in the recording")
     if interrupted and not 0 < widest_sidebar < round(WIDTH * 280 / 951) - 5:
         raise ValueError("The recording must show the tiled sidebar reversing before fully opening")
-    _, final_edge, final_divider, final_title, final_preview = measured[-1]
-    if final_divider is None or not final_title or not final_preview:
-        raise ValueError("The final detail must show the divider, title and preview")
+    _, final_edge, final_divider, final_title, final_message = measured[-1]
+    if final_divider is None or not final_title or not final_message:
+        raise ValueError("The final detail must show the divider, title and message")
 
     title_checks = 0
     divider_checks = 0
-    preview_checks = 0
+    message_checks = 0
     errors = []
     previous_title_x = WIDTH
-    for index, edge, divider, title, preview in measured:
+    for index, edge, divider, title, message in measured:
         if edge <= final_edge + 6:
             continue
         timestamp = f"{index / FPS:.2f}s"
@@ -117,19 +124,19 @@ def verify(path, row=None, interrupted=False):
                 if title[0] > previous_title_x + 3:
                     errors.append(f"{timestamp}: the title moves back to the right")
                 previous_title_x = title[0]
-        if final_preview[1] + edge - final_edge < CONTENT_RIGHT - 7:
-            preview_checks += 1
-            if not preview or abs(preview[0] - edge - (final_preview[0] - final_edge)) > 8:
-                errors.append(f"{timestamp}: the preview shifts relative to the pane")
-            if preview and abs((preview[1] - preview[0]) - (final_preview[1] - final_preview[0])) > 6:
-                errors.append(f"{timestamp}: the visible preview width changes")
-            if preview and any(abs(preview[i] - final_preview[i]) > 3 for i in (2, 3)):
-                errors.append(f"{timestamp}: the preview moves vertically")
-    if not title_checks or not preview_checks or not divider_checks:
+        if final_message[1] + edge - final_edge < CONTENT_RIGHT - 7:
+            message_checks += 1
+            if not message or abs(message[0] - edge - (final_message[0] - final_edge)) > 8:
+                errors.append(f"{timestamp}: the message shifts relative to the pane")
+            if message and abs((message[1] - message[0]) - (final_message[1] - final_message[0])) > 6:
+                errors.append(f"{timestamp}: the visible message width changes")
+            if message and any(abs(message[i] - final_message[i]) > 3 for i in (2, 3)):
+                errors.append(f"{timestamp}: the message moves vertically")
+    if not title_checks or not message_checks or not divider_checks:
         errors.append("Too few intermediate frames. Record at 60 fps with Slow Animations enabled.")
     if errors:
         raise ValueError("\n".join(errors))
-    print(f"Selection slide passed ({title_checks} title, {divider_checks} divider and {preview_checks} preview frames).")
+    print(f"Selection slide passed ({title_checks} title, {divider_checks} divider and {message_checks} message frames).")
 
 
 def verify_deselection(path):

@@ -16,7 +16,7 @@ Inspect intermediate frames. The three panes should slide together without a ver
 
 ### Sidebar and title during expansion
 
-On the open iPhone Duo in landscape-left, close the sidebar, select the first conversation, and wait for both titles. Record at 60 fps with `sim-use record-video`, tap the right toolbar's expand button, wait until settled, then tap restore and stop the recording after both titles return. Check the frames in both directions. The detail title should move horizontally with the preview, and the list title should leave and enter with the list rows. The preview should slide horizontally at a constant height and return to its starting position. Run the `--chat-sidebar-titles` assertions to check the settled preview frames. Capture the recording and the first timestamp of any title jump, disappearance, or mismatch.
+On the open iPhone Duo in landscape-left, close the sidebar, select the first conversation, and wait for both titles. Record at 60 fps with `sim-use record-video`, tap the right toolbar's expand button, wait until settled, then tap restore and stop the recording after both titles return. Check the frames in both directions. The detail title should move horizontally with the messages, and the list title should leave and enter with the list rows. The first message should slide horizontally at a constant height and return to its starting position. Run the `--chat-sidebar-titles` assertions to check the settled first-message frame. Capture the recording and the first timestamp of any title jump, disappearance, or mismatch.
 
 ### Selection slide regression
 
@@ -34,7 +34,7 @@ wait "$recording"
 python3 tests/verify_selection_video.py "$output/selection.mp4"
 ```
 
-The check requires FFmpeg. It compares visible intermediate frames with the settled frame. It locates the vertical divider above the rows, verifies that it follows the selected row edge, and checks that the title keeps the same gap once the title fits onscreen. It uses the selected row edge for frames where video compression obscures the thin line. It also checks title width and leftward motion, and compares the preview's vertical position and offset from the selected row edge. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output.
+The check requires FFmpeg. It compares visible intermediate frames with the settled frame. It locates the vertical divider above the rows, verifies that it follows the selected row edge, and checks that the title keeps the same gap once the title fits onscreen. It uses the selected row edge for frames where video compression obscures the thin line. It also checks title width and leftward motion, and compares the first message's vertical position and offset from the selected row edge. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output.
 
 With sample chat 5 still selected and the sidebar closed, start a second 60 fps recording using the same command with `deselection.mp4` as the output. Run `sim-use tap --point 150,320` to tap the selected fifth row, wait six seconds and stop recording.
 
@@ -57,7 +57,7 @@ Keep recording for two seconds after the batch. Use the final heading to determi
 
 ## Gotchas
 
-Verify in the recording that the preview is visibly inside the right pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.
+Verify in the recording that incoming and outgoing message bubbles are visibly inside the detail pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.
 
 
 ### Title and sidebar button clearance during resizing

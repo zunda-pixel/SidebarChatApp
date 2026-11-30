@@ -10,7 +10,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 CHAT = "サンプルチャット 1"
-PREVIEW = CHAT + "のプレビュー"
+FIRST_MESSAGE = CHAT + "へようこそ。"
+REPLY = "こんにちは！週末の予定はどうですか？"
 
 
 def require(condition, message):
@@ -134,22 +135,24 @@ class Journey:
         self.element(entries, "Hide Sidebar" if sidebar else "Toggle sidebar", "Button")
         require(sum(item.get("label") in ("Hide Sidebar", "Toggle sidebar")
                     for item in entries) == 1, "Exactly one sidebar button must be visible")
-        require(not any(item.get("label") in (PREVIEW, "会話詳細を拡大", "会話一覧を表示")
+        require(not any(item.get("label") in (FIRST_MESSAGE, "会話詳細を拡大", "会話一覧を表示")
                         or (item.get("label") == CHAT and item["role"] == "Heading")
                         for item in entries), "Selection must be cleared")
         return self.element(entries, CHAT, "StaticText")
 
     def detail(self, entries, expanded=False):
         title = self.element(entries, CHAT, "Heading")
-        preview = self.element(entries, PREVIEW, "StaticText")
+        message = self.element(entries, FIRST_MESSAGE, "StaticText")
         button = self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大", "Button")
-        require(button["x"] > preview["x"], "The size button belongs in the right toolbar")
+        reply = self.element(entries, REPLY, "StaticText")
+        require(message["x"] < reply["x"] and reply["x"] + reply["width"] < button["x"],
+                "Align incoming and outgoing messages on opposite sides before the toolbar")
         require(not any(item["role"] == "Button" and item.get("label") in ("閉じる", "Close")
                         for item in entries), "The right toolbar must omit the close button")
         if expanded:
             require(0 <= title["x"] <= 32, "Keep the expanded detail title inside the leading edge")
-            require(abs((preview["x"] + preview["width"] / 2) - button["x"] / 2) <= 24,
-                    "Center the expanded preview in the space before the toolbar")
+            require(title["x"] <= message["x"] <= title["x"] + 36,
+                    "Keep the first message near the leading edge of expanded detail")
             require(not any(item.get("label") in ("会話一覧", "Toggle sidebar", "Hide Sidebar")
                             for item in entries), "The list header and sidebar button must slide away")
         else:
@@ -158,8 +161,8 @@ class Journey:
             edge = row["x"] + row["width"]
             require(abs(header["y"] - title["y"]) <= 2, "Align both navigation titles vertically")
             require(edge <= title["x"] <= edge + 32, "Align the detail title to the pane's leading edge")
-            require(preview["x"] >= edge and preview["x"] + preview["width"] <= button["x"],
-                    "The preview must fit in the detail pane")
+            require(message["x"] >= edge and message["x"] + message["width"] <= button["x"],
+                    "The message must fit in the detail pane")
         return button
 
     def verify_scrolled_rows(self):
@@ -258,7 +261,7 @@ class Journey:
 
         self.tap(self.wait("portrait-home-screen", home_screen))
         self.tap(self.wait("portrait-chat-restored", bottom_tab))
-        self.wait("portrait-detail", lambda entries: self.element(entries, PREVIEW, "StaticText"))
+        self.wait("portrait-detail", lambda entries: self.element(entries, FIRST_MESSAGE, "StaticText"))
         self.tap(self.wait("portrait-selected-row", lambda entries: self.element(entries, CHAT, "StaticText")))
         self.wait("portrait-deselected", bottom_tab)
         self.run("ios", "rotate", "landscape-left")
@@ -357,10 +360,12 @@ class Journey:
                             "Keep the detail and list titles at the same height")
             if not selected:
                 return self.element(entries, CHAT, "StaticText")
-            return (
-                self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大", "Button"),
-                self.element(entries, PREVIEW, "StaticText"),
-            )
+            button = self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大", "Button")
+            message = self.element(entries, FIRST_MESSAGE, "StaticText")
+            reply = self.element(entries, REPLY, "StaticText")
+            require(message["x"] < reply["x"] and reply["x"] + reply["width"] < button["x"],
+                    "Align incoming and outgoing messages on opposite sides before the toolbar")
+            return button, message
 
         first_row = lambda entries: self.element(entries, CHAT, "StaticText")
         closed_row = self.wait("chat-title-row", lambda entries: closed_layout(entries, selected=False))
@@ -376,19 +381,19 @@ class Journey:
             self.verify_overlay_selection()
         self.tap(self.wait("chat-open-sidebar", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
         self.tap(self.wait("chat-tiled-sidebar-cleared-selection", lambda entries: self.list_only(entries, True)))
-        expand, preview = self.wait("chat-titles-after-sidebar", closed_layout)
+        expand, message = self.wait("chat-titles-after-sidebar", closed_layout)
         self.tap(expand)
-        restore, expanded_preview = self.wait(
+        restore, expanded_message = self.wait(
             "chat-expanded-title", lambda entries: closed_layout(entries, expanded=True)
         )
-        require(all(abs(preview[key] - expanded_preview[key]) <= 2 for key in ("y", "width", "height")),
-                "Keep the preview at the same height and text size during expansion")
+        require(all(abs(message[key] - expanded_message[key]) <= 2 for key in ("y", "height")),
+                "Keep the first message at the same height during expansion")
         if native_overlay:
             self.verify_overlay_selection(expanded=True)
         self.tap(restore)
-        _, restored_preview = self.wait("chat-restored-titles", closed_layout)
-        require(all(abs(preview[key] - restored_preview[key]) <= 2 for key in preview),
-                "Restore the preview to its original position and size")
+        _, restored_message = self.wait("chat-restored-titles", closed_layout)
+        require(all(abs(message[key] - restored_message[key]) <= 2 for key in message),
+                "Restore the message to its original position and size")
 
     def exercise(self, native_overlay=False):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))

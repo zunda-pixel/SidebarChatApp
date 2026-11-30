@@ -25,6 +25,7 @@
       "path": "SidebarChatApp",
       "children": [
         { "path": "AppDelegate.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
+        { "path": "ChatMessagesViewController.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "ChatSplitViewController.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "HomeViewController.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "Info.plist" },

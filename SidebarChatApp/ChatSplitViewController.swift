@@ -89,13 +89,7 @@ final class ChatSplitViewController: UIViewController {
     private let list = ChatListViewController()
     private let edgeScrollIndicator = UIView()
     private var hideEdgeScrollIndicator: DispatchWorkItem?
-    private let detailPreview = UILabel()
-    private lazy var detailPreviewCenterY = detailPreview.centerYAnchor.constraint(
-        equalTo: view.centerYAnchor
-    )
-    private lazy var detailPreviewWidth = detailPreview.widthAnchor.constraint(
-        lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40
-    )
+    private let messages = ChatMessagesViewController()
     private let detail = UIViewController()
     private var detailNavigation: ChatDetailNavigationController?
     private var openingTitleLink: CADisplayLink?
@@ -346,9 +340,6 @@ final class ChatSplitViewController: UIViewController {
         updateColumnGeometry()
         alignSeparator()
         updateScrollIndicator()
-        if detail.view.isDescendant(of: view), !detailPreviewWidth.isActive {
-            NSLayoutConstraint.activate([detailPreviewWidth, detailPreviewCenterY])
-        }
     }
 
     private func updateNavigationTitles() {
@@ -429,13 +420,12 @@ final class ChatSplitViewController: UIViewController {
         }
         // Lay out the native title while the already-sized detail column is still offscreen.
         detailTitle = title
-        detailPreview.text = "\(title)のプレビュー"
+        messages.showConversation(title)
         if !conversationIsSelected {
             if separator.isHidden {
                 separator.alpha = 1
             }
             detail.navigationItem.title = title
-            detailPreview.isHidden = false
             detailNavigation?.layoutTitle()
             startOpeningTitleAlignment()
         }
@@ -504,13 +494,12 @@ final class ChatSplitViewController: UIViewController {
 
     private func showConversation(_ title: String) {
         detailTitle = title
-        detailPreview.text = "\(title)のプレビュー"
+        messages.showConversation(title)
         conversationIsSelected = true
         if sidebarTransition == nil {
             tabBarController?.sidebar.preferredLayout = .overlap
         }
         updateScrollIndicator()
-        detailPreview.isHidden = false
         separator.isHidden = false
         separator.alpha = 1
         navigationItem.rightBarButtonItem = detailSizeButton
@@ -588,7 +577,7 @@ final class ChatSplitViewController: UIViewController {
     private func hideDetail() {
         detailTitle = nil
         detail.navigationItem.title = nil
-        detailPreview.isHidden = true
+        messages.showConversation(nil)
         separator.isHidden = true
         updateColumnGeometry()
     }
@@ -597,24 +586,18 @@ final class ChatSplitViewController: UIViewController {
         detail.view.backgroundColor = conversationPaneBackground
         detail.view.clipsToBounds = true
 
-        detailPreview.font = .preferredFont(forTextStyle: .body)
-        detailPreview.adjustsFontForContentSizeCategory = true
-        detailPreview.textColor = .secondaryLabel
-        detailPreview.textAlignment = .center
-        detailPreview.numberOfLines = 0
-        detailPreview.isHidden = true
-        detailPreview.translatesAutoresizingMaskIntoConstraints = false
-        detail.view.addSubview(detailPreview)
-
-        updateDetailSizeButton()
-
-        let margins = detail.view.layoutMarginsGuide
-        let centerPreview = detailPreview.centerXAnchor.constraint(equalTo: margins.centerXAnchor)
-        centerPreview.priority = .defaultHigh
+        detail.addChild(messages)
+        messages.view.translatesAutoresizingMaskIntoConstraints = false
+        detail.view.addSubview(messages.view)
+        let content = detail.view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            centerPreview,
-            detailPreview.leadingAnchor.constraint(greaterThanOrEqualTo: margins.leadingAnchor)
+            messages.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            messages.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            messages.view.topAnchor.constraint(equalTo: content.topAnchor),
+            messages.view.bottomAnchor.constraint(equalTo: content.bottomAnchor)
         ])
+        messages.didMove(toParent: detail)
+        updateDetailSizeButton()
     }
 }
 
