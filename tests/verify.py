@@ -203,6 +203,45 @@ class Journey:
                     "The message must fit in the detail pane")
         return button
 
+    def verify_folded_detail(self):
+        expand = "Expand Conversation"
+        restore = "Show Conversations"
+
+        def folded(entries, expanded):
+            title = self.element(entries, "Sample Chat 5", "Heading")
+            composer = self.element(entries, "Message", "TextField")
+            button = self.element(entries, restore if expanded else expand, "Button")
+            if expanded:
+                require(not any(item.get("label") in ("Conversations", "Sample Chat 7") for item in entries),
+                        "Folding an expanded conversation must keep the list hidden")
+                require(0 <= title["x"] <= composer["x"] <= 60,
+                        "The expanded detail title and composer must start inside the display")
+            else:
+                row = self.element(entries, "Sample Chat 7", "StaticText")
+                hinge = 951 / 2
+                require(abs(row["x"] + row["width"] - hinge) <= 2,
+                        "The folded list must end at the center hinge")
+                require(hinge <= title["x"] <= composer["x"],
+                        "The detail title and composer belong on the right of the hinge")
+            require(composer["x"] + composer["width"] <= button["x"],
+                    "The folded composer must stay inside the detail pane")
+            return button
+
+        for start_expanded in (False, True):
+            self.run("ios", "fold", "open")
+            button = self.wait("unfolded-detail", lambda entries: self.element(entries, expand, "Button"))
+            if start_expanded:
+                self.tap(button)
+                self.wait("expanded-before-fold", lambda entries: self.element(entries, restore, "Button"))
+            self.run("ios", "fold", "half")
+            state = lambda entries: folded(entries, start_expanded)
+            self.tap(self.wait(f"folded-{start_expanded}", state))
+            self.wait(f"folded-after-tap-{start_expanded}", state)
+            self.run("screenshot", "--output", str(self.output / f"folded-{start_expanded}.png"))
+        self.run("ios", "fold", "open")
+        self.tap(self.wait("expanded-after-unfold", lambda entries: self.element(entries, restore, "Button")))
+        self.wait("restored-after-unfold", lambda entries: self.element(entries, "Conversations", "Heading"))
+
     def verify_sidebar_resume(self):
         def split(entries):
             self.element(entries, "Sample Chat 6", "Heading")
@@ -780,6 +819,7 @@ def main():
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
     mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Sample Chat 6")
+    mode.add_argument("--folded-detail", action="store_true", help="Check Sample Chat 5 across Duo hinge changes")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
@@ -816,6 +856,8 @@ def main():
                 journey.verify_chat_sidebar_titles(native_overlay=args.native_overlay)
             elif args.sidebar_resume:
                 journey.verify_sidebar_resume()
+            elif args.folded_detail:
+                journey.verify_folded_detail()
             elif args.detail_push:
                 journey.verify_detail_push()
             elif args.rows_only:

@@ -29,6 +29,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     private lazy var listTrailing = list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor)
     private let listFraction: CGFloat = 0.42
+    private var hingePosition: CGFloat?
     private lazy var detailSizeButton = UIBarButtonItem(
         image: nil,
         primaryAction: UIAction { [weak self] _ in self?.toggleDetailSize() }
@@ -258,6 +259,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if additionalSafeAreaInsets.top != topInset {
             additionalSafeAreaInsets.top = topInset
         }
+        updateHingePosition()
         updateNavigationTitles()
         updateColumnGeometry()
         alignSeparator()
@@ -289,12 +291,34 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private var fullWidth: CGFloat { view.window?.bounds.width ?? view.bounds.width }
 
+    private var splitListWidth: CGFloat { hingePosition ?? fullWidth * listFraction }
+
+    private func updateHingePosition() {
+        let position = view.reservedRegions(kind: .division)
+            .map(\.frame)
+            .first { $0.height > $0.width && $0.midX > view.bounds.minX && $0.midX < view.bounds.maxX }?
+            .midX
+        guard hingePosition != position else { return }
+        hingePosition = position
+        detailSizeButton.isEnabled = position == nil
+        guard conversationIsSelected else { return }
+        detailSizeTransition = nil
+        messages.finishBubbleResize()
+        separator.isHidden = detailIsExpanded
+        updateColumnGeometry()
+        if position == nil || !detailIsExpanded {
+            split.show(.primary)
+        } else {
+            split.hide(.primary)
+        }
+    }
+
     private var splitDetailWidth: CGFloat {
-        max(0, fullWidth - fullWidth * listFraction - view.safeAreaInsets.right)
+        max(0, fullWidth - splitListWidth - view.safeAreaInsets.right)
     }
 
     private func updateColumnGeometry() {
-        let listWidth = fullWidth * listFraction
+        let listWidth = splitListWidth
         let toolbarInset = view.safeAreaInsets.right
         messages.setVerticalToolbarVisible(toolbarInset > 0 && tabBarController?.sidebar.isAvailable == true)
         // In the list-only layout the row already ends at the toolbar inset.
@@ -303,9 +327,11 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if detailSizeTransition == nil {
             messages.updatePaneWidth(detailIsExpanded ? fullWidth - toolbarInset : detailWidth)
         }
-        // Keep the settled detail column beyond the screen while reserving space beside the list.
-        if split.minimumSecondaryColumnWidth != detailWidth {
-            split.minimumSecondaryColumnWidth = detailWidth
+        // Keep the offscreen detail at its settled width. In folded split view,
+        // UIKit fits the columns into the two reserved display regions.
+        let minimumSecondaryWidth = hingePosition == nil || !conversationIsSelected ? detailWidth : 0
+        if split.minimumSecondaryColumnWidth != minimumSecondaryWidth {
+            split.minimumSecondaryColumnWidth = minimumSecondaryWidth
         }
         let outgoingInset = !conversationIsSelected && detailTitle != nil ? toolbarInset : 0
         let trailing = conversationIsSelected ? 0 : detailWidth + outgoingInset
@@ -325,7 +351,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split.preferredPrimaryColumnWidth = primary
         }
         // UIKit can clamp the primary column below the preferred width.
-        let leading = detailIsExpanded ? -split.primaryColumnWidth : 0
+        let leading = detailIsExpanded && hingePosition == nil ? -split.primaryColumnWidth : 0
         if splitLeading.constant != leading {
             splitLeading.constant = leading
         }
@@ -446,7 +472,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func toggleDetailSize() {
-        guard conversationIsSelected else { return }
+        guard conversationIsSelected, hingePosition == nil else { return }
         stopTitleAlignment()
         let expanded = !detailIsExpanded
         if !expanded {
@@ -481,6 +507,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detailIsExpanded = expanded
         updateColumnGeometry()
         updateDetailSizeButton()
+        if !expanded, hingePosition != nil {
+            split.show(.primary)
+        }
     }
 
     private func updateDetailSizeButton() {

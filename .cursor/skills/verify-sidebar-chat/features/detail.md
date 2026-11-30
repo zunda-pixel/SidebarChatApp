@@ -111,3 +111,7 @@ For Send sizing, open Sample Chat 1 on the Duo inner display in portrait at the 
 ### Initial detail rendering
 
 On the inner iPhone Duo display in landscape-left at default text size, open the Chat list with the sidebar closed. Record at 60 fps with sim-use record-video, then select Sample Chat 5. Swipe down in the detail pane toward older messages, then select Sample Chat 6. Inspect individual frames from the first visible bubbles through each transition. The newest bubble must start alongside the composer and stay in place vertically. Older bubbles must not flash in that position. Retain the selection recording.
+
+### Detail at the hinge
+
+On the iPhone Duo simulator, unfold to landscape-left, close the tiled sidebar, and select Sample Chat 5. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --folded-detail --record`. The journey folds from the split and expanded states, tries the expansion control while folded, and verifies that expansion works again after unfolding. Review the recording for the divider aligning with the hinge in split view. When folding from expanded view, only the detail should remain visible, with its title and composer inside the display. Keep the recording and the folded screenshots.
