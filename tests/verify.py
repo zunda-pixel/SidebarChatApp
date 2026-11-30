@@ -305,17 +305,25 @@ class Journey:
 
     def verify_chat_sidebar_titles(self):
         def closed_layout(entries, selected=True, expanded=False):
-            sidebar = self.element(entries, "Toggle sidebar", "Button")
             leading_title = self.element(entries, CHAT if expanded else "会話一覧", "Heading")
-            gap = leading_title["x"] - (sidebar["x"] + sidebar["width"])
-            require(abs(gap - 16) <= 2,
-                    f"Match the Home sidebar title gap of 16 pt (got {gap:g} pt)")
-            titles = [leading_title]
-            if selected and not expanded:
-                titles.append(self.element(entries, CHAT, "Heading"))
-            for title in titles:
-                require(abs(title["y"] + title["height"] / 2 - sidebar["y"] - sidebar["height"] / 2) <= 2,
-                        "Align the navigation titles with the sidebar button after closing it")
+            sidebar_buttons = [entry for entry in entries if entry["role"] == "Button"
+                               and entry.get("label") in ("Toggle sidebar", "Hide Sidebar")]
+            if expanded:
+                require(not sidebar_buttons, "The sidebar button leaves with the list")
+                require(0 <= leading_title["x"] <= 32, "Keep the detail title inside the expanded pane")
+            else:
+                require(len(sidebar_buttons) == 1, "Show one standard sidebar button beside the list title")
+                sidebar = self.element(entries, "Toggle sidebar", "Button")
+                gap = leading_title["x"] - (sidebar["x"] + sidebar["width"])
+                require(abs(gap - 16) <= 2,
+                        f"Match the Home sidebar title gap of 16 pt (got {gap:g} pt)")
+                sidebar_center = sidebar["y"] + sidebar["height"] / 2
+                require(abs(leading_title["y"] + leading_title["height"] / 2 - sidebar_center) <= 2,
+                        "Align the list title with the sidebar button")
+                if selected:
+                    detail = self.element(entries, CHAT, "Heading")
+                    require(abs(detail["y"] - leading_title["y"]) <= 2,
+                            "Keep the detail and list titles at the same height")
             if not selected:
                 return self.element(entries, CHAT, "StaticText")
             return (

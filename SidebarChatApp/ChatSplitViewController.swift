@@ -3,6 +3,7 @@ import UIKitCorePrivate
 
 final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate {
     private let chat = ChatSplitViewController()
+    private var hostingSidebarButtonPreference: Bool?
 
     override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
         tabBarController?.sidebar.isAvailable == true ? .disabled : .automatic
@@ -21,7 +22,21 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         tabBarController?.sidebar.delegate = self
+        if let tabs = tabBarController,
+           let configuration = visualStyle(of: tabs)?.configuration,
+           configuration.responds(to: #selector(setter: TabBarControllerAdaptiveConfiguration.wantsSidebarButtonInHostingNavigationBar)) {
+            hostingSidebarButtonPreference = configuration.wantsSidebarButtonInHostingNavigationBar
+            configuration.wantsSidebarButtonInHostingNavigationBar = false
+        }
         setNeedsUpdateOfVerticalBarConfiguration()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if let tabs = tabBarController, let hostingSidebarButtonPreference {
+            visualStyle(of: tabs)?.configuration?.wantsSidebarButtonInHostingNavigationBar = hostingSidebarButtonPreference
+            self.hostingSidebarButtonPreference = nil
+        }
     }
 
     func tabBarController(
@@ -294,21 +309,16 @@ final class ChatSplitViewController: UIViewController {
     }
 
     private func updateNavigationTitles() {
-        // Keep the list title in one navigation bar while UIKit moves the sidebar.
-        let usesOuterTitle = detailSizeTransition == nil
-            && tabBarController?.sidebar.isAvailable == true
-        let usesOuterDetailTitle = usesOuterTitle && detailIsExpanded
-        let outerTitle = usesOuterTitle ? (usesOuterDetailTitle ? detailTitle : listTitle) : nil
-        let listPaneTitle = usesOuterTitle ? nil : listTitle
-        let detailPaneTitle = usesOuterDetailTitle ? nil : detailTitle
-        if navigationItem.title != outerTitle {
-            navigationItem.title = outerTitle
+        let group = tabBarController.flatMap { tabs in
+            tabs.sidebar.isAvailable && tabs.sidebar.isHidden
+                ? sidebarToggleBarButtonItemGroup(for: tabs)
+                : nil
         }
-        if listColumn.navigationItem.title != listPaneTitle {
-            listColumn.navigationItem.title = listPaneTitle
+        if listColumn.navigationItem.leadingItemGroups.first !== group {
+            listColumn.navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
-        if detail.navigationItem.title != detailPaneTitle {
-            detail.navigationItem.title = detailPaneTitle
+        if detail.navigationItem.title != detailTitle {
+            detail.navigationItem.title = detailTitle
         }
     }
 

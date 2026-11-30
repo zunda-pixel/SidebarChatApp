@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zunda-pixel/UIKitCorePrivate",
       "state" : {
-        "revision" : "c5b30c148a4455f01b193fb22e352c26bfec43a2",
-        "version" : "0.0.18"
+        "revision" : "a43bb0adbbe63a65e3a19c0b564adaf66350fb5a",
+        "version" : "0.0.19"
       }
     }
   ],

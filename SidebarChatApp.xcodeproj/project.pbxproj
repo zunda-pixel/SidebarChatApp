@@ -310,7 +310,7 @@
 			repositoryURL = "https://github.com/zunda-pixel/UIKitCorePrivate";
 			requirement = {
 				kind = exactVersion;
-				version = 0.0.18;
+				version = 0.0.19;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

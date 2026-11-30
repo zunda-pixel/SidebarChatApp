@@ -39,3 +39,8 @@ The check requires FFmpeg. It compares visible intermediate frames with the sett
 ## Gotchas
 
 Verify in the recording that the preview is visibly inside the right pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.
+
+
+### Title and sidebar button clearance during resizing
+
+Use light appearance, default text size and Slow Animations on the inner Duo display in landscape-left. Close the sidebar, scroll to the top and select sample chat 3. Once both titles are visible, record at 60 fps with `sim-use record-video`. Tap the right toolbar size button at `903,148`, wait six seconds, tap the same button again and wait six seconds before stopping. Review the recording frame by frame in both directions. The list title and its sidebar button should move together as the list leaves and returns. The detail title should slide with the detail without intersecting the sidebar button or disappearing at the handoff. The expanded detail should start at its own leading edge, with the sidebar button fully offscreen. Once restored, the list title and button should have the same gap as Home. Run `python3 tests/verify_detail_resize_video.py /tmp/expand-restore.mp4` on the original, unrotated capture. The check uses the third row’s highlight to track the pane boundary and verifies the positions of the visible titles and button. Save the recording and note any first failing timestamp.
