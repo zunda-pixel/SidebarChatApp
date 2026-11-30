@@ -33,7 +33,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactMessages.messageSession = chat.messageSession
         compactMessages.onOpenMeetingPlace = { [weak self] in
             guard let self, topViewController === compactDetailPane, transitionCoordinator == nil else { return }
-            let destination = makeMeetingPlace()
+            let destination = MeetingPlaceViewController()
             destination.hidesBottomBarWhenPushed = true
             pushViewController(destination, animated: true)
         }

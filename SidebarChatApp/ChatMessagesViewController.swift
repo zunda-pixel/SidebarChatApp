@@ -271,7 +271,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     let pane = ChatInputPane(content: messages, inputBar: messages.composer)
     pane.title = title
     messages.onOpenMeetingPlace = { [weak pane] in
-        pane?.navigationController?.pushViewController(makeMeetingPlace(), animated: true)
+        pane?.navigationController?.pushViewController(MeetingPlaceViewController(), animated: true)
     }
     return UINavigationController(rootViewController: pane)
 }

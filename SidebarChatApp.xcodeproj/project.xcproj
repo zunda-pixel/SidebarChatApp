@@ -41,7 +41,7 @@
         { "path": "ConversationTransitionControl.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "HomeTabViewController.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "HomeViewController.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
-        { "path": "MeetingPlace.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
+        { "path": "MeetingPlaceViewController.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "SceneDelegate.swift", "target-membership": [ "SidebarChatApp/compile-sources" ] },
         { "path": "Info.plist" },
       ],
