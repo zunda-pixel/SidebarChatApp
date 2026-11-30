@@ -143,10 +143,12 @@ final class ChatListViewController: UICollectionViewController {
     var onScroll: (() -> Void)?
 
     override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        (tabBarController as? ConversationTabBarController)?.beginListDrag(scrollView)
         onScrollBeginDragging?()
     }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        (tabBarController as? ConversationTabBarController)?.updateListDrag(scrollView)
         onScroll?()
     }
 

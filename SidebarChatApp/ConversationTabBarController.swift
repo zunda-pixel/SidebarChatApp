@@ -1,6 +1,30 @@
 import UIKit
+import UIKitCorePrivate
 
 final class ConversationTabBarController: UITabBarController {
+    private var dragHighWaterMark: CGFloat?
+
+    func beginListDrag(_ scrollView: UIScrollView) {
+        dragHighWaterMark = scrollView.contentOffset.y
+    }
+
+    func updateListDrag(_ scrollView: UIScrollView) {
+        guard sidebar.preferredPlacement == .tabBar, scrollView.isDragging,
+              let dragHighWaterMark else { return }
+        let offset = scrollView.contentOffset.y
+        if offset > dragHighWaterMark {
+            self.dragHighWaterMark = offset
+        } else if dragHighWaterMark - offset >= 16 {
+            self.dragHighWaterMark = nil
+            let selector = #selector(NSObject._observeScrollViewWillScroll(toTop:))
+            let interaction = tabBar.interactions
+                .compactMap { $0 as? NSObject }
+                .first { $0.responds(to: selector) }
+            // Restore the bar without scrolling the list to the top.
+            _ = interaction?._observeScrollViewWillScroll(toTop: scrollView)
+        }
+    }
+
     static func makeDefault() -> ConversationTabBarController {
         let tabs = ConversationTabBarController()
         tabs.mode = .tabSidebar

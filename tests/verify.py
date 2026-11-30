@@ -742,9 +742,16 @@ class Journey:
         self.run("swipe", "180,775", "180,200", "--duration", "0.45")
         self.wait("portrait-tab-minimized", minimized_tab)
         self.run("screenshot", "--output", str(self.output / "portrait-minimized-tab.png"))
-        self.run("tap", "--x", "45", "--y", "899")
+        def expanded_mid_list(entries):
+            self.element(entries, "Home", "RadioButton")
+            self.element(entries, "Chat", "RadioButton")
+            require(not any(item.get("label") == CHAT for item in entries),
+                    "Expand the tab bar without returning to the top of the list")
+
+        self.run("swipe", "180,500", "180,560", "--duration", "0.45")
+        self.wait("portrait-tab-expanded-mid-list", expanded_mid_list)
         self.run("swipe", "180,200", "180,815", "--duration", "0.4")
-        self.wait("portrait-tab-expanded-after-tap", bottom_tab)
+        self.wait("portrait-tab-expanded-after-scroll", bottom_tab)
         self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "Home")))
 
         def home_screen(entries):

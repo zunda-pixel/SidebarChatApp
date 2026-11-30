@@ -47,6 +47,14 @@ final class HomeViewController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
+    override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        (tabBarController as? ConversationTabBarController)?.beginListDrag(scrollView)
+    }
+
+    override func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        (tabBarController as? ConversationTabBarController)?.updateListDrag(scrollView)
+    }
+
     private func addItem() {
         var snapshot = dataSource.snapshot()
         let item = HomeItem(label: "Item \(snapshot.numberOfItems + 1)")
