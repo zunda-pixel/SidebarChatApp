@@ -116,6 +116,9 @@ class Journey:
         require(not any(item["role"] == "Button" and item.get("label") in ("閉じる", "Close")
                         for item in entries), "The right toolbar must omit the close button")
         if expanded:
+            require(0 <= title["x"] <= 32, "Keep the expanded detail title inside the leading edge")
+            require(abs((preview["x"] + preview["width"] / 2) - button["x"] / 2) <= 24,
+                    "Center the expanded preview in the space before the toolbar")
             require(not any(item.get("label") in ("会話一覧", "Toggle sidebar", "Hide Sidebar")
                             for item in entries), "The list header and sidebar button must slide away")
         else:

@@ -296,7 +296,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         if split.preferredPrimaryColumnWidth != primary {
             split.preferredPrimaryColumnWidth = primary
         }
-        let leading = detailIsExpanded ? -listWidth : 0
+        // UIKit can clamp the primary column below the preferred width.
+        let leading = detailIsExpanded ? -split.primaryColumnWidth : 0
         if splitLeading.constant != leading {
             splitLeading.constant = leading
         }
