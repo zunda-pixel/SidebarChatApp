@@ -193,6 +193,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     ) {
         let transition = UUID()
         sidebarTransition = transition
+        updateScrollIndicator()
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
             if sidebar.isHidden {
@@ -218,6 +219,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             }
             stopTitleAlignment()
             updateNavigationTitles()
+            updateScrollIndicator()
         }
     }
 
@@ -228,6 +230,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func updateScrollIndicator(show: Bool = false) {
+        // The window-edge thumb cannot follow a pane while it moves.
+        if sidebarTransition != nil || titleAlignmentLink != nil || detailSizeTransition != nil {
+            edgeScrollIndicator.detach()
+            list.collectionView.showsVerticalScrollIndicator = conversationIsSelected
+            messages.collectionView.showsVerticalScrollIndicator = false
+            return
+        }
         let visible = conversationIsSelected ? messages.collectionView : list.collectionView
         let other = conversationIsSelected ? list.collectionView : messages.collectionView
         other?.showsVerticalScrollIndicator = true
@@ -368,6 +377,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             self.detailNavigation?.layoutTitle()
         } completion: { [weak self] _ in
             self?.stopTitleAlignment()
+            self?.updateScrollIndicator()
         }
     }
 
@@ -376,6 +386,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         guard titleAlignmentLink == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(correctNativeTitle(_:)))
         titleAlignmentLink = link
+        updateScrollIndicator()
         link.add(to: .main, forMode: .common)
     }
 
@@ -438,6 +449,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         let transition = UUID()
         detailSizeTransition = transition
+        updateScrollIndicator()
         updateNavigationTitles()
         separator.isHidden = false
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
@@ -452,6 +464,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             messages.finishBubbleResize()
             updateColumnGeometry()
             updateNavigationTitles()
+            updateScrollIndicator()
             if finished && conversationIsSelected {
                 separator.isHidden = expanded
             }

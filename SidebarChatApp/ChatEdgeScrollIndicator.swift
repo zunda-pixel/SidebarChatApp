@@ -14,6 +14,8 @@ final class ChatEdgeScrollIndicator {
 
     func detach() {
         hideWork?.cancel()
+        thumb.isHidden = true
+        thumb.layer.removeAllAnimations()
         thumb.alpha = 0
         thumb.removeFromSuperview()
         trackedScrollView = nil
@@ -55,6 +57,7 @@ final class ChatEdgeScrollIndicator {
         guard show else { return }
         hideWork?.cancel()
         thumb.layer.removeAllAnimations()
+        thumb.isHidden = false
         thumb.alpha = 1
         let hide = DispatchWorkItem { [weak self] in
             UIView.animate(withDuration: 0.25) { self?.thumb.alpha = 0 }
