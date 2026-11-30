@@ -64,12 +64,6 @@ private final class HomeTabViewController: UINavigationController, UITabBarContr
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-
-    }
-
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         tabBarController?.sidebar.delegate = self
