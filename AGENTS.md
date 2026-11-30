@@ -13,6 +13,7 @@ For every user-reported regression, add or extend a check in the same change as 
 | Keep expansion controls in the right vertical toolbar. Slide the list, its title and its sidebar button together without squeezing the list. Keep the detail title with the detail pane. Allow reversing an in-flight toggle and selecting or deselecting during transitions. | Simulator assertions and recorded transition review |
 | Use the native soft top scroll edge effect in the conversation list. Row text should remain visible through the soft effect behind the title. | Scroll-edge screenshot contrast check and visual review |
 | Use the bottom tab bar for Chat and Home on the iPhone Duo inner display in portrait, and restore the sidebar in landscape. Home uses a navigation title and provides exactly one sidebar button, aligned with Chat, when the sidebar is available and hidden. | Portrait tab bar assertions |
+| Home shows 100 numbered rows in a scrollable collection view. | Home row assertions |
 | Place the list scrollbar to the right of the vertical toolbar in the list-only layout. Match the original detail background across both panes in dark mode. | Visual review |
 | Keep the detail pane at its settled width and the preview at the same height during selection. The title enters intact from the right. Keep the outgoing title visible while it slides out. | Selection video assertions and recorded transition review |
 

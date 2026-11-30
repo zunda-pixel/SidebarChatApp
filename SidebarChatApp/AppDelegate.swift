@@ -18,7 +18,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         tabs.mode = .tabSidebar
         tabs.tabs = [
             UITab(title: "ホーム", image: UIImage(systemName: "house"), identifier: "home") { _ in
-                HomeViewController()
+                HomeTabViewController()
             },
             UITab(title: "チャット", image: UIImage(systemName: "bubble.left"), identifier: "chat") { _ in
                 ChatSplitViewController()
@@ -48,8 +48,9 @@ final class ConversationTabBarController: UITabBarController {
 }
 
 
-private final class HomeViewController: UIViewController, UITabBarController.Sidebar.Delegate {
+private final class HomeTabViewController: UIViewController, UITabBarController.Sidebar.Delegate {
     private let sidebarBar = UINavigationBar()
+    private let content = HomeViewController()
     private lazy var navigationBarTop = sidebarBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
 
     private lazy var sidebarButtonGroup: UIBarButtonItemGroup = {
@@ -77,12 +78,19 @@ private final class HomeViewController: UIViewController, UITabBarController.Sid
         sidebarBar.setItems([navigationItem], animated: false)
         sidebarBar.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(sidebarBar)
+        addChild(content)
+        content.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(content.view)
         NSLayoutConstraint.activate([
+            content.view.topAnchor.constraint(equalTo: sidebarBar.bottomAnchor),
+            content.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            content.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            content.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             sidebarBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             sidebarBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             navigationBarTop
         ])
-
+        content.didMove(toParent: self)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -118,5 +126,40 @@ private final class HomeViewController: UIViewController, UITabBarController.Sid
         if navigationItem.leadingItemGroups.first !== group {
             navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
+    }
+}
+
+private final class HomeViewController: UICollectionViewController {
+    private let itemCount = 100
+    private let cellRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, Int> { cell, _, number in
+        var content = cell.defaultContentConfiguration()
+        content.text = "項目 \(number)"
+        cell.contentConfiguration = content
+    }
+
+    init() {
+        let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
+        super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        collectionView.backgroundColor = .systemBackground
+        collectionView.allowsSelection = false
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        itemCount
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath
+    ) -> UICollectionViewCell {
+        collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: indexPath.item + 1)
     }
 }
