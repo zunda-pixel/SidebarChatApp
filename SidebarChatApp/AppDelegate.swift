@@ -56,10 +56,7 @@ private final class HomeTabViewController: UINavigationController, UITabBarContr
 
     init() {
         super.init(nibName: nil, bundle: nil)
-        let home = HomeViewController()
-        home.navigationItem.style = .editor
-        home.navigationItem.title = "ホーム"
-        setViewControllers([home], animated: false)
+        setViewControllers([HomeViewController()], animated: false)
     }
 
     @available(*, unavailable)
@@ -100,6 +97,8 @@ private final class HomeViewController: UICollectionViewController {
     init() {
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
+        navigationItem.style = .editor
+        navigationItem.title = "ホーム"
     }
 
     @available(*, unavailable)
