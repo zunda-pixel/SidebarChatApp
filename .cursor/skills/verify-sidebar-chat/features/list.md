@@ -70,3 +70,5 @@ On the open iPhone Duo simulator in landscape-left, use light appearance, defaul
 Run `python3 tests/verify_sidebar_title_video.py /tmp/sidebar.mp4` on the original, unrotated recording. The check requires FFmpeg and reports the first frame where the title is obscured.
 
 Run the `--chat-sidebar-titles` journey to compare the first row’s vertical position with the tiled sidebar open and closed. In the sidebar recording, compare the first row and the outgoing and incoming detail titles against the settled list title row. Their heights should stay steady while they slide horizontally. Keep the first failing frame and timestamp if any moves vertically.
+
+Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --settle 3` from the Home tab in portrait. In `portrait-chat-tab-underlap.png`, check that conversation rows and separators continue alongside and behind the floating tab bar. The journey also checks that the last conversation can scroll above the bar.

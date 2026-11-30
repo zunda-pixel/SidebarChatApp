@@ -804,6 +804,8 @@ private final class ChatInputPane: UIViewController {
         ])
         switch placement {
         case .top:
+            view.keyboardLayoutGuide.usesBottomSafeArea = false
+            setContentScrollView(content.view as? UIScrollView, for: .bottom)
             addChatInputBar(inputBar, to: view)
             NSLayoutConstraint.activate([
                 inputBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),

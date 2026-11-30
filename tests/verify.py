@@ -372,6 +372,10 @@ class Journey:
             require(home["x"] < tab["x"], "Home must precede Chat")
             require(abs(home["y"] - tab["y"]) <= 2, "Home and Chat must share the bottom tab bar")
             require(tab["y"] >= row["y"] + row["height"], "The chat tab must be at the bottom")
+            underlap = self.element(entries, "サンプルチャット 15", "StaticText")
+            row_center = underlap["y"] + underlap["height"] / 2
+            require(tab["y"] <= row_center <= tab["y"] + tab["height"],
+                    "A conversation row must extend behind the bottom tab bar")
             require(not any(item.get("label") in ("Toggle sidebar", "Hide Sidebar")
                             for item in entries), "Portrait must omit the sidebar button")
             return self.element(entries, CHAT, "StaticText")
@@ -431,6 +435,18 @@ class Journey:
         self.tap(self.wait("portrait-preserved-detail", compact_detail))
         restored_row = self.wait("portrait-deselected", bottom_tab)
         require(abs(restored_row["y"] - initial_row["y"]) <= 1, "Returning must preserve list position")
+        self.run("screenshot", "--output", str(self.output / "portrait-chat-tab-underlap.png"))
+        self.run("swipe", "180,775", "180,190", "--duration", "0.4")
+
+        def chat_last_row(entries):
+            last = self.element(entries, "サンプルチャット 20", "StaticText")
+            tab = self.element(entries, "チャット", "RadioButton")
+            require(last["y"] + last["height"] <= tab["y"] + 2,
+                    "The final Chat row must scroll above the bottom tab bar")
+
+        self.wait("portrait-chat-last-row", chat_last_row)
+        self.run("swipe", "180,200", "180,815", "--duration", "0.4")
+        self.wait("portrait-chat-scroll-restored", bottom_tab)
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         def sidebar_button(entries):
