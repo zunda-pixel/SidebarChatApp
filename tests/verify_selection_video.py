@@ -143,6 +143,7 @@ def verify_deselection(path):
     visible = []
     cleared_frames = 0
     reappearance = None
+    title_offsets = []
     for index, frame in enumerate(frames(path)):
         if index == 0:
             original_title = ink_bounds(frame, WIDTH * 2 // 5, CONTENT_RIGHT, 31, 47, 125)
@@ -152,6 +153,10 @@ def verify_deselection(path):
 
         # The list title stays to the left of the original detail title.
         title = ink_bounds(frame, original_title[0] - 3, CONTENT_RIGHT, 31, 47, 125)
+        if title and title[1] < CONTENT_RIGHT - 5:
+            message = ink_bounds(frame, title[0] - 8, CONTENT_RIGHT, 85, 103, 125)
+            if message:
+                title_offsets.append((index, title[0], message[0] - title[0]))
         # Use the initial frame to mask the clock glyphs. Track the title's
         # lower strokes above the status icon while it passes behind the clock.
         trailing_ink = []
@@ -180,6 +185,13 @@ def verify_deselection(path):
     for (_, previous), (index, x) in zip(visible, visible[1:]):
         if previous < CONTENT_RIGHT - 3 and x < previous - 3:
             raise ValueError(f"{index / FPS:.2f}s: detail title moves back to the left")
+
+    if not title_offsets or len({x for _, x, _ in title_offsets}) < 4:
+        raise ValueError("Record the first message alongside the outgoing title")
+    _, _, initial_gap = title_offsets[0]
+    for index, _, gap in title_offsets:
+        if abs(gap - initial_gap) > 5:
+            raise ValueError(f"{index / FPS:.2f}s: detail title drifts relative to the outgoing pane")
 
     last_index, last_x = visible[-1]
     if last_x < WIDTH - 10:
