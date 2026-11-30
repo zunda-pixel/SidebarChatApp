@@ -17,7 +17,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     func setSearchText(_ text: String) {
         list.setSearchText(text)
     }
-    private let detail = UIViewController()
+    private let detail = ChatDetailViewController()
     private var detailNavigation: ChatDetailNavigationController?
     private var titleAlignmentLink: CADisplayLink?
     private weak var titleAlignmentControl: UIView?
@@ -598,7 +598,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         )
         messages.alignComposerTrailing(composerTrailing)
         messages.didMove(toParent: detail)
-        detail.setContentScrollView(messages.collectionView, for: .top)
         updateDetailSizeButton()
     }
 }

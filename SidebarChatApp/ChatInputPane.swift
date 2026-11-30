@@ -53,7 +53,16 @@ final class ChatInputPane: UIViewController {
         (content as? ChatListViewController)?.onScroll = onScroll
         (content as? ChatMessagesViewController)?.onScroll = onScroll
         content.didMove(toParent: self)
-        setContentScrollView(content.view as? UIScrollView, for: .top)
+        if placement == .top {
+            setContentScrollView(content.view as? UIScrollView, for: .top)
+        }
+    }
+
+    override func contentScrollView(for edge: NSDirectionalRectEdge) -> UIScrollView? {
+        if edge == .top, content is ChatMessagesViewController {
+            return nil
+        }
+        return super.contentScrollView(for: edge)
     }
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)

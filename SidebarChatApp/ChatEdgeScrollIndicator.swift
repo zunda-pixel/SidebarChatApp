@@ -46,10 +46,13 @@ final class ChatEdgeScrollIndicator {
         }
 
         let thumbHeight = min(trackHeight, max(24, trackHeight * viewport.height / (viewport.height + scrollRange)))
-        let progress = min(1, max(0, (scrollView.contentOffset.y + insets.top) / scrollRange))
+        let offsetProgress = min(1, max(0, (scrollView.contentOffset.y + insets.top) / scrollRange))
+        let isFlipped = scrollView.transform.d < 0
+        let progress = isFlipped ? 1 - offsetProgress : offsetProgress
+        let topInset = isFlipped ? insets.bottom : insets.top
         thumb.frame = CGRect(
             x: window.bounds.maxX - 6,
-            y: viewport.minY + insets.top + 3 + (trackHeight - thumbHeight) * progress,
+            y: viewport.minY + topInset + 3 + (trackHeight - thumbHeight) * progress,
             width: 3,
             height: thumbHeight
         )

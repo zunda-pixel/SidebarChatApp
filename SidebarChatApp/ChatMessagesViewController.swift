@@ -11,10 +11,12 @@ final class ChatMessagesViewController: UICollectionViewController {
 
     private var conversation: String?
     private var messages: [Message] = []
+    private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private var bubbleDisplayLink: CADisplayLink?
     private var composerTrailingConstraint: NSLayoutConstraint?
+    private let titleFade = CAGradientLayer()
     var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
     var onScroll: (() -> Void)?
@@ -44,10 +46,10 @@ final class ChatMessagesViewController: UICollectionViewController {
         messages.append(.init(text: text, isOutgoing: true))
         composer.text = ""
         updateDraft()
-        let row = IndexPath(item: messages.count - 1, section: 0)
+        let row = IndexPath(item: 0, section: 0)
         collectionView.insertItems(at: [row])
         collectionView.layoutIfNeeded()
-        collectionView.scrollToItem(at: row, at: .bottom, animated: true)
+        collectionView.scrollToItem(at: row, at: .top, animated: true)
     }
 
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { [weak self] cell, _, message in
@@ -153,7 +155,10 @@ final class ChatMessagesViewController: UICollectionViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.backgroundColor = .clear
-        collectionView.topEdgeEffect.style = .soft
+        collectionView.transform = Self.verticalFlip
+        collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.topEdgeEffect.isHidden = true
+        collectionView.bottomEdgeEffect.isHidden = true
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsSelection = false
@@ -162,10 +167,51 @@ final class ChatMessagesViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        collectionView.reserveBottomSpace(for: composer)
+        updateMessageInsets()
         if sizesBubblesToView {
             updatePaneWidth(view.safeAreaLayoutGuide.layoutFrame.width)
         }
+    }
+
+    private func updateMessageInsets() {
+        guard let host = collectionView.superview else { return }
+        let viewport = collectionView.frame
+        let safeFrame = host.safeAreaLayoutGuide.layoutFrame
+        let titleBottom = navigationController.map { host.convert($0.navigationBar.bounds, from: $0.navigationBar).maxY }
+            ?? safeFrame.minY
+        let titleInset = max(0, max(titleBottom, safeFrame.minY) - viewport.minY)
+        updateTitleFade(in: host, viewport: viewport, titleInset: titleInset)
+        let composerFrame = host.convert(composer.bounds, from: composer)
+        let composerOverlap = !composer.isHidden && viewport.intersects(composerFrame)
+            ? viewport.maxY - composerFrame.minY : 0
+        let insets = UIEdgeInsets(
+            top: max(0, viewport.maxY - safeFrame.maxY, composerOverlap),
+            left: 0,
+            bottom: titleInset,
+            right: 0
+        )
+        let previousInsets = collectionView.contentInset
+        guard insets != previousInsets else { return }
+        let anchoredToLatest = collectionView.contentOffset.y <= -previousInsets.top + 1
+        collectionView.contentInset = insets
+        if anchoredToLatest {
+            collectionView.contentOffset.y = -insets.top
+        }
+    }
+
+    private func updateTitleFade(in host: UIView, viewport: CGRect, titleInset: CGFloat) {
+        // The native edge effect uses the collection's flipped coordinates.
+        if titleFade.superlayer !== host.layer {
+            host.layer.insertSublayer(titleFade, above: collectionView.layer)
+            titleFade.locations = [0, 0.6, 1]
+        }
+        let background = (host.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        titleFade.frame = CGRect(x: viewport.minX, y: viewport.minY, width: viewport.width, height: titleInset + 12)
+        titleFade.colors = [background.cgColor, background.withAlphaComponent(0.84).cgColor,
+                            background.withAlphaComponent(0).cgColor]
+        CATransaction.commit()
     }
 
     func showConversation(_ title: String?) {
@@ -208,7 +254,8 @@ final class ChatMessagesViewController: UICollectionViewController {
         } ?? []
         if isViewLoaded {
             collectionView.reloadData()
-            collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
+            collectionView.contentOffset.y = -collectionView.contentInset.top
+            view.setNeedsLayout()
         }
     }
 
@@ -217,7 +264,10 @@ final class ChatMessagesViewController: UICollectionViewController {
     }
 
     override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: messages[indexPath.item])
+        // Index zero is the latest message in the flipped collection.
+        let message = messages[messages.count - 1 - indexPath.item]
+        let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: message)
+        cell.contentView.transform = Self.verticalFlip
         cell.setMaximumBubbleWidth(maximumBubbleWidth)
         cell.setTrailingBubbleInset(trailingBubbleInset)
         return cell

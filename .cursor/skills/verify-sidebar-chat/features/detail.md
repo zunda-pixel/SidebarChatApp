@@ -20,7 +20,7 @@ On the open iPhone Duo in landscape-left, close the sidebar, select the first co
 
 ### Soft top edge behind the detail title
 
-On the inner iPhone Duo display in landscape-left, use light appearance and default text size. Close the sidebar, select sample chat 5, and leave the detail at its initial scroll position. Record with `sim-use record-video --fps 60 --scale 1`. In the detail pane, run `sim-use swipe --from 575,520 --to 575,112 --duration 2`. Review the recording while the outgoing blue bubble passes behind the title. Its background and text should remain visible through the soft effect, and the title should stay legible. Run `python3 tests/verify.py --detail-soft-edge-video detail-scroll.mp4` and keep the recording as evidence.
+On the inner iPhone Duo display in landscape-left, use light appearance and default text size. Close the sidebar, select sample chat 5, and scroll toward the oldest message with a downward swipe from 680,170 to 680,565 in 0.2 s. Wait for scrolling to settle. Record with `sim-use record-video --fps 60 --scale 1`. In the detail pane, run `sim-use swipe --from 575,520 --to 575,112 --duration 2`. Review the recording while the outgoing blue bubble passes behind the title. Its background and text should remain visible through the soft effect, and the title should stay legible. Run `python3 tests/verify.py --detail-soft-edge-video detail-scroll.mp4` and keep the recording as evidence.
 
 ### Search and local message entry
 
@@ -36,7 +36,7 @@ For the interactive back gesture, select sample chat 1 in portrait. Swipe slowly
 
 ### Push navigation from a message
 
-On the inner iPhone Duo display in landscape-left, close the sidebar and select sample chat 5 in split view. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --detail-push --record --settle 4`. The meeting-place button should push inside the detail pane while the list remains in place. Use the native Back button, reopen the destination, then select sample chat 6 from the list. The new conversation should open directly to its messages. Keep the recording of both panes.
+On the inner iPhone Duo display in landscape-left, close the sidebar and select sample chat 5 in split view. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --detail-push --record --settle 4`. The latest message should be visible above the composer before scrolling. The journey scrolls toward older messages to find the meeting-place button, which should push inside the detail pane while the list remains in place. Use the native Back button, reopen the destination, then select sample chat 6 from the list. The new conversation should open directly to its latest message. Keep the recording of both panes.
 
 ### Outgoing bubble spacing beside the toolbar
 
@@ -107,3 +107,7 @@ For scroll smoothness, open the Chat tab on the Duo inner display in portrait wi
 To check inherited tint, temporarily set `window.tintColor = .systemPurple` in `SceneDelegate` for a local simulator build. Open sample conversation 5 with both panes visible, focus the composer and enter text. Capture a screenshot with `sim-use screenshot` while the selected row, an outgoing bubble and Send are visible. All three backgrounds should match the full-opacity purple tint. The selected row and outgoing bubble text should be white. Tap a different row and confirm the previous row returns to the default text color. Received bubbles should keep their neutral fill and default text color. Restore the temporary tint after capturing the screenshot.
 
 For Send sizing, open Sample Chat 1 on the Duo inner display in portrait at the default `large` text size. Enter `Size check` and capture the composer with `sim-use screenshot` and its accessibility frames with `sim-use describe-ui --json --no-raw`. Repeat at `accessibility-extra-extra-extra-large`. The Message field should grow, and Send should stay centered vertically with a 44 × 44 pt frame and a 38 × 28 pt visible blue capsule. At 3× scale the capsule should occupy about 114 × 84 pixels in both screenshots. Restore the original text size after capturing both states.
+
+### Initial detail rendering
+
+On the inner iPhone Duo display in landscape-left at default text size, open the Chat list with the sidebar closed. Record at 60 fps with sim-use record-video, then select Sample Chat 5. Swipe down in the detail pane toward older messages, then select Sample Chat 6. Inspect individual frames from the first visible bubbles through each transition. The newest bubble must start alongside the composer and stay in place vertically. Older bubbles must not flash in that position. Retain the selection recording.

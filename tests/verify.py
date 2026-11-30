@@ -10,8 +10,8 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 CHAT = "Sample Chat 1"
-FIRST_MESSAGE = f"Welcome to {CHAT}."
-REPLY = "Hi! What are your plans for the weekend?"
+RECENT_INCOMING = "Will do. See you Saturday!"
+LATEST_MESSAGE = "See you at two!"
 
 
 def require(condition, message):
@@ -164,16 +164,25 @@ class Journey:
         self.element(entries, "Hide Sidebar" if sidebar else "Toggle sidebar", "Button")
         require(sum(item.get("label") in ("Hide Sidebar", "Toggle sidebar")
                     for item in entries) == 1, "Exactly one sidebar button must be visible")
-        require(not any(item.get("label") in (FIRST_MESSAGE, "Expand Conversation", "Show Conversations")
+        require(not any(item.get("label") in (RECENT_INCOMING, "Expand Conversation", "Show Conversations")
                         or (item.get("label") == CHAT and item["role"] == "Heading")
                         for item in entries), "Selection must be cleared")
         return self.element(entries, CHAT, "StaticText")
 
+    def latest_message_above_composer(self, entries):
+        latest = self.element(entries, LATEST_MESSAGE, "StaticText")
+        previous = self.element(entries, RECENT_INCOMING, "StaticText")
+        composer = self.element(entries, "Message", "TextField")
+        require(previous["y"] + previous["height"] <= latest["y"],
+                "Keep messages in chronological order on screen")
+        require(latest["y"] + latest["height"] <= composer["y"],
+                "A newly opened conversation must show its latest message above the composer")
+
     def detail(self, entries, expanded=False):
         title = self.element(entries, CHAT, "Heading")
-        message = self.element(entries, FIRST_MESSAGE, "StaticText")
+        message = self.element(entries, RECENT_INCOMING, "StaticText")
         button = self.element(entries, "Show Conversations" if expanded else "Expand Conversation", "Button")
-        reply = self.element(entries, REPLY, "StaticText")
+        reply = self.element(entries, LATEST_MESSAGE, "StaticText")
         require(message["x"] < reply["x"] and reply["x"] + reply["width"] < button["x"],
                 "Align incoming and outgoing messages on opposite sides before the toolbar")
         require(not any(item["role"] == "Button" and item.get("label") == "Close"
@@ -371,8 +380,8 @@ class Journey:
         def aligned_composer(entries):
             sent(entries)
             field = self.element(entries, "Message", "TextField")
-            incoming = self.element(entries, f"Welcome to {chat}.", "StaticText")
-            outgoing = self.element(entries, REPLY, "StaticText")
+            incoming = self.element(entries, RECENT_INCOMING, "StaticText")
+            outgoing = self.element(entries, LATEST_MESSAGE, "StaticText")
             require(abs(field["x"] - incoming["x"] - 2) <= 1,
                     "Align the composer and incoming bubble leading edges")
             require(abs(field["x"] + field["width"] + 4 - outgoing["x"] - outgoing["width"] - 14) <= 1,
@@ -530,7 +539,7 @@ class Journey:
 
         def compact_detail(entries):
             self.element(entries, CHAT, "Heading")
-            self.element(entries, FIRST_MESSAGE, "StaticText")
+            self.latest_message_above_composer(entries)
             require(not any(item.get("label") in ("Conversations", "Home", "Chat", "Expand Conversation")
                             for item in entries), "Show only the pushed conversation in compact detail")
             return self.element(entries, "Back")
@@ -653,8 +662,8 @@ class Journey:
             if not selected:
                 return self.element(entries, CHAT, "StaticText")
             button = self.element(entries, "Show Conversations" if expanded else "Expand Conversation", "Button")
-            message = self.element(entries, FIRST_MESSAGE, "StaticText")
-            reply = self.element(entries, REPLY, "StaticText")
+            message = self.element(entries, RECENT_INCOMING, "StaticText")
+            reply = self.element(entries, LATEST_MESSAGE, "StaticText")
             require(message["x"] < reply["x"] and reply["x"] + reply["width"] < button["x"],
                     "Align incoming and outgoing messages on opposite sides before the toolbar")
             return button, message
@@ -697,6 +706,8 @@ class Journey:
             return self.element(entries, action, "Button")
 
         before = self.wait("push-list-before", lambda entries: self.element(entries, conversation, "StaticText"))
+        self.wait("push-latest-message", self.latest_message_above_composer)
+        self.run("swipe", "680,170", "680,565", "--duration", "0.2")
         self.tap(self.wait("push-source", messages))
 
         def destination(entries):
@@ -717,9 +728,8 @@ class Journey:
 
         def new_conversation(entries):
             self.element(entries, other, "Heading")
-            self.element(entries, f"Welcome to {other}.", "StaticText")
+            self.latest_message_above_composer(entries)
             self.element(entries, "Expand Conversation", "Button")
-            self.element(entries, action, "Button")
             require(not any(item.get("label") in ("Meeting Place", "Back") for item in entries),
                     "A new conversation must start at its message screen")
 
