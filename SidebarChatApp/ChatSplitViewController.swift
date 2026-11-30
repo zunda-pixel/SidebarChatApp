@@ -93,6 +93,11 @@ final class ChatSplitViewController: UIViewController {
     private var sidebarTransition: UUID?
     private var separatorPosition: NSLayoutConstraint?
     private var hasAppeared = false
+    private var allowsSidebarButtonOverride = false
+    private var nativeSidebarAction: (item: UIBarButtonItem, action: UIAction?)?
+    private lazy var openTiledSidebarAction = UIAction { [weak self] _ in
+        self?.openTiledSidebar()
+    }
     private lazy var transitionControl = ConversationTransitionControl(chat: self)
 
     override func viewDidLoad() {
@@ -175,6 +180,18 @@ final class ChatSplitViewController: UIViewController {
                 self?.closeConversation()
             }
         }
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        allowsSidebarButtonOverride = true
+        updateNavigationTitles()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        allowsSidebarButtonOverride = false
+        updateNavigationTitles()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -310,11 +327,20 @@ final class ChatSplitViewController: UIViewController {
 
     private func updateNavigationTitles() {
         let group = tabBarController.flatMap { tabs in
-            tabs.sidebar.isAvailable && tabs.sidebar.isHidden
+            allowsSidebarButtonOverride && tabs.sidebar.isAvailable && tabs.sidebar.isHidden
                 ? sidebarToggleBarButtonItemGroup(for: tabs)
                 : nil
         }
         if listColumn.navigationItem.leadingItemGroups.first !== group {
+            // UIKit shares the standard button with other navigation bars.
+            if let original = nativeSidebarAction {
+                original.item.primaryAction = original.action
+            }
+            nativeSidebarAction = nil
+            if let item = group?.barButtonItems.first {
+                nativeSidebarAction = (item, item.primaryAction)
+                item.primaryAction = openTiledSidebarAction
+            }
             listColumn.navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
         if detail.navigationItem.title != detailTitle {

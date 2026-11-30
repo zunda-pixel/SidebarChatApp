@@ -303,7 +303,7 @@ class Journey:
         self.wait("home-added-item-list", lambda entries: self.element(entries, "項目 23", "StaticText"))
 
 
-    def verify_chat_sidebar_titles(self):
+    def verify_chat_sidebar_titles(self, native_overlay=False):
         def closed_layout(entries, selected=True, expanded=False):
             leading_title = self.element(entries, CHAT if expanded else "会話一覧", "Heading")
             sidebar_buttons = [entry for entry in entries if entry["role"] == "Button"
@@ -341,8 +341,10 @@ class Journey:
         self.tap(hide)
         self.tap(self.wait("chat-title-row-restored", lambda entries: closed_layout(entries, selected=False)))
         self.wait("chat-titles-before-sidebar", closed_layout)
+        if native_overlay:
+            self.verify_overlay_selection()
         self.tap(self.wait("chat-open-sidebar", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
-        self.tap(self.wait("chat-close-sidebar", lambda entries: self.element(entries, "Hide Sidebar", "Button")))
+        self.tap(self.wait("chat-tiled-sidebar-cleared-selection", lambda entries: self.list_only(entries, True)))
         expand, preview = self.wait("chat-titles-after-sidebar", closed_layout)
         self.tap(expand)
         restore, expanded_preview = self.wait(
@@ -350,6 +352,8 @@ class Journey:
         )
         require(all(abs(preview[key] - expanded_preview[key]) <= 2 for key in ("y", "width", "height")),
                 "Keep the preview at the same height and text size during expansion")
+        if native_overlay:
+            self.verify_overlay_selection(expanded=True)
         self.tap(restore)
         _, restored_preview = self.wait("chat-restored-titles", closed_layout)
         require(all(abs(preview[key] - restored_preview[key]) <= 2 for key in preview),
@@ -412,7 +416,7 @@ def main():
             if args.portrait_tab_bar:
                 journey.verify_portrait_tab_bar()
             elif args.chat_sidebar_titles:
-                journey.verify_chat_sidebar_titles()
+                journey.verify_chat_sidebar_titles(native_overlay=args.native_overlay)
             elif args.rows_only:
                 journey.verify_scrolled_rows()
             else:

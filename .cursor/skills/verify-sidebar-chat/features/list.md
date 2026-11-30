@@ -6,7 +6,7 @@ Select, deselect, scroll and toggle the sidebar in light and dark appearances.
 
 ## How to get to it (user POV)
 
-Open Chat. Tap the first row, tap it again, then select it with the sidebar open. Also open the tiled sidebar with its button while a conversation is selected. To open an overlay and keep the selection, swipe inward from the left edge. To include the edge gesture checks in the simulator journey, pass `--native-overlay`. The test swipes inward from 24 pt inside the left edge and checks that chat 1 and its detail remain selected while the overlay is open and after it closes, in both pane sizes. Simulator input can be delivered as a row tap. If that happens, use the physical-device procedure below.
+Open Chat. Tap the first row, tap it again, then select it with the sidebar open. Also open the tiled sidebar with its button while a conversation is selected. To open an overlay and keep the selection, swipe inward from the left edge. Run `--chat-sidebar-titles` to check that the standard sidebar button clears the selected conversation. Add `--native-overlay` to check that the system edge swipe preserves selection. The test swipes inward from 24 pt inside the left edge and checks that chat 1 and its detail remain selected while the overlay is open and after it closes, in both pane sizes. Simulator input can be delivered as a row tap. If that happens, use the physical-device procedure below.
 
 ## Driving it with sim-use
 
