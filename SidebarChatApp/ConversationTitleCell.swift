@@ -62,9 +62,9 @@ final class ConversationTitleCell: UICollectionViewListCell {
             accessibilityTraits.remove(.selected)
         }
         titleLabel.textColor = selected ? .white : .label
-        titleLeading.constant = showsCheckmark ? 0 : Self.titlePadding
+        titleLeading.constant = showsCheckmark ? -16 : Self.titlePadding
         if showsCheckmark != !accessories.isEmpty {
-            accessories = showsCheckmark ? [.multiselect(options: .init(backgroundColor: .white))] : []
+            accessories = showsCheckmark ? [.multiselect(options: .init(reservedLayoutWidth: .custom(40), backgroundColor: .white))] : []
         }
     }
 

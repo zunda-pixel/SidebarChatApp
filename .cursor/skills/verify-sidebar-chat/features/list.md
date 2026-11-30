@@ -91,4 +91,4 @@ Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar close
 
 ### Drag across conversation checkmarks
 
-Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar closed. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --checkmark-drag`. The journey enters selection mode, drags one finger down the checkmark column to check four rows, then drags back from a checked row to clear them. It verifies that the visible rows stay in place during both drags and retains a screenshot of the checked rows.
+Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar closed. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --checkmark-drag`. The journey enters selection mode, drags one finger down the checkmark column to check four rows, then drags back from a checked row to clear them. It verifies that the visible rows stay in place during both drags and that the checkmark is centered 40 pt from the leading edge in the retained screenshot.

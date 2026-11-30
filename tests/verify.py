@@ -214,7 +214,7 @@ class Journey:
             return sorted(rows, key=lambda row: row["y"])
 
         rows = self.wait("rows-before-checkmark-drag", visible_rows)
-        x = rows[0]["x"] + 32
+        x = rows[0]["x"] + 40
         start = rows[0]["y"] + rows[0]["height"] / 2
         end = rows[3]["y"] + rows[3]["height"] / 2
 
@@ -226,7 +226,15 @@ class Journey:
 
         self.run("swipe", f"{x},{start}", f"{x},{end}", "--duration", "0.8")
         self.wait("checked-by-drag", lambda entries: verify_count(entries, 4))
-        self.run("screenshot", "--output", str(self.output / "checked-by-drag.png"))
+        screenshot = self.output / "checked-by-drag.png"
+        self.run("screenshot", "--output", str(screenshot))
+        width, pixels = screenshot_pixels(screenshot)
+        white_columns = [
+            column for column in range(round(x) - 18, round(x) + 19)
+            if any(pixels[line * width + column] > 235 for line in range(round(start) - 2, round(start) + 3))
+        ]
+        require(white_columns and abs((min(white_columns) + max(white_columns)) / 2 - x) <= 1,
+                "Center the selected checkmark 40 pt from the row's leading edge")
         self.run("swipe", f"{x},{end}", f"{x},{start}", "--duration", "0.8")
         self.wait("unchecked-by-drag", lambda entries: verify_count(entries, 0))
 
