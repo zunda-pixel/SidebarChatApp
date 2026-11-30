@@ -182,7 +182,28 @@ final class ChatMessagesViewController: UICollectionViewController {
                 .init(text: "Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
                 .init(text: "Sure. I'll send you the cafe's location.", isOutgoing: false),
                 .init(text: "Thanks! I'm looking forward to it.", isOutgoing: true),
-                .init(text: "Open Meeting Place", isOutgoing: false, opensMeetingPlace: true)
+                .init(text: "Open Meeting Place", isOutgoing: false, opensMeetingPlace: true),
+                .init(text: "Got it. Is that the north entrance?", isOutgoing: true),
+                .init(text: "Yes, by the ticket machines.", isOutgoing: false),
+                .init(text: "Perfect. I'll be coming by train.", isOutgoing: true),
+                .init(text: "Which line are you taking?", isOutgoing: false),
+                .init(text: "The express. It gets in at 1:52.", isOutgoing: true),
+                .init(text: "That's plenty of time. The cafe is a five-minute walk.", isOutgoing: false),
+                .init(text: "Do we need a reservation?", isOutgoing: true),
+                .init(text: "They don't take reservations, but there are usually seats after lunch.", isOutgoing: false),
+                .init(text: "Have you tried anything there yet?", isOutgoing: true),
+                .init(text: "I had the lemon cake last week.", isOutgoing: false),
+                .init(text: "That sounds good. I'll try a slice.", isOutgoing: true),
+                .init(text: "They make their own iced tea, too.", isOutgoing: false),
+                .init(text: "Let's grab a table outside if it's sunny.", isOutgoing: true),
+                .init(text: "Good idea. There's a covered patio if it rains.", isOutgoing: false),
+                .init(text: "Want to stop by the bookstore afterward?", isOutgoing: true),
+                .init(text: "Sure. I have a book to pick up there.", isOutgoing: false),
+                .init(text: "What did you order?", isOutgoing: true),
+                .init(text: "A guide to walking trails around the city.", isOutgoing: false),
+                .init(text: "Bring it along. We can pick a trail for next time.", isOutgoing: true),
+                .init(text: "Will do. See you Saturday!", isOutgoing: false),
+                .init(text: "See you at two!", isOutgoing: true)
             ] + (messageSession.messages[title] ?? []).map { .init(text: $0, isOutgoing: true) }
         } ?? []
         if isViewLoaded {
