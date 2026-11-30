@@ -618,10 +618,11 @@ class Journey:
         search_field = self.wait("landscape-search-underlap", search_underlap)
         self.run("screenshot", "--output", str(self.output / "landscape-search-underlap.png"))
         start_y = round(search_field["y"] - 30)
-        self.run("swipe", f"180,{start_y}", "180,135", "--duration", "0.4")
+        for _ in range(5):
+            self.run("swipe", f"180,{start_y}", "180,135", "--duration", "0.4")
 
         def last_search_row(entries):
-            last = self.element(entries, "Sample Chat 20", "StaticText")
+            last = self.element(entries, "Sample Chat 40", "StaticText")
             require(last["y"] + last["height"] <= search_field["y"] + 1,
                     "The last conversation must scroll completely above the search bar")
 
@@ -770,16 +771,18 @@ class Journey:
         restored_row = self.wait("portrait-deselected", bottom_tab)
         require(abs(restored_row["y"] - initial_row["y"]) <= 1, "Returning must preserve list position")
         self.run("screenshot", "--output", str(self.output / "portrait-chat-tab-underlap.png"))
-        self.run("swipe", "180,775", "180,190", "--duration", "0.4")
+        for _ in range(4):
+            self.run("swipe", "180,775", "180,190", "--duration", "0.4")
 
         def chat_last_row(entries):
-            last = self.element(entries, "Sample Chat 20", "StaticText")
+            last = self.element(entries, "Sample Chat 40", "StaticText")
             tab = self.element(entries, "Chat", "RadioButton")
             require(last["y"] + last["height"] <= tab["y"] + 2,
                     "The final Chat row must scroll above the bottom tab bar")
 
         self.wait("portrait-chat-last-row", chat_last_row)
-        self.run("swipe", "180,200", "180,815", "--duration", "0.4")
+        for _ in range(4):
+            self.run("swipe", "180,200", "180,815", "--duration", "0.4")
         self.wait("portrait-chat-scroll-restored", bottom_tab)
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)

@@ -7,7 +7,7 @@ final class ChatMessageSession {
     var drafts: [String: String] = [:]
 
     var conversations: [String] {
-        (1...20).map { "Sample Chat \($0)" }.filter { !deletedConversations.contains($0) }
+        (1...40).map { "Sample Chat \($0)" }.filter { !deletedConversations.contains($0) }
     }
 
     func deleteConversations(_ titles: Set<String>) {
