@@ -254,7 +254,15 @@ final class ChatListViewController: UICollectionViewController {
 
     private func updateSelection(of cell: ConversationTitleCell, at indexPath: IndexPath) {
         let selected = selectingConversations ? checkedTitles.contains(filteredChats[indexPath.item]) : indexPath == selectedRow
-        cell.applySelection(selected, showsCheckmark: selectingConversations)
+        cell.applySelection(
+            selected, showsCheckmark: selectingConversations,
+            joinsPrevious: isChecked(at: indexPath.item - 1),
+            joinsNext: isChecked(at: indexPath.item + 1)
+        )
+    }
+
+    private func isChecked(at index: Int) -> Bool {
+        filteredChats.indices.contains(index) && checkedTitles.contains(filteredChats[index])
     }
 
     private func setChecked(_ checked: Bool, at row: IndexPath) {
@@ -265,8 +273,11 @@ final class ChatListViewController: UICollectionViewController {
         } else {
             checkedTitles.remove(title)
         }
-        if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
-            updateSelection(of: cell, at: row)
+        for index in (row.item - 1)...(row.item + 1) where filteredChats.indices.contains(index) {
+            let affectedRow = IndexPath(item: index, section: row.section)
+            if let cell = collectionView.cellForItem(at: affectedRow) as? ConversationTitleCell {
+                updateSelection(of: cell, at: affectedRow)
+            }
         }
         updateTrashButton()
     }

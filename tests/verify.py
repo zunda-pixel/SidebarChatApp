@@ -205,6 +205,8 @@ class Journey:
 
     def verify_two_finger_selection(self):
         first = self.wait("first-row", lambda entries: self.element(entries, "Sample Chat 1", "StaticText"))
+        second = self.wait("second-row", lambda entries: self.element(entries, "Sample Chat 2", "StaticText"))
+        third = self.wait("third-row", lambda entries: self.element(entries, "Sample Chat 3", "StaticText"))
         last = self.wait("fourth-row", lambda entries: self.element(entries, "Sample Chat 4", "StaticText"))
         x = first["x"] + 100
         start = first["y"] + first["height"] / 2
@@ -221,9 +223,33 @@ class Journey:
                     f"Expected {count} conversations to be checked")
             return self.element(entries, "Done", "Button")
 
+        def verify_join(name, joined):
+            screenshot = self.output / f"{name}.png"
+            self.run("screenshot", "--output", str(screenshot))
+            pixels = subprocess.check_output([
+                "ffmpeg", "-v", "error", "-i", str(screenshot),
+                "-vf", "scale=950:668,format=rgb24",
+                "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+            ], timeout=15)
+
+            def tinted(x, y):
+                offset = (round(y) * 950 + round(x)) * 3
+                red, green, blue = pixels[offset:offset + 3]
+                return blue - red > 75 and blue - green > 30
+
+            edge = second["x"] + 23
+            center = second["x"] + second["width"] / 2
+            for y in (second["y"] + 2, third["y"] - 3, third["y"] + 2):
+                require(tinted(edge, y) == joined, "Join only neighbouring checked rows")
+            require(tinted(center, third["y"] + 2), "Keep the third row checked")
+            require(not tinted(edge, first["y"] + 2), "Round the outside of the first selected group")
+
         self.wait("gesture-selected-four", lambda entries: checked(entries, 4))
-        self.tap(last)
-        self.tap(self.wait("tap-unchecked-one", lambda entries: checked(entries, 3)))
+        verify_join("adjacent-selection", joined=True)
+        self.tap(second)
+        done = self.wait("tap-unchecked-one", lambda entries: checked(entries, 3))
+        verify_join("separated-selection", joined=False)
+        self.tap(done)
         self.wait("selection-mode-dismissed", lambda entries: self.element(entries, "Select", "Button"))
         self.tap(first)
         self.wait("conversation-opened", lambda entries: self.element(entries, "Sample Chat 1", "Heading"))

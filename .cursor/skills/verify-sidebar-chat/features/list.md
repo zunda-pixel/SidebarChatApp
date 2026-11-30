@@ -87,4 +87,4 @@ On a disposable iPhone Duo simulator with the sample conversations present, open
 
 ### Select conversations with two fingers
 
-Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar closed and Sample Chat 1 through 4 present. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --two-finger-selection`. The gesture should enter selection mode and check four rows. A tap should uncheck one row, and after Done a tap should open a conversation normally.
+Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar closed and Sample Chat 1 through 4 present. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --two-finger-selection`. The gesture should enter selection mode and check four rows. The four selected backgrounds should join. A tap on the second row should split the background into two groups, and after Done a tap should open a conversation normally.

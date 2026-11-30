@@ -5,6 +5,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private static let titlePadding: CGFloat = 16
     lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     let titleLabel = UILabel()
+    private let selectionBackground = UIView()
     private let selectionMark = UIImageView()
     private lazy var titleLeading = titleLabel.leadingAnchor.constraint(
         equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: Self.titlePadding
@@ -15,6 +16,12 @@ final class ConversationTitleCell: UICollectionViewListCell {
         contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(
             top: 0, leading: Self.selectionMargin, bottom: 0, trailing: Self.selectionMargin
         )
+        selectionBackground.translatesAutoresizingMaskIntoConstraints = false
+        selectionBackground.isHidden = true
+        selectionBackground.isUserInteractionEnabled = false
+        selectionBackground.backgroundColor = tintColor
+        selectionBackground.layer.cornerCurve = .continuous
+        contentView.addSubview(selectionBackground)
         titleLabel.font = .preferredFont(forTextStyle: .body)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -26,6 +33,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
         selectionMark.isHidden = true
         contentView.addSubview(selectionMark)
         NSLayoutConstraint.activate([
+            selectionBackground.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
+            selectionBackground.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            selectionBackground.topAnchor.constraint(equalTo: contentView.topAnchor),
+            selectionBackground.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             titleLeading,
             titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding),
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
@@ -35,21 +46,29 @@ final class ConversationTitleCell: UICollectionViewListCell {
         isAccessibilityElement = true
         accessibilityTraits = .staticText
         automaticallyUpdatesBackgroundConfiguration = false
+        backgroundConfiguration = .clear()
     }
 
-    func applySelection(_ selected: Bool, showsCheckmark: Bool = false) {
-        var background = UIBackgroundConfiguration.clear()
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        selectionBackground.backgroundColor = tintColor
+    }
+
+    func applySelection(
+        _ selected: Bool, showsCheckmark: Bool = false,
+        joinsPrevious: Bool = false, joinsNext: Bool = false
+    ) {
+        selectionBackground.isHidden = !selected
         if selected {
-            background.backgroundColor = nil
-            background.backgroundInsets = NSDirectionalEdgeInsets(
-                top: 0, leading: Self.selectionMargin, bottom: 0, trailing: Self.selectionMargin
-            )
-            background.cornerRadius = 18
+            var corners: CACornerMask = []
+            if !joinsPrevious { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
+            if !joinsNext { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
+            selectionBackground.layer.maskedCorners = corners
+            selectionBackground.layer.cornerRadius = corners.isEmpty ? 0 : 18
             accessibilityTraits.insert(.selected)
         } else {
             accessibilityTraits.remove(.selected)
         }
-        backgroundConfiguration = background
         titleLabel.textColor = selected ? .white : .label
         titleLeading.constant = showsCheckmark ? 44 : Self.titlePadding
         selectionMark.isHidden = !showsCheckmark
