@@ -5,10 +5,18 @@ final class ConversationTabBarController: UITabBarController {
         let tabs = ConversationTabBarController()
         tabs.mode = .tabSidebar
         tabs.tabs = [
-            UITab(title: "ホーム", image: UIImage(systemName: "house"), identifier: "home") { _ in
+            UITab(
+                title: "ホーム",
+                image: UIImage(systemName: "house"),
+                identifier: "home"
+            ) { _ in
                 HomeTabViewController()
             },
-            UITab(title: "チャット", image: UIImage(systemName: "bubble.left"), identifier: "chat") { _ in
+            UITab(
+                title: "チャット",
+                image: UIImage(systemName: "bubble.left"),
+                identifier: "chat"
+            ) { _ in
                 ChatTabViewController()
             }
         ]

@@ -2,8 +2,11 @@ import UIKit
 
 @discardableResult
 func addChatInputBar(
-    _ bar: UIView, to host: UIView, horizontalInset: CGFloat = 16,
-    leadingInset: CGFloat? = nil, minimumHeight: CGFloat = 44
+    _ bar: UIView,
+    to host: UIView,
+    horizontalInset: CGFloat = 16,
+    leadingInset: CGFloat? = nil,
+    minimumHeight: CGFloat = 44
 ) -> NSLayoutConstraint {
     bar.translatesAutoresizingMaskIntoConstraints = false
     host.addSubview(bar)
@@ -18,7 +21,10 @@ func addChatInputBar(
 
 @discardableResult
 func installChatInputBar(
-    _ bar: UIView, in host: UIView, below content: UIView, horizontalInset: CGFloat = 16,
+    _ bar: UIView,
+    in host: UIView,
+    below content: UIView,
+    horizontalInset: CGFloat = 16,
     tracking field: UITextField? = nil
 ) -> NSLayoutConstraint {
     let trailing = addChatInputBar(bar, to: host, horizontalInset: horizontalInset)
@@ -28,7 +34,11 @@ func installChatInputBar(
 }
 
 func positionBottomInput(
-    _ bar: UIView, in host: UIView, over content: UIView, bottomInset: CGFloat, tracking field: UITextField?
+    _ bar: UIView,
+    in host: UIView,
+    over content: UIView,
+    bottomInset: CGFloat,
+    tracking field: UITextField?
 ) {
     let keyboard = host.keyboardLayoutGuide
     keyboard.usesBottomSafeArea = false
