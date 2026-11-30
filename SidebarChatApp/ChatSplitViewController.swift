@@ -271,14 +271,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             string: searchField.placeholder ?? "",
             attributes: [.foregroundColor: placeholderColor]
         )
-        listHost.keyboardLayoutGuide.usesBottomSafeArea = false
-        let searchBottom = searchField.bottomAnchor.constraint(equalTo: listHost.bottomAnchor, constant: -24)
-        searchBottom.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            searchBottom,
-            searchField.bottomAnchor.constraint(lessThanOrEqualTo: listHost.keyboardLayoutGuide.topAnchor, constant: -8),
-            list.view.bottomAnchor.constraint(equalTo: listHost.keyboardLayoutGuide.topAnchor)
-        ])
+        positionBottomInput(searchField, in: listHost, over: list.view, bottomInset: 24, tracking: searchField)
         list.didMove(toParent: listColumn)
 
         separator.backgroundColor = .opaqueSeparator
@@ -781,7 +774,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         ])
         let composerTrailing = installChatInputBar(
             messages.composer, in: detail.view, below: messages.view,
-            horizontalInset: ChatMessagesViewController.horizontalInset
+            horizontalInset: ChatMessagesViewController.horizontalInset, tracking: messages.textField
         )
         messages.alignComposerTrailing(composerTrailing)
         messages.didMove(toParent: detail)
@@ -869,19 +862,42 @@ private func addChatInputBar(
 
 @discardableResult
 private func installChatInputBar(
-    _ bar: UIView, in host: UIView, below content: UIView, horizontalInset: CGFloat = 16
+    _ bar: UIView, in host: UIView, below content: UIView, horizontalInset: CGFloat = 16,
+    tracking field: UITextField? = nil
 ) -> NSLayoutConstraint {
     let trailing = addChatInputBar(bar, to: host, horizontalInset: horizontalInset)
-    host.keyboardLayoutGuide.usesBottomSafeArea = false
     // The glass ends 1.5 pt inside the composer, so its visible gap is 28 pt.
-    let composerBottom = bar.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -26.5)
-    composerBottom.priority = .defaultHigh
-    NSLayoutConstraint.activate([
-        composerBottom,
-        bar.bottomAnchor.constraint(lessThanOrEqualTo: host.keyboardLayoutGuide.topAnchor, constant: -8),
-        content.bottomAnchor.constraint(equalTo: host.keyboardLayoutGuide.topAnchor)
-    ])
+    positionBottomInput(bar, in: host, over: content, bottomInset: 26.5, tracking: field)
     return trailing
+}
+
+private func positionBottomInput(
+    _ bar: UIView, in host: UIView, over content: UIView, bottomInset: CGFloat, tracking field: UITextField?
+) {
+    let keyboard = host.keyboardLayoutGuide
+    keyboard.usesBottomSafeArea = false
+    let restingPosition = bar.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -bottomInset)
+    restingPosition.priority = .defaultHigh
+    restingPosition.isActive = true
+
+    let aboveKeyboard = [
+        bar.bottomAnchor.constraint(lessThanOrEqualTo: keyboard.topAnchor, constant: -8),
+        content.bottomAnchor.constraint(equalTo: keyboard.topAnchor)
+    ]
+    let fullHeight = content.bottomAnchor.constraint(equalTo: host.bottomAnchor)
+    guard let field else {
+        NSLayoutConstraint.activate(aboveKeyboard)
+        return
+    }
+    fullHeight.isActive = true
+    field.addAction(UIAction { _ in
+        fullHeight.isActive = false
+        NSLayoutConstraint.activate(aboveKeyboard)
+    }, for: .editingDidBegin)
+    field.addAction(UIAction { _ in
+        NSLayoutConstraint.deactivate(aboveKeyboard)
+        fullHeight.isActive = true
+    }, for: .editingDidEnd)
 }
 
 extension UIScrollView {

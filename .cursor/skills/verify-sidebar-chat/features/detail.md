@@ -99,3 +99,5 @@ In `landscape-search-underlap.png`, check that the row behind the search field i
 For search styling, use the same Chat input journey in light mode and review `landscape-search-underlap.png` with an empty search field. The assertions check 48 pt height and 20 pt leading inset. At 3× scale the field begins about 60 px from the left and is about 144 px tall. The 検索 placeholder should be visibly darker than the composer placeholder.
 
 In `portrait-search-underlap.png`, check that a conversation row is visible through the top search bar after scrolling. The Chat input journey also verifies that the filtered first row starts below the field.
+
+Open sample conversation 5 on the Duo inner display in landscape with the software keyboard available and both panes visible. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-keyboard-focus --settle 2`. In `keyboard-focus-search.png` and `keyboard-focus-composer.png`, only the focused bar should appear above the keyboard. The journey dismisses search between the two captures and checks that both bars return to their resting positions.

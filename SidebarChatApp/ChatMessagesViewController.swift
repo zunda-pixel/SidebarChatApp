@@ -23,7 +23,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
     var messageSession = ChatMessageSession()
-    private let textField = UITextField()
+    let textField = UITextField()
     private let sendButton = UIButton(type: .system)
 
     private(set) lazy var composer: UIView = {

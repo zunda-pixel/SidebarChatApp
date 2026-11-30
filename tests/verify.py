@@ -394,6 +394,32 @@ class Journey:
 
         self.wait("landscape-search-last-row", last_search_row)
 
+    def verify_chat_keyboard_focus(self):
+        labels = ("会話を検索", "メッセージ")
+        def fields(entries):
+            return {label: self.element(entries, label, "TextField") for label in labels}
+
+        resting = self.wait("keyboard-focus-resting", fields)
+        for focused, inactive, name in (("会話を検索", "メッセージ", "search"),
+                                         ("メッセージ", "会話を検索", "composer")):
+            self.tap(resting[focused])
+            require(self.run("ios", "keyboard-state").strip() == "soft", "Enable the software keyboard on the Duo")
+            def focused_bar(entries):
+                active = self.element(entries, focused, "TextField")
+                require(active["y"] < resting[focused]["y"] - 100, "The focused bar must follow the keyboard")
+                for item in entries:
+                    if item.get("label") == inactive and item["role"] == "TextField":
+                        require(abs(item["frame"]["y"] - resting[inactive]["y"]) <= 1,
+                                "The inactive bar must stay at its resting position")
+
+            self.wait(f"keyboard-focus-{name}", focused_bar)
+            self.run("screenshot", "--output", str(self.output / f"keyboard-focus-{name}.png"))
+            if name == "search":
+                self.tap(self.wait("keyboard-focus-other-conversation", lambda entries:
+                                   self.element(entries, "サンプルチャット 6", "StaticText")))
+                self.wait("keyboard-focus-restored", lambda entries: require(fields(entries) == resting,
+                          "Both bars must return to their resting positions after dismissing search"))
+
     def verify_chat_rotation(self):
         def visible_list(entries):
             self.element(entries, "会話一覧", "Heading")
@@ -718,6 +744,7 @@ def main():
                         help="Compare landscape list separators with the tiled sidebar open")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
+    mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
@@ -747,6 +774,8 @@ def main():
         try:
             if args.chat_inputs:
                 journey.verify_chat_inputs()
+            elif args.chat_keyboard_focus:
+                journey.verify_chat_keyboard_focus()
             elif args.chat_rotation:
                 journey.verify_chat_rotation()
             elif args.portrait_tab_bar:
