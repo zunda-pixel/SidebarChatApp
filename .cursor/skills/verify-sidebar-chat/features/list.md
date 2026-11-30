@@ -46,6 +46,10 @@ On the physical iPhone Duo, select a conversation and swipe inward from the very
 
 Open the Duo simulator with `sim-use ios fold open`, rotate to portrait, and relaunch the app on Home. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --settle 3` to check both bottom tabs, the Home navigation title and sidebar button alignment, conversation selection and deselection, and sidebar availability after rotating to landscape and back.
 
+### Row separators in portrait
+
+On the open iPhone Duo in portrait, capture Home and the unselected Chat list at the top with `sim-use screenshot`. Both lists should have a line above the first row and a line after each visible row, with the same thickness and horizontal insets. Run the portrait tab bar journey to assert that both lists use the same available width.
+
 ## Gotchas
 
 Inspect both screenshots and moving frames. Run in both appearances. In dark mode compare unselected rows, the header and the detail pane with the original detail background.

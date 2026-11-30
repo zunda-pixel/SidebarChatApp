@@ -289,6 +289,10 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         if splitTrailing.constant != trailing {
             splitTrailing.constant = trailing
         }
+        let minimumPrimary = conversationIsSelected ? 0 : primary
+        if split.minimumPrimaryColumnWidth != minimumPrimary {
+            split.minimumPrimaryColumnWidth = minimumPrimary
+        }
         if split.preferredPrimaryColumnWidth != primary {
             split.preferredPrimaryColumnWidth = primary
         }
@@ -483,6 +487,7 @@ private final class ConversationTransitionControl: UIControl {
 
 private final class ConversationTitleCell: UICollectionViewCell {
     let titleLabel = UILabel()
+    let topSeparator = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -497,15 +502,20 @@ private final class ConversationTitleCell: UICollectionViewCell {
             titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
-        let separator = UIView()
-        separator.backgroundColor = .separator
-        separator.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(separator)
+        let bottomSeparator = UIView()
+        for separator in [topSeparator, bottomSeparator] {
+            separator.backgroundColor = .separator
+            separator.translatesAutoresizingMaskIntoConstraints = false
+            contentView.addSubview(separator)
+            NSLayoutConstraint.activate([
+                separator.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+                separator.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+                separator.heightAnchor.constraint(equalToConstant: 1)
+            ])
+        }
         NSLayoutConstraint.activate([
-            separator.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            separator.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-            separator.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-            separator.heightAnchor.constraint(equalToConstant: 1 / max(1, traitCollection.displayScale))
+            topSeparator.topAnchor.constraint(equalTo: contentView.topAnchor),
+            bottomSeparator.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
@@ -549,9 +559,10 @@ private final class ChatListViewController: UICollectionViewController {
     }
 
     private let cellRegistration = UICollectionView.CellRegistration<ConversationTitleCell, String> {
-        cell, _, title in
+        cell, indexPath, title in
         cell.titleLabel.text = title
         cell.accessibilityLabel = title
+        cell.topSeparator.isHidden = indexPath.item != 0
     }
 
     init() {

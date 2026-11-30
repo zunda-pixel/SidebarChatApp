@@ -188,11 +188,13 @@ class Journey:
             return self.element(entries, CHAT, "StaticText")
 
         home_title = self.wait("portrait-initial-home", lambda entries: self.element(entries, "ホーム", "Heading"))
-        self.wait("home-first-row", lambda entries: self.element(entries, "項目 1", "StaticText"))
+        home_first_row = self.wait("home-first-row", lambda entries: self.element(entries, "項目 1", "StaticText"))
         self.run("swipe", "320,775", "320,250", "--duration", "0.4")
         self.wait("home-scrolled-rows", lambda entries: self.element(entries, "項目 20", "StaticText"))
         self.tap(self.wait("portrait-chat-from-home", lambda entries: self.element(entries, "チャット", "RadioButton")))
-        self.wait("portrait-bottom-tab", bottom_tab)
+        chat_first_row = self.wait("portrait-bottom-tab", bottom_tab)
+        require(abs(home_first_row["width"] - chat_first_row["width"]) <= 2,
+                "Use the full list width for Chat separators when no conversation is selected")
         chat_title = self.wait("portrait-chat-title", lambda entries: self.element(entries, "会話一覧", "Heading"))
         require(abs(home_title["x"] - chat_title["x"]) <= 2 and abs(home_title["y"] - chat_title["y"]) <= 2,
                 "Align the Home and Chat navigation titles in portrait")
