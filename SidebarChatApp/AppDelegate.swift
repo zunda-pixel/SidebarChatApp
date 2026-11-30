@@ -47,35 +47,33 @@ final class ConversationTabBarController: UITabBarController {
 }
 
 
-private final class HomeTabViewController: UIViewController, UITabBarController.Sidebar.Delegate {
-    private let content = HomeViewController()
+private final class HomeTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate {
 
     // Keep UIKit’s sidebar toggle in the leading navigation bar.
     override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
         tabBarController?.sidebar.isAvailable == true ? .disabled : .automatic
     }
 
+    init() {
+        super.init(nibName: nil, bundle: nil)
+        let home = HomeViewController()
+        home.navigationItem.style = .editor
+        home.navigationItem.title = "ホーム"
+        setViewControllers([home], animated: false)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
-        content.navigationItem.style = .editor
-        content.navigationItem.title = "ホーム"
-        let navigation = UINavigationController(rootViewController: content)
         let appearance = UINavigationBarAppearance()
         appearance.configureWithTransparentBackground()
-        navigation.navigationBar.standardAppearance = appearance
-        navigation.navigationBar.scrollEdgeAppearance = appearance
-
-        addChild(navigation)
-        navigation.view.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(navigation.view)
-        NSLayoutConstraint.activate([
-            navigation.view.topAnchor.constraint(equalTo: view.topAnchor),
-            navigation.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            navigation.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            navigation.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-        navigation.didMove(toParent: self)
+        navigationBar.standardAppearance = appearance
+        navigationBar.scrollEdgeAppearance = appearance
     }
 
     override func viewWillAppear(_ animated: Bool) {
