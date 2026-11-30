@@ -318,15 +318,27 @@ class Journey:
                         "Align the navigation titles with the sidebar button after closing it")
             if not selected:
                 return self.element(entries, CHAT, "StaticText")
-            return self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大")
+            return (
+                self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大", "Button"),
+                self.element(entries, PREVIEW, "StaticText"),
+            )
 
         selected = self.wait("chat-title-row", lambda entries: closed_layout(entries, selected=False))
         self.tap(selected)
         self.wait("chat-titles-before-sidebar", closed_layout)
         self.tap(self.wait("chat-open-sidebar", lambda entries: self.element(entries, "Toggle sidebar", "Button")))
         self.tap(self.wait("chat-close-sidebar", lambda entries: self.element(entries, "Hide Sidebar", "Button")))
-        self.tap(self.wait("chat-titles-after-sidebar", closed_layout))
-        self.wait("chat-expanded-title", lambda entries: closed_layout(entries, expanded=True))
+        expand, preview = self.wait("chat-titles-after-sidebar", closed_layout)
+        self.tap(expand)
+        restore, expanded_preview = self.wait(
+            "chat-expanded-title", lambda entries: closed_layout(entries, expanded=True)
+        )
+        require(all(abs(preview[key] - expanded_preview[key]) <= 2 for key in ("y", "width", "height")),
+                "Keep the preview at the same height and text size during expansion")
+        self.tap(restore)
+        _, restored_preview = self.wait("chat-restored-titles", closed_layout)
+        require(all(abs(preview[key] - restored_preview[key]) <= 2 for key in preview),
+                "Restore the preview to its original position and size")
 
     def exercise(self, native_overlay=False):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))

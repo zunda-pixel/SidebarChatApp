@@ -69,7 +69,7 @@ final class ChatSplitViewController: UIViewController {
     private var hideEdgeScrollIndicator: DispatchWorkItem?
     private let detailPreview = UILabel()
     private lazy var detailPreviewCenterY = detailPreview.centerYAnchor.constraint(
-        equalTo: detail.view.safeAreaLayoutGuide.centerYAnchor
+        equalTo: view.centerYAnchor
     )
     private lazy var detailPreviewWidth = detailPreview.widthAnchor.constraint(
         lessThanOrEqualTo: view.widthAnchor, multiplier: 0.58, constant: -40
