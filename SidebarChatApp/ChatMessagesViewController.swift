@@ -1,6 +1,8 @@
 import UIKit
 
 final class ChatMessagesViewController: UICollectionViewController {
+    private static let horizontalInset: CGFloat = 20
+
     private struct Message {
         let text: String
         let isOutgoing: Bool
@@ -8,6 +10,7 @@ final class ChatMessagesViewController: UICollectionViewController {
 
     private var conversation: String?
     private var messages: [Message] = []
+    private var maximumBubbleWidth: CGFloat = 0
     private let messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { cell, _, message in
         cell.configure(text: message.text, isOutgoing: message.isOutgoing)
     }
@@ -18,8 +21,19 @@ final class ChatMessagesViewController: UICollectionViewController {
         let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
         let section = NSCollectionLayoutSection(group: group)
         section.interGroupSpacing = 8
-        section.contentInsets = .init(top: 16, leading: 20, bottom: 16, trailing: 20)
+        section.contentInsets = .init(top: 16, leading: Self.horizontalInset, bottom: 16, trailing: Self.horizontalInset)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout(section: section))
+    }
+
+    func updateSplitPaneWidth(_ width: CGFloat) {
+        // Keep line breaks stable while the collection widens or narrows.
+        let limit = floor((width - 2 * Self.horizontalInset) * ChatMessageCell.widthFraction)
+        guard limit > 0, limit != maximumBubbleWidth else { return }
+        maximumBubbleWidth = limit
+        for case let cell as ChatMessageCell in collectionView.visibleCells {
+            cell.setMaximumBubbleWidth(limit)
+        }
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 
     @available(*, unavailable)
@@ -59,15 +73,20 @@ final class ChatMessagesViewController: UICollectionViewController {
     }
 
     override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: messages[indexPath.item])
+        let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: messages[indexPath.item])
+        cell.setMaximumBubbleWidth(maximumBubbleWidth)
+        return cell
     }
 }
 
 private final class ChatMessageCell: UICollectionViewCell {
+    static let widthFraction: CGFloat = 0.78
+
     private let bubble = UIView()
     private let messageLabel = UILabel()
     private lazy var incomingAlignment = bubble.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
     private lazy var outgoingAlignment = bubble.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
+    private lazy var maximumWidth = bubble.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -84,7 +103,7 @@ private final class ChatMessageCell: UICollectionViewCell {
 
         NSLayoutConstraint.activate([
             incomingAlignment,
-            bubble.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor, multiplier: 0.78),
+            bubble.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor, multiplier: Self.widthFraction),
             bubble.topAnchor.constraint(equalTo: contentView.topAnchor),
             bubble.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             messageLabel.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: 14),
@@ -94,6 +113,11 @@ private final class ChatMessageCell: UICollectionViewCell {
         ])
 
         messageLabel.isAccessibilityElement = true
+    }
+
+    func setMaximumBubbleWidth(_ width: CGFloat) {
+        maximumWidth.constant = width
+        maximumWidth.isActive = width > 0
     }
 
     @available(*, unavailable)

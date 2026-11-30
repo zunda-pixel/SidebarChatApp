@@ -372,6 +372,7 @@ final class ChatSplitViewController: UIViewController {
         // In the list-only layout the row already ends at the toolbar inset.
         list.separatorsReachTrailingEdge = !conversationIsSelected && toolbarInset > 0
         let detailWidth = max(0, fullWidth - listWidth - toolbarInset)
+        messages.updateSplitPaneWidth(detailWidth)
         // Keep the settled detail column beyond the screen while reserving space beside the list.
         if split.minimumSecondaryColumnWidth != detailWidth {
             split.minimumSecondaryColumnWidth = detailWidth

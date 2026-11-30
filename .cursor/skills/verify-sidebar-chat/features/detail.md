@@ -18,6 +18,10 @@ Inspect intermediate frames. The three panes should slide together without a ver
 
 On the open iPhone Duo in landscape-left, close the sidebar, select the first conversation, and wait for both titles. Record at 60 fps with `sim-use record-video`, tap the right toolbar's expand button, wait until settled, then tap restore and stop the recording after both titles return. Check the frames in both directions. The detail title should move horizontally with the messages, and the list title should leave and enter with the list rows. The first message should slide horizontally at a constant height and return to its starting position. Run the `--chat-sidebar-titles` assertions to check the settled first-message frame. Capture the recording and the first timestamp of any title jump, disappearance, or mismatch.
 
+### Message text during expansion and restoration
+
+Use light appearance, default text size and Slow Animations on the inner iPhone Duo display in landscape-left. Close the sidebar, select sample chat 5 and wait until all six messages are visible. Record with `sim-use record-video --fps 60 --scale 1`. Tap the size button at `903,148`, wait six seconds, tap the same point to restore and wait six seconds before stopping. Run `python3 -B tests/verify_message_resize_video.py resize.mp4` on the raw capture. Review the recording to confirm that long messages keep their line breaks and all characters remain inside their bubbles. Keep the recording and note the first failing timestamp if the check reports clipping.
+
 ### Selection slide regression
 
 Use a light-mode iPhone Duo simulator with the inner display open in landscape-left, default text size and Slow Animations enabled. Scroll to the top and open the sidebar with no conversation selected. The fifth row must be visible. Record this single selection and keep the settled result at the end.
