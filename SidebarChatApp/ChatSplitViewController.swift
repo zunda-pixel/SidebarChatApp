@@ -139,7 +139,9 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
         guard !hasAppeared else { return }
         hasAppeared = true
         guard let sidebar = tabBarController?.sidebar else { return }
-        sidebar.isHidden = true
+        if sidebar.preferredPlacement != .tabBar {
+            sidebar.isHidden = true
+        }
         sidebar.delegate = self
         updateListSidebarButton()
     }
@@ -156,7 +158,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     private func updateListSidebarButton() {
         guard let sidebar = tabBarController?.sidebar else { return }
-        let group = sidebar.isHidden ? tiledSidebarButtonGroup : nil
+        let group = sidebar.preferredPlacement != .tabBar && sidebar.isHidden ? tiledSidebarButtonGroup : nil
         let item = listColumn.navigationItem
         if item.leadingItemGroups.first !== group {
             item.leadingItemGroups = group.map { [$0] } ?? []
@@ -265,6 +267,7 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        updateListSidebarButton()
         updateColumnGeometry()
         alignSeparator()
         updateScrollIndicator()
@@ -314,7 +317,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
             detailPreview.isHidden = false
             detail.navigationController?.view.layoutIfNeeded()
         }
-        if let sidebar = tabBarController?.sidebar, sidebarTransition != nil || !sidebar.isHidden {
+        if let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,
+           sidebarTransition != nil || !sidebar.isHidden {
             pendingConversation = title
             if !sidebar.isHidden {
                 sidebar.isHidden = true
@@ -377,7 +381,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
 
     private func closeConversation() {
         pendingConversation = nil
-        guard let sidebar = tabBarController?.sidebar, sidebar.isHidden else {
+        guard let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,
+              sidebar.isHidden else {
             clearConversation()
             hideDetail()
             return
@@ -386,7 +391,8 @@ final class ChatSplitViewController: UIViewController, UITabBarController.Sideba
     }
 
     private func openTiledSidebar() {
-        guard let sidebar = tabBarController?.sidebar, sidebar.isHidden else { return }
+        guard let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,
+              sidebar.isHidden else { return }
         sidebar.preferredLayout = .tile
         sidebar.isHidden = false
     }

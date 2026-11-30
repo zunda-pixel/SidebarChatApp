@@ -38,6 +38,10 @@ The screenshot check requires FFmpeg. The row highlight and blurred row text sho
 
 On the physical iPhone Duo, select a conversation and swipe inward from the very left edge. Check that the sidebar overlays the existing panes and that any visible selection tint and the detail title stay present. Dismiss the overlay by tapping outside, then repeat with the detail expanded. After each dismissal, the same detail and size should remain. Use the toolbar sidebar button from the normal detail size to confirm that tiled opening still clears the selection.
 
+### Tab bar on the inner display
+
+Open the Duo simulator with `sim-use ios fold open`, rotate to portrait, and relaunch the app on Home. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --settle 3` to check both bottom tabs, the centered Home title, conversation selection and deselection, and sidebar availability after rotating to landscape and back.
+
 ## Gotchas
 
 Inspect both screenshots and moving frames. Run in both appearances. In dark mode compare unselected rows, the header and the detail pane with the original detail background.

@@ -167,6 +167,65 @@ class Journey:
         after = self.wait(f"{prefix}-closed", closed)
         require(before == after, "The detail toolbar moved during the overlay transition")
 
+    def verify_portrait_tab_bar(self):
+        def bottom_tab(entries):
+            self.element(entries, "会話一覧", "Heading")
+            tab = self.element(entries, "チャット")
+            home = self.element(entries, "ホーム")
+            row = self.element(entries, "サンプルチャット 12", "StaticText")
+            require(home["x"] < tab["x"], "Home must precede Chat")
+            require(abs(home["y"] - tab["y"]) <= 2, "Home and Chat must share the bottom tab bar")
+            require(tab["y"] >= row["y"] + row["height"], "The chat tab must be at the bottom")
+            require(not any(item.get("label") in ("Toggle sidebar", "Hide Sidebar")
+                            for item in entries), "Portrait must omit the sidebar button")
+            return self.element(entries, CHAT, "StaticText")
+
+        def initial_home(entries):
+            self.element(entries, "ホーム", "StaticText")
+            return self.element(entries, "チャット", "RadioButton")
+
+        self.tap(self.wait("portrait-initial-home", initial_home))
+        list_row = self.wait("portrait-bottom-tab", bottom_tab)
+        self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "ホーム")))
+
+        def home_screen(entries):
+            title = self.element(entries, "ホーム", "StaticText")
+            tab = self.element(entries, "ホーム", "RadioButton")
+            center_x = title["x"] + title["width"] / 2
+            center_y = title["y"] + title["height"] / 2
+            require(abs(center_x - list_row["width"] / 2) <= 8 and abs(center_y - tab["y"] / 2) <= 40,
+                    "The Home title must be centered above the tab bar")
+            require(not any(item.get("label") == "会話一覧" for item in entries),
+                    "The Home tab must replace the conversation list")
+            return self.element(entries, "チャット")
+
+        self.tap(self.wait("portrait-home-screen", home_screen))
+        self.tap(self.wait("portrait-chat-restored", bottom_tab))
+        self.wait("portrait-detail", lambda entries: self.element(entries, PREVIEW, "StaticText"))
+        self.tap(self.wait("portrait-selected-row", lambda entries: self.element(entries, CHAT, "StaticText")))
+        self.wait("portrait-deselected", bottom_tab)
+        self.run("ios", "rotate", "landscape-left")
+        time.sleep(self.settle)
+        def sidebar_button(entries):
+            for label in ("Hide Sidebar", "Toggle sidebar"):
+                if any(item.get("label") == label for item in entries):
+                    return label, self.element(entries, label, "Button")
+            raise RuntimeError("Expected a sidebar control in landscape")
+
+        label, frame = self.wait("landscape-sidebar-button", sidebar_button)
+        if label == "Toggle sidebar":
+            self.tap(frame)
+
+        def sidebar_tabs(entries):
+            self.element(entries, "Hide Sidebar", "Button")
+            self.element(entries, "チャット", "StaticText")
+            self.element(entries, "ホーム", "StaticText")
+
+        self.wait("landscape-sidebar", sidebar_tabs)
+        self.run("ios", "rotate", "portrait")
+        time.sleep(self.settle)
+        self.wait("portrait-bottom-tab-restored", bottom_tab)
+
     def exercise(self, native_overlay=False):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))
         self.tap(row)
@@ -200,7 +259,9 @@ def main():
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--native-overlay", action="store_true", help="Also test UIKit edge gestures")
     parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
-    parser.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
+    mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
     args = parser.parse_args()
     source_rules(args.source_root)
@@ -215,7 +276,9 @@ def main():
                 "record-video", "--fps", "60", "--output", str(journey.output / "transitions.mp4")
             ))
         try:
-            if args.rows_only:
+            if args.portrait_tab_bar:
+                journey.verify_portrait_tab_bar()
+            elif args.rows_only:
                 journey.verify_scrolled_rows()
             else:
                 journey.exercise(native_overlay=args.native_overlay)

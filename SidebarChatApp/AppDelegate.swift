@@ -13,7 +13,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let tabs = UITabBarController()
+        let tabs = ConversationTabBarController()
         tabs.mode = .tabSidebar
         tabs.tabs = [
             UITab(title: "ホーム", image: UIImage(systemName: "house"), identifier: "home") { _ in
@@ -38,12 +38,24 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             }
         ]
         tabs.sidebar.preferredLayout = .tile
-        tabs.sidebar.preferredPlacement = .sidebar
-        tabs.sidebar.isHidden = true
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = tabs
         self.window = window
         window.makeKeyAndVisible()
+    }
+}
+
+final class ConversationTabBarController: UITabBarController {
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        let size = view.bounds.size
+        let usesBottomTabBar = traitCollection.userInterfaceIdiom == .phone
+            && size.width >= 600 && size.height > size.width
+        let placement: UITabBarController.Sidebar.Placement = usesBottomTabBar ? .tabBar : .sidebar
+        if sidebar.preferredPlacement != placement {
+            sidebar.preferredPlacement = placement
+            mode = usesBottomTabBar ? .tabBar : .tabSidebar
+        }
     }
 }
