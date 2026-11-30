@@ -354,6 +354,8 @@ final class ChatSplitViewController: UIViewController {
         let fullWidth = view.window?.bounds.width ?? view.bounds.width
         let listWidth = fullWidth * listFraction
         let toolbarInset = view.safeAreaInsets.right
+        // In the list-only layout the row already ends at the toolbar inset.
+        list.separatorsReachTrailingEdge = !conversationIsSelected && toolbarInset > 0
         let detailWidth = max(0, fullWidth - listWidth - toolbarInset)
         // Keep the settled detail column beyond the screen while reserving space beside the list.
         if split.minimumSecondaryColumnWidth != detailWidth {
@@ -578,6 +580,7 @@ private final class ConversationTransitionControl: UIControl {
 }
 
 private final class ConversationTitleCell: UICollectionViewListCell {
+    lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     let titleLabel = UILabel()
 
     override init(frame: CGRect) {
@@ -614,6 +617,14 @@ private final class ConversationTitleCell: UICollectionViewListCell {
 }
 
 private final class ChatListViewController: UICollectionViewController {
+    var separatorsReachTrailingEdge = false {
+        didSet {
+            guard separatorsReachTrailingEdge != oldValue else { return }
+            for case let cell as ConversationTitleCell in collectionView.visibleCells {
+                cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
+            }
+        }
+    }
     private let chats = (1...20).map { "サンプルチャット \($0)" }
     private(set) var selectedRow: IndexPath?
     var onSelectionChange: ((String?) -> Void)?
@@ -690,6 +701,7 @@ private final class ChatListViewController: UICollectionViewController {
         let cell = collectionView.dequeueConfiguredReusableCell(
             using: cellRegistration, for: indexPath, item: chats[indexPath.item]
         )
+        cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
         updateSelection(of: cell, at: indexPath)
         return cell
     }

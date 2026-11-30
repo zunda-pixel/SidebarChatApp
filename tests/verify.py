@@ -35,15 +35,43 @@ def source_rules(root):
     require(not failures, "\n".join(failures))
 
 
-def verify_soft_edge_screenshot(path, home=False):
-    # The final digit of chat 1 is to the right of the navigation title.
-    # Check local contrast at the title's height to detect a fully hidden row label.
+def screenshot_pixels(path):
     width, height = 950, 668
     pixels = subprocess.check_output([
         "ffmpeg", "-v", "error", "-i", str(path), "-vf", f"scale={width}:{height},format=gray",
         "-frames:v", "1", "-f", "rawvideo", "pipe:1",
     ], timeout=15)
     require(len(pixels) == width * height, "Expected one screenshot frame")
+    return width, pixels
+
+
+def verify_separator_screenshots(home, chat):
+    def endpoints(path):
+        width, pixels = screenshot_pixels(path)
+        result = []
+        for top, bottom in ((79, 86), (125, 140)):
+            candidates = []
+            for y in range(top, bottom):
+                line = [x for x in range(285, 875)
+                        if pixels[(y - 2) * width + x] - pixels[y * width + x] >= 8]
+                if len(line) >= 450:
+                    candidates.append(line)
+            require(candidates, f"No list separator found in {path} between y={top} and y={bottom}")
+            line = max(candidates, key=len)
+            result.append((line[0], line[-1]))
+        return result
+
+    home_edges, chat_edges = endpoints(home), endpoints(chat)
+    require(all(abs(h - c) <= 1
+                for home_line, chat_line in zip(home_edges, chat_edges)
+                for h, c in zip(home_line, chat_line)),
+            f"Chat separator endpoints {chat_edges} differ from Home {home_edges}")
+    print(f"Chat separators match Home: {chat_edges}")
+
+
+def verify_soft_edge_screenshot(path, home=False):
+    # Compare local contrast at the title's height to detect a fully hidden row label.
+    width, pixels = screenshot_pixels(path)
     if home:
         # The Home title ends above this strip. Row text stays visible there through the soft edge.
         strip = [pixel for y in range(56, 67) for pixel in pixels[y * width + 299:y * width + 348]]
@@ -393,6 +421,8 @@ def main():
     parser.add_argument("--native-overlay", action="store_true", help="Also test UIKit edge gestures")
     parser.add_argument("--soft-edge-screenshot", type=Path, help="Check the light-mode title overlap screenshot")
     parser.add_argument("--home-soft-edge-screenshot", type=Path, help="Check the dark-mode Home title overlap screenshot")
+    parser.add_argument("--separator-screenshots", nargs=2, type=Path, metavar=("HOME", "CHAT"),
+                        help="Compare landscape list separators with the tiled sidebar open")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
@@ -404,6 +434,8 @@ def main():
         verify_soft_edge_screenshot(args.soft_edge_screenshot)
     if args.home_soft_edge_screenshot:
         verify_soft_edge_screenshot(args.home_soft_edge_screenshot, home=True)
+    if args.separator_screenshots:
+        verify_separator_screenshots(*args.separator_screenshots)
     if args.device:
         require(args.settle >= 0, "--settle must be non-negative")
         journey = Journey(args.device, args.output.resolve(), args.settle)

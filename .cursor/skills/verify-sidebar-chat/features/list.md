@@ -22,6 +22,10 @@ python3 tests/verify.py --device "$SIM_USE_DEVICE" --rows-only --settle 5 --reco
 
 The test scrolls to the lower rows, selects chat 14 and clears it. It compares the same rows' heights and vertical positions before and after both transitions. Review the recording for transient overlaps or gaps while the panes move.
 
+### Home and Chat separator length
+
+On the iPhone Duo inner display in landscape-left, use light appearance and default text size. With the sidebar tiled, capture Home at the top using `sim-use screenshot`. Switch to Chat, clear any selected conversation, reopen the tiled sidebar if needed, and capture the unscrolled list after it settles. Run `python3 tests/verify.py --separator-screenshots home.png chat.png`. Keep both screenshots. The top separator and the first row separator must match Home at both ends.
+
 ### Soft top scroll edge
 
 On the iPhone Duo inner display in landscape-left, use light appearance and default text size. Start at the top with the sidebar closed, select chat 1, and let the selection animation finish.
