@@ -18,7 +18,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         tabs.mode = .tabSidebar
         tabs.tabs = [
             UITab(title: "ホーム", image: UIImage(systemName: "house"), identifier: "home") { _ in
-                UINavigationController(rootViewController: HomeViewController())
+                HomeViewController()
             },
             UITab(title: "チャット", image: UIImage(systemName: "bubble.left"), identifier: "chat") { _ in
                 ChatSplitViewController()
@@ -49,6 +49,8 @@ final class ConversationTabBarController: UITabBarController {
 
 
 private final class HomeViewController: UIViewController, UITabBarController.Sidebar.Delegate {
+    private let sidebarBar = UINavigationBar()
+
     private lazy var sidebarButtonGroup: UIBarButtonItemGroup = {
         let item = tabBarController.flatMap(sidebarToggleBarButtonItemGroup(for:))?.barButtonItems.first
         let button = UIBarButtonItem(
@@ -65,8 +67,19 @@ private final class HomeViewController: UIViewController, UITabBarController.Sid
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        navigationItem.style = .editor
         view.backgroundColor = .systemBackground
+        navigationItem.style = .editor
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        sidebarBar.standardAppearance = appearance
+        sidebarBar.setItems([navigationItem], animated: false)
+        sidebarBar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(sidebarBar)
+        NSLayoutConstraint.activate([
+            sidebarBar.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            sidebarBar.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            sidebarBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        ])
 
         let title = UILabel()
         title.text = "ホーム"
@@ -109,6 +122,7 @@ private final class HomeViewController: UIViewController, UITabBarController.Sid
     private func updateSidebarButton() {
         guard let sidebar = tabBarController?.sidebar else { return }
         let group = sidebar.isAvailable && sidebar.isHidden ? sidebarButtonGroup : nil
+        sidebarBar.isHidden = group == nil
         if navigationItem.leadingItemGroups.first !== group {
             navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }

@@ -234,8 +234,9 @@ class Journey:
 
         def home_sidebar_button(entries):
             self.element(entries, "ホーム", "StaticText")
-            leading = [item for item in entries if item["frame"]["x"] < 50 and item["frame"]["y"] < 80]
-            return self.element(leading, "Toggle sidebar", "Button")
+            button = self.element(entries, "Toggle sidebar", "Button")
+            require(button["x"] < 50 and button["y"] < 80, "Show the only Home sidebar button at the top left")
+            return button
 
         self.tap(self.wait("landscape-home-sidebar-closed", home_sidebar_button))
         self.wait("landscape-home-sidebar-open", lambda entries: self.element(entries, "Hide Sidebar", "Button"))
