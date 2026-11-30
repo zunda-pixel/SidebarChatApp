@@ -70,7 +70,6 @@ private final class HomeViewController: UICollectionViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.topEdgeEffect.style = .soft
-        collectionView.backgroundColor = .systemBackground
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, HomeItem>()
         snapshot.appendSections([.items])
@@ -92,7 +91,6 @@ private final class HomeViewController: UICollectionViewController {
 
         let detail = UIViewController()
         detail.navigationItem.title = item.label
-        detail.view.backgroundColor = .systemBackground
         navigationController.pushViewController(detail, animated: true)
     }
 }
