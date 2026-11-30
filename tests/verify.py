@@ -339,7 +339,11 @@ class Journey:
         subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process",
                         self.device, "com.example.SidebarChatApp"], check=True, timeout=15)
         self.tap(self.wait("relaunch-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
-        self.wait("deleted-after-relaunch", deleted)
+        def restored(entries):
+            self.element(entries, first, "StaticText")
+            self.element(entries, second, "StaticText")
+
+        self.wait("conversations-restored-after-relaunch", restored)
 
     def verify_folded_detail(self):
         expand = "Expand Conversation"

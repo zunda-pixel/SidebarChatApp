@@ -1,8 +1,7 @@
 import UIKit
 
 final class ChatMessageSession {
-    private static let deletedConversationsKey = "DeletedSampleConversations"
-    private var deletedConversations = Set(UserDefaults.standard.stringArray(forKey: deletedConversationsKey) ?? [])
+    private var deletedConversations: Set<String> = []
     var messages: [String: [String]] = [:]
     var drafts: [String: String] = [:]
 
@@ -12,7 +11,6 @@ final class ChatMessageSession {
 
     func deleteConversations(_ titles: Set<String>) {
         deletedConversations.formUnion(titles)
-        UserDefaults.standard.set(deletedConversations.sorted(), forKey: Self.deletedConversationsKey)
         for title in titles {
             messages.removeValue(forKey: title)
             drafts.removeValue(forKey: title)
