@@ -424,6 +424,44 @@ class Journey:
         require(all(abs(message[key] - restored_message[key]) <= 2 for key in message),
                 "Restore the message to its original position and size")
 
+    def verify_detail_push(self):
+        conversation = "サンプルチャット 5"
+        action = "待ち合わせ場所を開く"
+
+        def messages(entries):
+            self.element(entries, conversation, "Heading")
+            self.element(entries, "会話詳細を拡大", "Button")
+            return self.element(entries, action, "Button")
+
+        before = self.wait("push-list-before", lambda entries: self.element(entries, conversation, "StaticText"))
+        self.tap(self.wait("push-source", messages))
+
+        def destination(entries):
+            self.element(entries, "会話一覧", "Heading")
+            row = self.element(entries, conversation, "StaticText")
+            require(row == before, "The selected row must stay in place during the detail push")
+            title = self.element(entries, "待ち合わせ場所", "Heading")
+            location = self.element(entries, "14時に駅の改札前", "StaticText")
+            require(min(title["x"], location["x"]) >= row["x"] + row["width"],
+                    "The pushed screen must stay to the right of the conversation list")
+            return self.element(entries, "Back")
+
+        self.tap(self.wait("push-destination", destination))
+        self.tap(self.wait("push-back-to-messages", messages))
+        self.wait("push-destination-again", destination)
+        other = "サンプルチャット 6"
+        self.tap(self.wait("push-other-conversation", lambda entries: self.element(entries, other, "StaticText")))
+
+        def new_conversation(entries):
+            self.element(entries, other, "Heading")
+            self.element(entries, other + "へようこそ。", "StaticText")
+            self.element(entries, "会話詳細を拡大", "Button")
+            self.element(entries, action, "Button")
+            require(not any(item.get("label") in ("待ち合わせ場所", "Back") for item in entries),
+                    "A new conversation must start at its message screen")
+
+        self.wait("push-new-conversation", new_conversation)
+
     def exercise(self, native_overlay=False):
         row = self.wait("01-list", lambda entries: self.list_only(entries, False))
         self.tap(row)
@@ -465,6 +503,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
+    mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
     args = parser.parse_args()
@@ -492,6 +531,8 @@ def main():
                 journey.verify_portrait_tab_bar()
             elif args.chat_sidebar_titles:
                 journey.verify_chat_sidebar_titles(native_overlay=args.native_overlay)
+            elif args.detail_push:
+                journey.verify_detail_push()
             elif args.rows_only:
                 journey.verify_scrolled_rows()
             else:

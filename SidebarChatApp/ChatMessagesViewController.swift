@@ -6,6 +6,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     private struct Message {
         let text: String
         let isOutgoing: Bool
+        var opensMeetingPlace = false
     }
 
     private var conversation: String?
@@ -13,8 +14,10 @@ final class ChatMessagesViewController: UICollectionViewController {
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private var bubbleDisplayLink: CADisplayLink?
-    private let messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { cell, _, message in
-        cell.configure(text: message.text, isOutgoing: message.isOutgoing)
+    var onOpenMeetingPlace: (() -> Void)?
+    private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { [weak self] cell, _, message in
+        cell.configure(text: message.text, isOutgoing: message.isOutgoing,
+                       action: message.opensMeetingPlace ? self?.onOpenMeetingPlace : nil)
     }
 
     init() {
@@ -112,6 +115,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         collectionView.topEdgeEffect.style = .soft
         collectionView.alwaysBounceVertical = true
         collectionView.allowsSelection = false
+        _ = messageCell
     }
 
     func showConversation(_ title: String?) {
@@ -124,7 +128,8 @@ final class ChatMessagesViewController: UICollectionViewController {
                 .init(text: "土曜日なら空いています。駅の近くに新しいカフェができたので、行ってみませんか？", isOutgoing: false),
                 .init(text: "いいですね。14時に駅の改札で待ち合わせましょう。", isOutgoing: true),
                 .init(text: "了解です。お店の場所を送っておきますね。", isOutgoing: false),
-                .init(text: "ありがとう。当日を楽しみにしています！", isOutgoing: true)
+                .init(text: "ありがとう。当日を楽しみにしています！", isOutgoing: true),
+                .init(text: "待ち合わせ場所を開く", isOutgoing: false, opensMeetingPlace: true)
             ]
         } ?? []
         if isViewLoaded {
@@ -150,6 +155,9 @@ private final class ChatMessageCell: UICollectionViewCell {
     private let bubble = UIView()
     private let bubbleBackground = UIView()
     private let messageLabel = UILabel()
+    private let actionButton = UIButton(type: .custom)
+    private var action: (() -> Void)?
+    private lazy var actionHeight = bubble.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
     private lazy var animatedLabel: UILabel = {
         let label = UILabel()
         label.numberOfLines = 0
@@ -198,7 +206,15 @@ private final class ChatMessageCell: UICollectionViewCell {
             messageLabel.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -9)
         ])
 
-        messageLabel.isAccessibilityElement = true
+        actionButton.translatesAutoresizingMaskIntoConstraints = false
+        actionButton.addAction(UIAction { [weak self] _ in self?.action?() }, for: .primaryActionTriggered)
+        bubble.addSubview(actionButton)
+        NSLayoutConstraint.activate([
+            actionButton.leadingAnchor.constraint(equalTo: bubble.leadingAnchor),
+            actionButton.trailingAnchor.constraint(equalTo: bubble.trailingAnchor),
+            actionButton.topAnchor.constraint(equalTo: bubble.topAnchor),
+            actionButton.bottomAnchor.constraint(equalTo: bubble.bottomAnchor)
+        ])
     }
 
     func setTrailingBubbleInset(_ inset: CGFloat) {
@@ -268,7 +284,7 @@ private final class ChatMessageCell: UICollectionViewCell {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(text: String, isOutgoing: Bool) {
+    func configure(text: String, isOutgoing: Bool, action: (() -> Void)?) {
         incomingAlignment.isActive = false
         outgoingAlignment.isActive = false
         (isOutgoing ? outgoingAlignment : incomingAlignment).isActive = true
@@ -276,7 +292,13 @@ private final class ChatMessageCell: UICollectionViewCell {
         backgroundTrailing.isActive = false
         (isOutgoing ? backgroundTrailing : backgroundLeading).isActive = true
         bubbleBackground.backgroundColor = isOutgoing ? .systemBlue.withAlphaComponent(0.16) : .secondarySystemFill
+        self.action = action
+        actionButton.isHidden = action == nil
+        actionButton.accessibilityLabel = action == nil ? nil : text
+        actionHeight.isActive = action != nil
         messageLabel.text = text
+        messageLabel.textColor = action == nil ? .label : .link
+        messageLabel.isAccessibilityElement = action == nil
         messageLabel.accessibilityValue = isOutgoing ? "送信" : "受信"
     }
 }

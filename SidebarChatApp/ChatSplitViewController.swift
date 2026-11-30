@@ -69,7 +69,7 @@ private final class ChatDetailNavigationController: UINavigationController {
     }
 }
 
-final class ChatSplitViewController: UIViewController {
+final class ChatSplitViewController: UIViewController, UINavigationControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
     private let listTitle = "会話一覧"
@@ -133,6 +133,7 @@ final class ChatSplitViewController: UIViewController {
 
         configureDetail()
         let secondary = ChatDetailNavigationController(rootViewController: detail)
+        secondary.delegate = self
         detailNavigation = secondary
         split.setViewController(secondary, for: .secondary)
 
@@ -416,14 +417,18 @@ final class ChatSplitViewController: UIViewController {
             updateColumnGeometry()
             view.layoutIfNeeded()
         }
-        // Lay out the native title while the already-sized detail column is still offscreen.
+        let isNewConversation = detailTitle != title
         detailTitle = title
+        detail.navigationItem.title = title
         messages.showConversation(title)
+        if isNewConversation {
+            detailNavigation?.popToRootViewController(animated: conversationIsSelected && sidebarTransition == nil)
+        }
         if !conversationIsSelected {
             if separator.isHidden {
                 separator.alpha = 1
             }
-            detail.navigationItem.title = title
+            // Lay out the native title while the already-sized detail column is still offscreen.
             detailNavigation?.layoutTitle()
             startTitleAlignment()
         }
@@ -499,7 +504,9 @@ final class ChatSplitViewController: UIViewController {
         updateScrollIndicator()
         separator.isHidden = false
         separator.alpha = 1
-        navigationItem.rightBarButtonItem = detailSizeButton
+        if detailNavigation?.transitionCoordinator == nil {
+            navigationItem.rightBarButtonItem = detailSizeButton
+        }
         updateColumnGeometry()
         alignSeparator()
     }
@@ -581,6 +588,7 @@ final class ChatSplitViewController: UIViewController {
     }
 
     private func hideDetail() {
+        detailNavigation?.popToRootViewController(animated: false)
         detailTitle = nil
         detail.navigationItem.title = nil
         messages.showConversation(nil)
@@ -588,7 +596,42 @@ final class ChatSplitViewController: UIViewController {
         updateColumnGeometry()
     }
 
+    private func openMeetingPlace() {
+        guard conversationIsSelected, let detailNavigation,
+              detailNavigation.topViewController === detail,
+              detailNavigation.transitionCoordinator == nil else { return }
+
+        let destination = UIViewController()
+        destination.title = "待ち合わせ場所"
+        destination.view.backgroundColor = conversationPaneBackground
+        let location = UILabel()
+        location.text = "14時に駅の改札前"
+        location.font = .preferredFont(forTextStyle: .body)
+        location.adjustsFontForContentSizeCategory = true
+        location.numberOfLines = 0
+        location.translatesAutoresizingMaskIntoConstraints = false
+        destination.view.addSubview(location)
+        let content = destination.view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            location.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            location.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            location.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20)
+        ])
+        navigationItem.rightBarButtonItem = nil
+        detailNavigation.pushViewController(destination, animated: true)
+    }
+
+    func navigationController(
+        _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
+    ) {
+        guard navigationController === detailNavigation, viewController === detail, conversationIsSelected else { return }
+        navigationItem.rightBarButtonItem = detailSizeButton
+        self.navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
+    }
+
     private func configureDetail() {
+        messages.onOpenMeetingPlace = { [weak self] in self?.openMeetingPlace() }
+        detail.navigationItem.backButtonDisplayMode = .minimal
         detail.view.backgroundColor = conversationPaneBackground
         detail.view.clipsToBounds = true
 
