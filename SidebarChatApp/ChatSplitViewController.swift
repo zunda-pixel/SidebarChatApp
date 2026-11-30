@@ -258,7 +258,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             listTrailing,
             list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor)
         ])
-        installChatInputBar(list.searchField, in: listColumn.view, below: list.view)
+        let listHost = listColumn.view!
+        let searchField = list.searchField
+        addChatInputBar(searchField, to: listHost)
+        listHost.keyboardLayoutGuide.usesBottomSafeArea = false
+        let searchBottom = searchField.bottomAnchor.constraint(equalTo: listHost.bottomAnchor, constant: -24)
+        searchBottom.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            searchBottom,
+            searchField.bottomAnchor.constraint(lessThanOrEqualTo: listHost.keyboardLayoutGuide.topAnchor, constant: -8),
+            list.view.bottomAnchor.constraint(equalTo: searchField.topAnchor, constant: -8)
+        ])
         list.didMove(toParent: listColumn)
 
         separator.backgroundColor = .opaqueSeparator
@@ -966,7 +976,7 @@ private final class ChatListViewController: UICollectionViewController {
 
     private(set) lazy var searchField: UISearchTextField = {
         let field = UISearchTextField()
-        field.placeholder = "会話を検索"
+        field.placeholder = "検索"
         field.accessibilityLabel = "会話を検索"
         field.returnKeyType = .done
         field.addAction(UIAction { [weak self] _ in self?.filterConversations() }, for: .editingChanged)

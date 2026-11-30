@@ -245,7 +245,13 @@ class Journey:
         message = "入力欄の確認"
         chat = "サンプルチャット 5"
         other = "サンプルチャット 1"
-        self.tap(self.wait("search-field", lambda entries: self.element(entries, search, "TextField")))
+        def empty_search(entries):
+            field = self.element(entries, search, "TextField")
+            require(any(item.get("label") == search and item.get("value") == "検索" for item in entries),
+                    "The empty search field must display 検索")
+            return field
+
+        self.tap(self.wait("search-field", empty_search))
         self.run("type", "5")
 
         def filtered(entries, *, search_at_top):
@@ -320,6 +326,11 @@ class Journey:
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         self.wait("landscape-search", lambda entries: filtered(entries, search_at_top=False))
+        landscape = json.loads((self.output / "landscape-search.json").read_text())["data"]
+        field = self.element(landscape["entries"], search, "TextField")
+        screen = landscape["screen"]
+        bottom_gap = screen["y"] + screen["height"] - field["y"] - field["height"]
+        require(abs(bottom_gap - 24) <= 1, f"The search field must be 24 pt above the screen bottom, got {bottom_gap} pt")
         def aligned_composer(entries):
             sent(entries)
             field = self.element(entries, "メッセージ", "TextField")
