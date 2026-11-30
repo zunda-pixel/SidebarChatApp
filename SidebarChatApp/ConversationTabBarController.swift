@@ -6,14 +6,14 @@ final class ConversationTabBarController: UITabBarController {
         tabs.mode = .tabSidebar
         tabs.tabs = [
             UITab(
-                title: "ホーム",
+                title: "Home",
                 image: UIImage(systemName: "house"),
                 identifier: "home"
             ) { _ in
                 HomeTabViewController()
             },
             UITab(
-                title: "チャット",
+                title: "Chat",
                 image: UIImage(systemName: "bubble.left"),
                 identifier: "chat"
             ) { _ in
@@ -37,6 +37,6 @@ final class ConversationTabBarController: UITabBarController {
     }
 }
 
-#Preview("ホームタブ") {
+#Preview("Home Tab") {
     ConversationTabBarController.makeDefault()
 }

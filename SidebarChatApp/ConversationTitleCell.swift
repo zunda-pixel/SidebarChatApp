@@ -37,8 +37,8 @@ final class ConversationTitleCell: UICollectionViewListCell {
     }
 }
 
-#Preview("会話の行", traits: .fixedLayout(width: 320, height: 53)) {
+#Preview("Conversation Row", traits: .fixedLayout(width: 320, height: 53)) {
     let cell = ConversationTitleCell(frame: CGRect(x: 0, y: 0, width: 320, height: 53))
-    cell.titleLabel.text = "サンプルチャット 1"
+    cell.titleLabel.text = "Sample Chat 1"
     return cell
 }

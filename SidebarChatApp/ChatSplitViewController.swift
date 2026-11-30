@@ -4,7 +4,7 @@ import UIKitCorePrivate
 final class ChatSplitViewController: UIViewController, UINavigationControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
-    private let listTitle = "会話一覧"
+    private let listTitle = "Conversations"
     private var detailTitle: String?
     private let separator = UIView()
     private let list = ChatListViewController()
@@ -470,7 +470,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             ? "arrow.down.right.and.arrow.up.left"
             : "arrow.up.left.and.arrow.down.right"
         detailSizeButton.image = UIImage(systemName: imageName)
-        detailSizeButton.accessibilityLabel = detailIsExpanded ? "会話一覧を表示" : "会話詳細を拡大"
+        detailSizeButton.accessibilityLabel = detailIsExpanded ? "Show Conversations" : "Expand Conversation"
     }
 
     private func closeConversation() {
@@ -585,9 +585,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 }
 
-#Preview("分割表示の会話", traits: .landscapeLeft) {
+#Preview("Conversation in Split View", traits: .landscapeLeft) {
     let chat = ChatSplitViewController()
     let navigation = UINavigationController(rootViewController: chat)
-    chat.restoreConversation("サンプルチャット 5")
+    chat.restoreConversation("Sample Chat 5")
     return navigation
 }

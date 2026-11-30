@@ -24,7 +24,7 @@ On the inner iPhone Duo display in landscape-left, use light appearance and defa
 
 ### Search and local message entry
 
-On the iPhone Duo inner display, start at the unselected conversation list in portrait with an empty search field. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-inputs --record --settle 3`. The journey filters conversations, opens a result, sends a local message and rotates to the split view to verify both search and the sent bubble. Check that the empty search field shows 検索. Search is above the list in portrait with the bottom tab bar and 24 pt above the screen bottom with the sidebar when the keyboard is hidden. Check that the composer remains below messages and above the software keyboard when visible. Capture the focused composer as evidence. At the default text size, the single-line composer is compact and its ends align with the incoming and outgoing bubbles in the split view. The composer should omit Send when empty and after sending. After typing, the trailing Send button should show a white up arrow in a solid blue capsule wider than it is tall. The screenshot assertion checks that the rendered white arrow is approximately 13 × 16 pt at the default text size. Review the composer-editing screenshot and confirm the send button has a 44 pt tap target.
+On the iPhone Duo inner display, start at the unselected conversation list in portrait with an empty search field. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-inputs --record --settle 3`. The journey filters conversations, opens a result, sends a local message and rotates to the split view to verify both search and the sent bubble. Check that the empty search field shows Search. Search is above the list in portrait with the bottom tab bar and 24 pt above the screen bottom with the sidebar when the keyboard is hidden. Check that the composer remains below messages and above the software keyboard when visible. Capture the focused composer as evidence. At the default text size, the single-line composer is compact and its ends align with the incoming and outgoing bubbles in the split view. The composer should omit Send when empty and after sending. After typing, the trailing Send button should show a white up arrow in a solid blue capsule wider than it is tall. The screenshot assertion checks that the rendered white arrow is approximately 13 × 16 pt at the default text size. Review the composer-editing screenshot and confirm the send button has a 44 pt tap target.
 
 ### Single-column chat with bottom tabs
 
@@ -55,7 +55,7 @@ output="$(mktemp -d /tmp/sidebar-selection.XXXXXX)"
 sim-use record-video --fps 60 --scale 0.5 --output "$output/selection.mp4" &
 recording=$!
 sleep 1
-sim-use tap --label 'サンプルチャット 5'
+sim-use tap --label 'Sample Chat 5'
 sleep 5
 kill -INT "$recording"
 wait "$recording"
@@ -96,7 +96,7 @@ Open `landscape-composer.png` from the Chat input journey after sending and rota
 
 In `landscape-search-underlap.png`, check that the row behind the search field is softened by the translucent background and that its separator remains visible beside the field. To review the composer, open sample conversation 5 in portrait, paste and send the sentence `A long message for checking the translucent composer.` seven times as a single message, and rotate to landscape. Swipe from `650,180` to `650,595` to bring the bubble behind the empty composer. Capture a screenshot with `sim-use screenshot --device "$SIM_USE_DEVICE" --output landscape-composer-underlap.png`. The bubble color should show through the glass. Swipe upward until the end of the thread and confirm the entire last bubble clears the composer.
 
-For search styling, use the same Chat input journey in light mode and review `landscape-search-underlap.png` with an empty search field. The assertions check 48 pt height and 20 pt leading inset. At 3× scale the field begins about 60 px from the left and is about 144 px tall. The 検索 placeholder should be visibly darker than the composer placeholder.
+For search styling, use the same Chat input journey in light mode and review `landscape-search-underlap.png` with an empty search field. The assertions check 48 pt height and 20 pt leading inset. At 3× scale the field begins about 60 px from the left and is about 144 px tall. The Search placeholder should be visibly darker than the composer placeholder.
 
 In `portrait-search-underlap.png`, check that a conversation row is visible through the top search bar after scrolling. The Chat input journey also verifies that the filtered first row starts below the field.
 

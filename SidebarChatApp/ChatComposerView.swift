@@ -17,8 +17,8 @@ final class ChatComposerView: UIView {
 
     init() {
         super.init(frame: .zero)
-        textField.placeholder = "メッセージ"
-        textField.accessibilityLabel = "メッセージ"
+        textField.placeholder = "Message"
+        textField.accessibilityLabel = "Message"
         textField.adjustsFontForContentSizeCategory = true
         textField.font = .preferredFont(forTextStyle: .body)
         textField.returnKeyType = .send
@@ -37,7 +37,7 @@ final class ChatComposerView: UIView {
         sendStyle.background.backgroundInsets = .init(top: 8, leading: 3, bottom: 8, trailing: 3)
         sendStyle.contentInsets = .init(top: 0, leading: 0, bottom: 0, trailing: 0)
         sendButton.configuration = sendStyle
-        sendButton.accessibilityLabel = "送信"
+        sendButton.accessibilityLabel = "Send"
         sendButton.isHidden = true
         let sendWidth = sendButton.widthAnchor.constraint(equalToConstant: 44)
         sendWidth.priority = .defaultHigh
@@ -84,8 +84,8 @@ final class ChatComposerView: UIView {
     }
 }
 
-#Preview("メッセージ入力欄", traits: .fixedLayout(width: 320, height: 44)) {
+#Preview("Message Composer", traits: .fixedLayout(width: 320, height: 44)) {
     let composer = ChatComposerView()
-    composer.text = "メッセージの下書き"
+    composer.text = "Message draft"
     return composer
 }

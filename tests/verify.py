@@ -9,9 +9,9 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-CHAT = "サンプルチャット 1"
-FIRST_MESSAGE = CHAT + "へようこそ。"
-REPLY = "こんにちは！週末の予定はどうですか？"
+CHAT = "Sample Chat 1"
+FIRST_MESSAGE = f"Welcome to {CHAT}."
+REPLY = "Hi! What are your plans for the weekend?"
 
 
 def require(condition, message):
@@ -160,11 +160,11 @@ class Journey:
         time.sleep(self.settle)
 
     def list_only(self, entries, sidebar):
-        self.element(entries, "会話一覧", "Heading")
+        self.element(entries, "Conversations", "Heading")
         self.element(entries, "Hide Sidebar" if sidebar else "Toggle sidebar", "Button")
         require(sum(item.get("label") in ("Hide Sidebar", "Toggle sidebar")
                     for item in entries) == 1, "Exactly one sidebar button must be visible")
-        require(not any(item.get("label") in (FIRST_MESSAGE, "会話詳細を拡大", "会話一覧を表示")
+        require(not any(item.get("label") in (FIRST_MESSAGE, "Expand Conversation", "Show Conversations")
                         or (item.get("label") == CHAT and item["role"] == "Heading")
                         for item in entries), "Selection must be cleared")
         return self.element(entries, CHAT, "StaticText")
@@ -172,20 +172,20 @@ class Journey:
     def detail(self, entries, expanded=False):
         title = self.element(entries, CHAT, "Heading")
         message = self.element(entries, FIRST_MESSAGE, "StaticText")
-        button = self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大", "Button")
+        button = self.element(entries, "Show Conversations" if expanded else "Expand Conversation", "Button")
         reply = self.element(entries, REPLY, "StaticText")
         require(message["x"] < reply["x"] and reply["x"] + reply["width"] < button["x"],
                 "Align incoming and outgoing messages on opposite sides before the toolbar")
-        require(not any(item["role"] == "Button" and item.get("label") in ("閉じる", "Close")
+        require(not any(item["role"] == "Button" and item.get("label") == "Close"
                         for item in entries), "The right toolbar must omit the close button")
         if expanded:
             require(0 <= title["x"] <= 32, "Keep the expanded detail title inside the leading edge")
             require(title["x"] <= message["x"] <= title["x"] + 36,
                     "Keep the first message near the leading edge of expanded detail")
-            require(not any(item.get("label") in ("会話一覧", "Toggle sidebar", "Hide Sidebar")
+            require(not any(item.get("label") in ("Conversations", "Toggle sidebar", "Hide Sidebar")
                             for item in entries), "The list header and sidebar button must slide away")
         else:
-            header = self.element(entries, "会話一覧", "Heading")
+            header = self.element(entries, "Conversations", "Heading")
             row = self.element(entries, CHAT, "StaticText")
             edge = row["x"] + row["width"]
             require(abs(header["y"] - title["y"]) <= 2, "Align both navigation titles vertically")
@@ -195,10 +195,10 @@ class Journey:
         return button
 
     def verify_scrolled_rows(self):
-        chat = "サンプルチャット 14"
+        chat = "Sample Chat 14"
 
         def layout(entries, selected):
-            rows = [self.element(entries, f"サンプルチャット {number}", "StaticText")
+            rows = [self.element(entries, f"Sample Chat {number}", "StaticText")
                     for number in range(12, 19)]
             headings = {item.get("label") for item in entries if item["role"] == "Heading"}
             require((chat in headings) == selected, "Expected the conversation selection to change")
@@ -241,14 +241,14 @@ class Journey:
         require(before == after, "The detail toolbar moved during the overlay transition")
 
     def verify_chat_inputs(self):
-        search = "会話を検索"
-        message = "入力欄の確認"
-        chat = "サンプルチャット 5"
-        other = "サンプルチャット 1"
+        search = "Search Conversations"
+        message = "Composer check"
+        chat = "Sample Chat 5"
+        other = "Sample Chat 1"
         def empty_search(entries):
             field = self.element(entries, search, "TextField")
-            require(any(item.get("label") == search and item.get("value") == "検索" for item in entries),
-                    "The empty search field must display 検索")
+            require(any(item.get("label") == search and item.get("value") == "Search" for item in entries),
+                    "The empty search field must display the Search placeholder")
             return field
 
         self.run("swipe", "180,755", "180,210", "--duration", "0.4")
@@ -256,7 +256,7 @@ class Journey:
         def top_search_underlap(entries):
             field = empty_search(entries)
             center = field["y"] + field["height"] / 2
-            require(any((item.get("label") or "").startswith("サンプルチャット ")
+            require(any((item.get("label") or "").startswith("Sample Chat ")
                         and item["role"] == "StaticText"
                         and item["frame"]["y"] <= center < item["frame"]["y"] + item["frame"]["height"]
                         for item in entries),
@@ -273,7 +273,7 @@ class Journey:
             require(not any(item.get("label") == other for item in entries), "Search must filter unrelated rows")
             field = self.element(entries, search, "TextField")
             if search_at_top:
-                title = self.element(entries, "会話一覧", "Heading")
+                title = self.element(entries, "Conversations", "Heading")
                 require(title["y"] + title["height"] <= field["y"] and field["y"] + field["height"] <= row["y"],
                         "With bottom tabs, search belongs between the title and the list")
             else:
@@ -282,17 +282,17 @@ class Journey:
 
         self.tap(self.wait("search-result", lambda entries: filtered(entries, search_at_top=True)))
         def send_button(entries):
-            frame = self.element(entries, "送信", "Button")
+            frame = self.element(entries, "Send", "Button")
             require(min(frame["width"], frame["height"]) >= 44, "Keep the send button easy to tap")
-            field = self.element(entries, "メッセージ", "TextField")
+            field = self.element(entries, "Message", "TextField")
             require(frame["x"] >= field["x"] + field["width"], "Keep Send to the right of the composer field")
             require(44 <= field["height"] <= 46, "Use a compact single-line composer at the default text size")
             return frame
 
         def empty_composer(entries):
-            require(not any(item.get("label") == "送信" and item["role"] == "Button" for item in entries),
+            require(not any(item.get("label") == "Send" and item["role"] == "Button" for item in entries),
                     "An empty composer must not show a send button")
-            return self.element(entries, "メッセージ", "TextField")
+            return self.element(entries, "Message", "TextField")
 
         self.tap(self.wait("composer-field", empty_composer))
         self.run("paste", message)
@@ -349,8 +349,8 @@ class Journey:
         require(abs(field["x"] - screen["x"] - 20) <= 1, "Inset the landscape search bar 20 pt from the leading edge")
         def aligned_composer(entries):
             sent(entries)
-            field = self.element(entries, "メッセージ", "TextField")
-            incoming = self.element(entries, chat + "へようこそ。", "StaticText")
+            field = self.element(entries, "Message", "TextField")
+            incoming = self.element(entries, f"Welcome to {chat}.", "StaticText")
             outgoing = self.element(entries, REPLY, "StaticText")
             require(abs(field["x"] - incoming["x"] - 2) <= 1,
                     "Align the composer and incoming bubble leading edges")
@@ -359,7 +359,7 @@ class Journey:
 
         self.wait("landscape-composer-sent", aligned_composer)
         composer_state = json.loads((self.output / "landscape-composer-sent.json").read_text())["data"]
-        composer = self.element(composer_state["entries"], "メッセージ", "TextField")
+        composer = self.element(composer_state["entries"], "Message", "TextField")
         composer_gap = screen["y"] + screen["height"] - composer["y"] - composer["height"]
         require(abs(composer_gap - 26.5) <= 1, f"Expected a 28 pt gap below the composer glass, got {composer_gap + 1.5} pt")
         self.run("screenshot", "--output", str(self.output / "landscape-composer.png"))
@@ -375,7 +375,7 @@ class Journey:
         def search_underlap(entries):
             search_field = empty_search(entries)
             center = search_field["y"] + search_field["height"] / 2
-            require(any((item.get("label") or "").startswith("サンプルチャット ")
+            require(any((item.get("label") or "").startswith("Sample Chat ")
                         and item["role"] == "StaticText"
                         and item["frame"]["y"] <= center < item["frame"]["y"] + item["frame"]["height"]
                         for item in entries),
@@ -388,20 +388,20 @@ class Journey:
         self.run("swipe", f"180,{start_y}", "180,135", "--duration", "0.4")
 
         def last_search_row(entries):
-            last = self.element(entries, "サンプルチャット 20", "StaticText")
+            last = self.element(entries, "Sample Chat 20", "StaticText")
             require(last["y"] + last["height"] <= search_field["y"] + 1,
                     "The last conversation must scroll completely above the search bar")
 
         self.wait("landscape-search-last-row", last_search_row)
 
     def verify_chat_keyboard_focus(self):
-        labels = ("会話を検索", "メッセージ")
+        labels = ("Search Conversations", "Message")
         def fields(entries):
             return {label: self.element(entries, label, "TextField") for label in labels}
 
         resting = self.wait("keyboard-focus-resting", fields)
-        for focused, inactive, name in (("会話を検索", "メッセージ", "search"),
-                                         ("メッセージ", "会話を検索", "composer")):
+        for focused, inactive, name in (("Search Conversations", "Message", "search"),
+                                         ("Message", "Search Conversations", "composer")):
             self.tap(resting[focused])
             require(self.run("ios", "keyboard-state").strip() == "soft", "Enable the software keyboard on the Duo")
             def focused_bar(entries):
@@ -416,17 +416,17 @@ class Journey:
             self.run("screenshot", "--output", str(self.output / f"keyboard-focus-{name}.png"))
             if name == "search":
                 self.tap(self.wait("keyboard-focus-other-conversation", lambda entries:
-                                   self.element(entries, "サンプルチャット 6", "StaticText")))
+                                   self.element(entries, "Sample Chat 6", "StaticText")))
                 self.wait("keyboard-focus-restored", lambda entries: require(fields(entries) == resting,
                           "Both bars must return to their resting positions after dismissing search"))
 
     def verify_chat_rotation(self):
         def visible_list(entries):
-            self.element(entries, "会話一覧", "Heading")
+            self.element(entries, "Conversations", "Heading")
             rows = [
                 item for item in entries
                 if item["role"] == "StaticText"
-                and (item.get("label") or "").startswith("サンプルチャット ")
+                and (item.get("label") or "").startswith("Sample Chat ")
                 and 80 <= item["frame"]["y"] <= 600
             ]
             require(len(rows) >= 3, "The conversation list must have visible rows after rotation")
@@ -453,14 +453,14 @@ class Journey:
 
     def verify_portrait_tab_bar(self):
         def bottom_tab(entries):
-            self.element(entries, "会話一覧", "Heading")
-            tab = self.element(entries, "チャット")
-            home = self.element(entries, "ホーム")
-            row = self.element(entries, "サンプルチャット 12", "StaticText")
+            self.element(entries, "Conversations", "Heading")
+            tab = self.element(entries, "Chat")
+            home = self.element(entries, "Home")
+            row = self.element(entries, "Sample Chat 12", "StaticText")
             require(home["x"] < tab["x"], "Home must precede Chat")
             require(abs(home["y"] - tab["y"]) <= 2, "Home and Chat must share the bottom tab bar")
             require(tab["y"] >= row["y"] + row["height"], "The chat tab must be at the bottom")
-            underlap = self.element(entries, "サンプルチャット 15", "StaticText")
+            underlap = self.element(entries, "Sample Chat 15", "StaticText")
             row_center = underlap["y"] + underlap["height"] / 2
             require(tab["y"] <= row_center <= tab["y"] + tab["height"],
                     "A conversation row must extend behind the bottom tab bar")
@@ -468,40 +468,40 @@ class Journey:
                             for item in entries), "Portrait must omit the sidebar button")
             return self.element(entries, CHAT, "StaticText")
 
-        home_title = self.wait("portrait-initial-home", lambda entries: self.element(entries, "ホーム", "Heading"))
-        home_first_row = self.wait("home-first-row", lambda entries: self.element(entries, "項目 1", "StaticText"))
-        portrait_add = self.wait("portrait-home-add", lambda entries: self.element(entries, "項目を追加", "Button"))
+        home_title = self.wait("portrait-initial-home", lambda entries: self.element(entries, "Home", "Heading"))
+        home_first_row = self.wait("home-first-row", lambda entries: self.element(entries, "Item 1", "StaticText"))
+        portrait_add = self.wait("portrait-home-add", lambda entries: self.element(entries, "Add Item", "Button"))
         require(abs(portrait_add["y"] + portrait_add["height"] / 2 - home_title["y"] - home_title["height"] / 2) <= 8
                 and portrait_add["x"] > home_title["x"] + home_title["width"],
                 "Place the Home add button to the right of the navigation title in portrait")
         self.tap(portrait_add)
         self.tap(home_first_row)
         def home_item_detail(entries):
-            self.element(entries, "項目 1", "Heading")
-            require(not any(item.get("label") == "項目を追加" for item in entries),
+            self.element(entries, "Item 1", "Heading")
+            require(not any(item.get("label") == "Add Item" for item in entries),
                     "The Home add button belongs to the list")
 
         self.wait("home-item-detail", home_item_detail)
         self.tap(self.wait("home-item-back", lambda entries: self.element(entries, "Back", "Button")))
-        self.wait("home-list-restored", lambda entries: self.element(entries, "項目 1", "StaticText"))
+        self.wait("home-list-restored", lambda entries: self.element(entries, "Item 1", "StaticText"))
         self.run("swipe", "320,775", "320,250", "--duration", "0.4")
-        self.wait("home-scrolled-rows", lambda entries: self.element(entries, "項目 20", "StaticText"))
-        self.tap(self.wait("portrait-chat-from-home", lambda entries: self.element(entries, "チャット", "RadioButton")))
+        self.wait("home-scrolled-rows", lambda entries: self.element(entries, "Item 20", "StaticText"))
+        self.tap(self.wait("portrait-chat-from-home", lambda entries: self.element(entries, "Chat", "RadioButton")))
         chat_first_row = self.wait("portrait-bottom-tab", bottom_tab)
         require(abs(home_first_row["width"] - chat_first_row["width"]) <= 2,
                 "Use the full list width for Chat separators when no conversation is selected")
-        chat_title = self.wait("portrait-chat-title", lambda entries: self.element(entries, "会話一覧", "Heading"))
+        chat_title = self.wait("portrait-chat-title", lambda entries: self.element(entries, "Conversations", "Heading"))
         home_center = home_title["x"] + home_title["width"] / 2
         list_center = home_first_row["x"] + home_first_row["width"] / 2
         require(abs(home_center - list_center) <= 2 and abs(home_title["y"] - chat_title["y"]) <= 2,
                 "Center the standard Home title at the Chat title’s height in portrait")
-        self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "ホーム")))
+        self.tap(self.wait("portrait-home-tab", lambda entries: self.element(entries, "Home")))
 
         def home_screen(entries):
-            self.element(entries, "ホーム", "Heading")
-            require(not any(item.get("label") == "会話一覧" for item in entries),
+            self.element(entries, "Home", "Heading")
+            require(not any(item.get("label") == "Conversations" for item in entries),
                     "The Home tab must replace the conversation list")
-            return self.element(entries, "チャット")
+            return self.element(entries, "Chat")
 
         self.tap(self.wait("portrait-home-screen", home_screen))
         initial_row = self.wait("portrait-chat-restored", bottom_tab)
@@ -510,7 +510,7 @@ class Journey:
         def compact_detail(entries):
             self.element(entries, CHAT, "Heading")
             self.element(entries, FIRST_MESSAGE, "StaticText")
-            require(not any(item.get("label") in ("会話一覧", "ホーム", "チャット", "会話詳細を拡大")
+            require(not any(item.get("label") in ("Conversations", "Home", "Chat", "Expand Conversation")
                             for item in entries), "Show only the pushed conversation in compact detail")
             return self.element(entries, "Back")
 
@@ -527,8 +527,8 @@ class Journey:
         self.run("swipe", "180,775", "180,190", "--duration", "0.4")
 
         def chat_last_row(entries):
-            last = self.element(entries, "サンプルチャット 20", "StaticText")
-            tab = self.element(entries, "チャット", "RadioButton")
+            last = self.element(entries, "Sample Chat 20", "StaticText")
+            tab = self.element(entries, "Chat", "RadioButton")
             require(last["y"] + last["height"] <= tab["y"] + 2,
                     "The final Chat row must scroll above the bottom tab bar")
 
@@ -552,14 +552,14 @@ class Journey:
 
         def sidebar_tabs(entries):
             self.element(entries, "Hide Sidebar", "Button")
-            self.element(entries, "チャット", "StaticText")
-            self.element(entries, "ホーム", "StaticText")
+            self.element(entries, "Chat", "StaticText")
+            self.element(entries, "Home", "StaticText")
 
         self.wait("landscape-sidebar", sidebar_tabs)
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.wait("portrait-bottom-tab-restored", bottom_tab)
-        self.tap(self.wait("portrait-home-before-rotation", lambda entries: self.element(entries, "ホーム", "RadioButton")))
+        self.tap(self.wait("portrait-home-before-rotation", lambda entries: self.element(entries, "Home", "RadioButton")))
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         label, frame = self.wait("landscape-home-sidebar-control", sidebar_button)
@@ -567,7 +567,7 @@ class Journey:
             self.tap(frame)
 
         def home_sidebar_button(entries):
-            self.element(entries, "ホーム", "Heading")
+            self.element(entries, "Home", "Heading")
             button = self.element(entries, "Toggle sidebar", "Button")
             require(abs(button["x"] - chat_button["x"]) <= 2 and abs(button["y"] - chat_button["y"]) <= 2,
                     "Align the Home sidebar button with the Chat sidebar button")
@@ -576,11 +576,11 @@ class Journey:
         self.tap(self.wait("landscape-home-sidebar-closed", home_sidebar_button))
         self.wait("landscape-home-sidebar-open", lambda entries: self.element(entries, "Hide Sidebar", "Button"))
         def add_button(entries):
-            return self.element(entries, "項目を追加", "Button")
+            return self.element(entries, "Add Item", "Button")
 
         def visible_home_row(entries):
             rows = [item for item in entries if item["role"] == "StaticText"
-                    and (item.get("label") or "").startswith("項目 ")
+                    and (item.get("label") or "").startswith("Item ")
                     and 220 <= item["frame"]["y"] <= 340]
             require(rows, "Expected a visible Home row to compare scroll position")
             return rows[0]
@@ -595,19 +595,19 @@ class Journey:
         self.run("swipe", "600,530", "600,180", "--duration", "0.25")
 
         def added_rows(entries):
-            self.element(entries, "項目 21", "StaticText")
-            return self.element(entries, "項目 23", "StaticText")
+            self.element(entries, "Item 21", "StaticText")
+            return self.element(entries, "Item 23", "StaticText")
 
         added_row = self.wait("home-added-rows", added_rows)
         self.tap(added_row)
-        self.wait("home-added-item-detail", lambda entries: self.element(entries, "項目 23", "Heading"))
+        self.wait("home-added-item-detail", lambda entries: self.element(entries, "Item 23", "Heading"))
         self.tap(self.wait("home-added-item-back", lambda entries: self.element(entries, "Back")))
-        self.wait("home-added-item-list", lambda entries: self.element(entries, "項目 23", "StaticText"))
+        self.wait("home-added-item-list", lambda entries: self.element(entries, "Item 23", "StaticText"))
 
 
     def verify_chat_sidebar_titles(self, native_overlay=False):
         def closed_layout(entries, selected=True, expanded=False):
-            leading_title = self.element(entries, CHAT if expanded else "会話一覧", "Heading")
+            leading_title = self.element(entries, CHAT if expanded else "Conversations", "Heading")
             if selected:
                 require(sum(entry.get("label") == CHAT and entry["role"] == "Heading" for entry in entries) == 1,
                         "Show exactly one conversation detail heading")
@@ -631,7 +631,7 @@ class Journey:
                             "Keep the detail and list titles at the same height")
             if not selected:
                 return self.element(entries, CHAT, "StaticText")
-            button = self.element(entries, "会話一覧を表示" if expanded else "会話詳細を拡大", "Button")
+            button = self.element(entries, "Show Conversations" if expanded else "Expand Conversation", "Button")
             message = self.element(entries, FIRST_MESSAGE, "StaticText")
             reply = self.element(entries, REPLY, "StaticText")
             require(message["x"] < reply["x"] and reply["x"] + reply["width"] < button["x"],
@@ -667,23 +667,23 @@ class Journey:
                 "Restore the message to its original position and size")
 
     def verify_detail_push(self):
-        conversation = "サンプルチャット 5"
-        action = "待ち合わせ場所を開く"
+        conversation = "Sample Chat 5"
+        action = "Open Meeting Place"
 
         def messages(entries):
             self.element(entries, conversation, "Heading")
-            self.element(entries, "会話詳細を拡大", "Button")
+            self.element(entries, "Expand Conversation", "Button")
             return self.element(entries, action, "Button")
 
         before = self.wait("push-list-before", lambda entries: self.element(entries, conversation, "StaticText"))
         self.tap(self.wait("push-source", messages))
 
         def destination(entries):
-            self.element(entries, "会話一覧", "Heading")
+            self.element(entries, "Conversations", "Heading")
             row = self.element(entries, conversation, "StaticText")
             require(row == before, "The selected row must stay in place during the detail push")
-            title = self.element(entries, "待ち合わせ場所", "Heading")
-            location = self.element(entries, "14時に駅の改札前", "StaticText")
+            title = self.element(entries, "Meeting Place", "Heading")
+            location = self.element(entries, "2 p.m. at the station entrance", "StaticText")
             require(min(title["x"], location["x"]) >= row["x"] + row["width"],
                     "The pushed screen must stay to the right of the conversation list")
             return self.element(entries, "Back")
@@ -691,15 +691,15 @@ class Journey:
         self.tap(self.wait("push-destination", destination))
         self.tap(self.wait("push-back-to-messages", messages))
         self.wait("push-destination-again", destination)
-        other = "サンプルチャット 6"
+        other = "Sample Chat 6"
         self.tap(self.wait("push-other-conversation", lambda entries: self.element(entries, other, "StaticText")))
 
         def new_conversation(entries):
             self.element(entries, other, "Heading")
-            self.element(entries, other + "へようこそ。", "StaticText")
-            self.element(entries, "会話詳細を拡大", "Button")
+            self.element(entries, f"Welcome to {other}.", "StaticText")
+            self.element(entries, "Expand Conversation", "Button")
             self.element(entries, action, "Button")
-            require(not any(item.get("label") in ("待ち合わせ場所", "Back") for item in entries),
+            require(not any(item.get("label") in ("Meeting Place", "Back") for item in entries),
                     "A new conversation must start at its message screen")
 
         self.wait("push-new-conversation", new_conversation)

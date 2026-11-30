@@ -20,7 +20,7 @@ sim-use app-state --device "$SIM_USE_DEVICE" --reset
 sim-use describe-ui --device "$SIM_USE_DEVICE"
 ```
 
-Wait for the launch animation to finish, especially with Slow Animations enabled. The outline should show SidebarChatApp, one Toggle sidebar button, the 会話一覧 heading and sample conversations. Check the device and foreground app again whenever a selector fails.
+Wait for the launch animation to finish, especially with Slow Animations enabled. The outline should show SidebarChatApp, one Toggle sidebar button, the Conversations heading and sample conversations. Check the device and foreground app again whenever a selector fails.
 
 ## Drive and capture evidence
 

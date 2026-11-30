@@ -24,11 +24,11 @@ final class HomeViewController: UICollectionViewController {
     init() {
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
-        navigationItem.title = "ホーム"
+        navigationItem.title = "Home"
         let addButton = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak self] _ in
             self?.addItem()
         })
-        addButton.accessibilityLabel = "項目を追加"
+        addButton.accessibilityLabel = "Add Item"
         navigationItem.rightBarButtonItem = addButton
     }
 
@@ -43,13 +43,13 @@ final class HomeViewController: UICollectionViewController {
 
         var snapshot = NSDiffableDataSourceSnapshot<Section, HomeItem>()
         snapshot.appendSections([.items])
-        snapshot.appendItems((1...20).map { HomeItem(label: "項目 \($0)") }, toSection: .items)
+        snapshot.appendItems((1...20).map { HomeItem(label: "Item \($0)") }, toSection: .items)
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
     private func addItem() {
         var snapshot = dataSource.snapshot()
-        let item = HomeItem(label: "項目 \(snapshot.numberOfItems + 1)")
+        let item = HomeItem(label: "Item \(snapshot.numberOfItems + 1)")
         snapshot.appendItems([item], toSection: .items)
         dataSource.apply(snapshot, animatingDifferences: true)
     }
@@ -65,6 +65,6 @@ final class HomeViewController: UICollectionViewController {
     }
 }
 
-#Preview("ホーム一覧") {
+#Preview("Home List") {
     HomeTabViewController()
 }

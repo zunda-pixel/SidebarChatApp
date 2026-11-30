@@ -3,7 +3,7 @@ import UIKit
 final class MeetingPlaceViewController: UIViewController {
     init() {
         super.init(nibName: nil, bundle: nil)
-        title = "待ち合わせ場所"
+        title = "Meeting Place"
     }
 
     @available(*, unavailable)
@@ -15,7 +15,7 @@ final class MeetingPlaceViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = conversationPaneBackground
         let location = UILabel()
-        location.text = "14時に駅の改札前"
+        location.text = "2 p.m. at the station entrance"
         location.font = .preferredFont(forTextStyle: .body)
         location.adjustsFontForContentSizeCategory = true
         location.numberOfLines = 0
@@ -30,6 +30,6 @@ final class MeetingPlaceViewController: UIViewController {
     }
 }
 
-#Preview("待ち合わせ場所") {
+#Preview("Meeting Place") {
     UINavigationController(rootViewController: MeetingPlaceViewController())
 }

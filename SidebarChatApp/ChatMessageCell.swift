@@ -160,14 +160,14 @@ final class ChatMessageCell: UICollectionViewCell {
         messageLabel.text = text
         messageLabel.textColor = isOutgoing ? .white : (action == nil ? .label : .link)
         messageLabel.isAccessibilityElement = action == nil
-        messageLabel.accessibilityValue = isOutgoing ? "送信" : "受信"
+        messageLabel.accessibilityValue = isOutgoing ? "Sent" : "Received"
     }
 }
 
-#Preview("送信した吹き出し", traits: .fixedLayout(width: 320, height: 56)) {
+#Preview("Outgoing Message Bubble", traits: .fixedLayout(width: 320, height: 56)) {
     let cell = ChatMessageCell(frame: CGRect(x: 0, y: 0, width: 320, height: 56))
     cell.setMaximumBubbleWidth(260)
     cell.setTrailingBubbleInset(20)
-    cell.configure(text: "また連絡します。", isOutgoing: true, action: nil)
+    cell.configure(text: "I'll be in touch.", isOutgoing: true, action: nil)
     return cell
 }

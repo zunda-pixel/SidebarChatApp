@@ -19,7 +19,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     init() {
         super.init(nibName: nil, bundle: nil)
         setViewControllers([chat], animated: false)
-        compactListPane.title = "会話一覧"
+        compactListPane.title = "Conversations"
         compactListPane.navigationItem.backButtonDisplayMode = .minimal
         compactList.onSelectionChange = { [weak self] title in
             guard let self, let title, topViewController === compactListPane, transitionCoordinator == nil else { return }
@@ -150,7 +150,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 }
 
-#Preview("チャットタブ") {
+#Preview("Chat Tab") {
     let tabs = ConversationTabBarController.makeDefault()
     tabs.selectedTab = tabs.tabs.first { $0.identifier == "chat" }
     return tabs

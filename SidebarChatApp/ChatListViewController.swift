@@ -9,7 +9,7 @@ final class ChatListViewController: UICollectionViewController {
             }
         }
     }
-    private let chats = (1...20).map { "サンプルチャット \($0)" }
+    private let chats = (1...20).map { "Sample Chat \($0)" }
     private lazy var filteredChats = chats
     private var selectedTitle: String?
     var selectedRow: IndexPath? {
@@ -18,8 +18,8 @@ final class ChatListViewController: UICollectionViewController {
 
     private(set) lazy var searchField: UISearchTextField = {
         let field = UISearchTextField()
-        field.placeholder = "検索"
-        field.accessibilityLabel = "会話を検索"
+        field.placeholder = "Search"
+        field.accessibilityLabel = "Search Conversations"
         field.returnKeyType = .done
         field.addAction(UIAction { [weak self] _ in self?.filterConversations() }, for: .editingChanged)
         field.addAction(UIAction { [weak field] _ in field?.resignFirstResponder() }, for: .editingDidEndOnExit)
@@ -156,9 +156,9 @@ final class ChatListViewController: UICollectionViewController {
     }
 }
 
-#Preview("会話一覧") {
+#Preview("Conversations") {
     let list = ChatListViewController(searchAtTop: true)
     let pane = ChatInputPane(content: list, inputBar: list.searchField, placement: .top)
-    pane.title = "会話一覧"
+    pane.title = "Conversations"
     return UINavigationController(rootViewController: pane)
 }

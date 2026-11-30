@@ -176,13 +176,13 @@ final class ChatMessagesViewController: UICollectionViewController {
         composer.text = title.flatMap { messageSession.drafts[$0] } ?? ""
         messages = title.map { title in
             [
-                .init(text: "\(title)へようこそ。", isOutgoing: false),
-                .init(text: "こんにちは！週末の予定はどうですか？", isOutgoing: true),
-                .init(text: "土曜日なら空いています。駅の近くに新しいカフェができたので、行ってみませんか？", isOutgoing: false),
-                .init(text: "いいですね。14時に駅の改札で待ち合わせましょう。", isOutgoing: true),
-                .init(text: "了解です。お店の場所を送っておきますね。", isOutgoing: false),
-                .init(text: "ありがとう。当日を楽しみにしています！", isOutgoing: true),
-                .init(text: "待ち合わせ場所を開く", isOutgoing: false, opensMeetingPlace: true)
+                .init(text: "Welcome to \(title).", isOutgoing: false),
+                .init(text: "Hi! What are your plans for the weekend?", isOutgoing: true),
+                .init(text: "I'm free on Saturday. A new cafe opened near the station. Want to try it?", isOutgoing: false),
+                .init(text: "Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
+                .init(text: "Sure. I'll send you the cafe's location.", isOutgoing: false),
+                .init(text: "Thanks! I'm looking forward to it.", isOutgoing: true),
+                .init(text: "Open Meeting Place", isOutgoing: false, opensMeetingPlace: true)
             ] + (messageSession.messages[title] ?? []).map { .init(text: $0, isOutgoing: true) }
         } ?? []
         if isViewLoaded {
@@ -203,11 +203,11 @@ final class ChatMessagesViewController: UICollectionViewController {
     }
 }
 
-#Preview("メッセージ") {
+#Preview("Message") {
     let messages = ChatMessagesViewController()
-    let title = "サンプルチャット 1"
+    let title = "Sample Chat 1"
     messages.sizesBubblesToView = true
-    messages.messageSession.drafts[title] = "メッセージの下書き"
+    messages.messageSession.drafts[title] = "Message draft"
     messages.showConversation(title)
     let pane = ChatInputPane(content: messages, inputBar: messages.composer)
     pane.title = title
