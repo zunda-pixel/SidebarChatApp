@@ -53,6 +53,7 @@ final class ChatInputPane: UIViewController {
         (content as? ChatListViewController)?.onScroll = onScroll
         (content as? ChatMessagesViewController)?.onScroll = onScroll
         content.didMove(toParent: self)
+        (content as? ChatListViewController)?.installSelectionControls(in: self)
         if placement == .top {
             setContentScrollView(content.view as? UIScrollView, for: .top)
         }

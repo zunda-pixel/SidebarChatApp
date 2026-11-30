@@ -7,7 +7,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private let listTitle = "Conversations"
     private var detailTitle: String?
     private let separator = UIView()
-    private let list = ChatListViewController()
+    private lazy var list = ChatListViewController(messageSession: messageSession)
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     private let messages = ChatMessagesViewController()
 
@@ -109,6 +109,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         )
         positionBottomInput(searchField, in: listHost, over: list.view, bottomInset: 24, tracking: searchField)
         list.didMove(toParent: listColumn)
+        list.installSelectionControls(in: listColumn)
 
         separator.backgroundColor = .opaqueSeparator
         separator.isUserInteractionEnabled = false
@@ -140,6 +141,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             } else {
                 self?.closeConversation()
             }
+        }
+        list.onDeleteConversations = { [weak self] titles in
+            guard let self, let selectedConversation, titles.contains(selectedConversation) else { return }
+            pendingConversation = nil
+            clearConversation()
+            hideDetail()
         }
     }
 

@@ -203,6 +203,39 @@ class Journey:
                     "The message must fit in the detail pane")
         return button
 
+    def verify_conversation_deletion(self):
+        trash = "Delete Selected Conversations"
+        first, second = "Sample Chat 5", "Sample Chat 6"
+        self.tap(self.wait("select-conversations", lambda entries: self.element(entries, "Select", "Button")))
+        for title in (first, second):
+            self.tap(self.wait(f"check-{title}", lambda entries: self.element(entries, title, "StaticText")))
+
+        def checked(entries):
+            self.element(entries, first, "Heading")
+            item = next((item for item in entries if item.get("label") == trash), {})
+            require(item.get("value") == "2 conversations selected", "Keep both conversations checked")
+            return self.element(entries, trash, "Button")
+
+        self.tap(self.wait("trash-ready", checked))
+        self.tap(self.wait("cancel-deletion", lambda entries: self.element(entries, "Cancel", "Button")))
+        self.tap(self.wait("trash-after-cancel", checked))
+        self.tap(self.wait("confirm-deletion", lambda entries: self.element(entries, "Delete", "Button")))
+
+        def deleted(entries):
+            require(not any(item.get("label") in (first, second) for item in entries),
+                    "Remove both checked conversations and close the deleted detail")
+            self.element(entries, "Sample Chat 4", "StaticText")
+            self.element(entries, "Sample Chat 7", "StaticText")
+            self.element(entries, "Select", "Button")
+
+        self.wait("deleted-conversations", deleted)
+        self.run("ios", "rotate", "portrait")
+        self.wait("deleted-in-portrait", deleted)
+        subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process",
+                        self.device, "com.example.SidebarChatApp"], check=True, timeout=15)
+        self.tap(self.wait("relaunch-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
+        self.wait("deleted-after-relaunch", deleted)
+
     def verify_folded_detail(self):
         expand = "Expand Conversation"
         restore = "Show Conversations"
@@ -846,6 +879,7 @@ def main():
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
     mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Sample Chat 6")
     mode.add_argument("--folded-detail", action="store_true", help="Check Sample Chat 5 across Duo hinge changes")
+    mode.add_argument("--conversation-deletion", action="store_true", help="Delete sample chats 5 and 6 from the simulator")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
@@ -884,6 +918,8 @@ def main():
                 journey.verify_sidebar_resume()
             elif args.folded_detail:
                 journey.verify_folded_detail()
+            elif args.conversation_deletion:
+                journey.verify_conversation_deletion()
             elif args.detail_push:
                 journey.verify_detail_push()
             elif args.rows_only:

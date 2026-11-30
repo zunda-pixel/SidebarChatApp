@@ -5,6 +5,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private static let titlePadding: CGFloat = 16
     lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     let titleLabel = UILabel()
+    private let selectionMark = UIImageView()
+    private lazy var titleLeading = titleLabel.leadingAnchor.constraint(
+        equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: Self.titlePadding
+    )
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -16,17 +20,24 @@ final class ConversationTitleCell: UICollectionViewListCell {
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(titleLabel)
+        selectionMark.translatesAutoresizingMaskIntoConstraints = false
+        selectionMark.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 20)
+        selectionMark.isAccessibilityElement = false
+        selectionMark.isHidden = true
+        contentView.addSubview(selectionMark)
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: Self.titlePadding),
+            titleLeading,
             titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding),
-            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
+            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            selectionMark.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 12),
+            selectionMark.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
         automaticallyUpdatesBackgroundConfiguration = false
     }
 
-    func applySelection(_ selected: Bool) {
+    func applySelection(_ selected: Bool, showsCheckmark: Bool = false) {
         var background = UIBackgroundConfiguration.clear()
         if selected {
             background.backgroundColor = nil
@@ -40,6 +51,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
         }
         backgroundConfiguration = background
         titleLabel.textColor = selected ? .white : .label
+        titleLeading.constant = showsCheckmark ? 44 : Self.titlePadding
+        selectionMark.isHidden = !showsCheckmark
+        selectionMark.image = showsCheckmark ? UIImage(systemName: selected ? "checkmark.circle.fill" : "circle") : nil
+        selectionMark.tintColor = selected ? .white : .tertiaryLabel
     }
 
     override func preferredLayoutAttributesFitting(

@@ -9,9 +9,29 @@ final class ChatListViewController: UICollectionViewController {
             }
         }
     }
-    private let chats = (1...20).map { "Sample Chat \($0)" }
-    private lazy var filteredChats = chats
+    private let messageSession: ChatMessageSession
+    private lazy var filteredChats = messageSession.conversations
     private var selectedTitle: String?
+    private var selectingConversations = false
+    private var checkedTitles: Set<String> = []
+    private weak var selectionNavigationItem: UINavigationItem?
+    private lazy var selectItem = UIBarButtonItem(title: "Select", primaryAction: UIAction { [weak self] _ in
+        self?.setSelectingConversations(true)
+    })
+    private lazy var doneItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
+        self?.setSelectingConversations(false)
+    })
+    private lazy var trashButton: UIButton = {
+        var configuration = UIButton.Configuration.glass()
+        configuration.image = UIImage(systemName: "trash")
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.confirmDeletion()
+        })
+        button.accessibilityLabel = "Delete Selected Conversations"
+        button.isHidden = true
+        return button
+    }()
+    var onDeleteConversations: ((Set<String>) -> Void)?
     var selectedRow: IndexPath? {
         selectedTitle.flatMap { filteredChats.firstIndex(of: $0) }.map { IndexPath(item: $0, section: 0) }
     }
@@ -35,10 +55,67 @@ final class ChatListViewController: UICollectionViewController {
     }
 
     private func filterConversations() {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        filteredChats = query.isEmpty ? chats : chats.filter { $0.localizedStandardContains(query) }
-        collectionView.reloadData()
+        reloadConversations()
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
+    }
+
+    private func reloadConversations() {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let chats = messageSession.conversations
+        let matches = query.isEmpty ? chats : chats.filter { $0.localizedStandardContains(query) }
+        guard filteredChats != matches else { return }
+        filteredChats = matches
+        collectionView.reloadData()
+    }
+
+    func installSelectionControls(in host: UIViewController) {
+        selectionNavigationItem = host.navigationItem
+        host.navigationItem.rightBarButtonItem = selectItem
+        trashButton.translatesAutoresizingMaskIntoConstraints = false
+        host.view.addSubview(trashButton)
+        NSLayoutConstraint.activate([
+            trashButton.trailingAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            trashButton.bottomAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.bottomAnchor, constant: -24),
+            trashButton.widthAnchor.constraint(equalToConstant: 48),
+            trashButton.heightAnchor.constraint(equalToConstant: 48)
+        ])
+    }
+
+    private func setSelectingConversations(_ selecting: Bool) {
+        selectingConversations = selecting
+        checkedTitles.removeAll()
+        searchField.resignFirstResponder()
+        searchField.isHidden = selecting
+        trashButton.isHidden = !selecting
+        selectionNavigationItem?.rightBarButtonItem = selecting ? doneItem : selectItem
+        updateTrashButton()
+        collectionView.reloadData()
+        view.setNeedsLayout()
+    }
+
+    private func updateTrashButton() {
+        let count = checkedTitles.count
+        trashButton.isEnabled = count > 0
+        trashButton.accessibilityValue = count == 1 ? "1 conversation selected" : "\(count) conversations selected"
+    }
+
+    private func confirmDeletion() {
+        let titles = checkedTitles
+        guard !titles.isEmpty else { return }
+        let title = titles.count == 1 ? "Delete Conversation?" : "Delete \(titles.count) Conversations?"
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+            guard let self else { return }
+            if let selectedTitle, titles.contains(selectedTitle) {
+                clearSelection()
+            }
+            messageSession.deleteConversations(titles)
+            reloadConversations()
+            setSelectingConversations(false)
+            onDeleteConversations?(titles)
+        })
+        present(alert, animated: true)
     }
     var onSelectionChange: ((String?) -> Void)?
     var onScrollBeginDragging: (() -> Void)?
@@ -55,6 +132,16 @@ final class ChatListViewController: UICollectionViewController {
     func toggleSelection(at row: IndexPath) {
         guard filteredChats.indices.contains(row.item) else { return }
         let title = filteredChats[row.item]
+        if selectingConversations {
+            if !checkedTitles.insert(title).inserted {
+                checkedTitles.remove(title)
+            }
+            if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
+                updateSelection(of: cell, at: row)
+            }
+            updateTrashButton()
+            return
+        }
         setSelectedTitle(selectedTitle == title ? nil : title)
         searchField.resignFirstResponder()
         onSelectionChange?(selectedTitle)
@@ -88,8 +175,9 @@ final class ChatListViewController: UICollectionViewController {
 
     private let searchAtTop: Bool
 
-    init(searchAtTop: Bool = false) {
+    init(searchAtTop: Bool = false, messageSession: ChatMessageSession = ChatMessageSession()) {
         self.searchAtTop = searchAtTop
+        self.messageSession = messageSession
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
     }
@@ -124,7 +212,19 @@ final class ChatListViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        collectionView.reserveBottomSpace(for: searchAtTop ? nil : searchField)
+        collectionView.reserveBottomSpace(for: selectingConversations ? trashButton : searchAtTop ? nil : searchField)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        reloadConversations()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if selectingConversations {
+            setSelectingConversations(false)
+        }
     }
 
     override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
@@ -141,7 +241,8 @@ final class ChatListViewController: UICollectionViewController {
     }
 
     private func updateSelection(of cell: ConversationTitleCell, at indexPath: IndexPath) {
-        cell.applySelection(indexPath == selectedRow)
+        let selected = selectingConversations ? checkedTitles.contains(filteredChats[indexPath.item]) : indexPath == selectedRow
+        cell.applySelection(selected, showsCheckmark: selectingConversations)
     }
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {

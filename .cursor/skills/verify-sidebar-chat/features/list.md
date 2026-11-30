@@ -80,3 +80,7 @@ To check scrollbar ownership during selection, use the Duo inner display in land
 ### Return to a selected conversation from the Home Screen
 
 On the open iPhone Duo simulator in landscape-left, open Chat, tap Toggle sidebar to tile the sidebar, and select Sample Chat 6. Let the sidebar close. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --sidebar-resume`. The journey returns to the app six times from the Home Screen and checks that Sample Chat 6 stays selected, the sidebar stays closed, and the list keeps its original width. It saves the baseline and return screenshots. Check the intentional edge swipe separately using the system edge gesture procedure above.
+
+### Delete selected conversations
+
+On a disposable iPhone Duo simulator with the sample conversations present, open Chat in landscape-left with Sample Chat 5 selected. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --conversation-deletion`. The journey checks Sample Chat 5 and 6, cancels deletion, confirms deletion, then checks both titles are absent after switching to portrait and relaunching the app. It also verifies that the deleted detail closes and neighbouring conversations remain.

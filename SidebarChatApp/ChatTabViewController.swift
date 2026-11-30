@@ -3,7 +3,7 @@ import UIKitCorePrivate
 
 final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate {
     private let chat = ChatSplitViewController()
-    private let compactList = ChatListViewController(searchAtTop: true)
+    private lazy var compactList = ChatListViewController(searchAtTop: true, messageSession: chat.messageSession)
     private let compactMessages = ChatMessagesViewController()
     private lazy var compactListPane = ChatInputPane(content: compactList, inputBar: compactList.searchField, placement: .top)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
