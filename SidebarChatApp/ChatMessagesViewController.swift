@@ -36,7 +36,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         textField.addAction(UIAction { [weak self] _ in self?.sendMessage() }, for: .editingDidEndOnExit)
         var sendStyle = UIButton.Configuration.filled()
         sendStyle.image = UIImage(systemName: "arrow.up")
-        sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
         sendStyle.baseBackgroundColor = .systemBlue
         sendStyle.baseForegroundColor = .white
         sendStyle.cornerStyle = .fixed

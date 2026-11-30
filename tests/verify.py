@@ -296,6 +296,19 @@ class Journey:
         xs, ys = zip(*blue)
         require(max(xs) - min(xs) >= max(ys) - min(ys) + 6,
                 "The visible send button must be a horizontal capsule")
+        white_arrow = []
+        # Sample the center of the capsule, clear of its rounded edges.
+        for y in range(min(ys) + 3, max(ys) - 2):
+            for x in range(min(xs) + 8, max(xs) - 7):
+                offset = (y * width + x) * 3
+                if min(pixels[offset:offset + 3]) > 235:
+                    white_arrow.append((x, y))
+        require(white_arrow, "The enabled send button must show a white arrow")
+        arrow_xs, arrow_ys = zip(*white_arrow)
+        arrow_width = max(arrow_xs) - min(arrow_xs) + 1
+        arrow_height = max(arrow_ys) - min(arrow_ys) + 1
+        require(11 <= arrow_width <= 14 and 14 <= arrow_height <= 17,
+                f"Expected a roughly 13 × 16 pt send arrow, got {arrow_width} × {arrow_height} pt")
         self.tap(ready)
 
         def sent(entries):
