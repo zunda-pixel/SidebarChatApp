@@ -10,7 +10,6 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
     }
     private let messageSession: ChatMessageSession
-    private lazy var filteredChats = messageSession.conversations
     private var selectedTitle: String?
     private var selectingConversations = false
     private var checkedTitles: Set<String> = []
@@ -43,7 +42,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }()
     var onDeleteConversations: ((Set<String>) -> Void)?
     var selectedRow: IndexPath? {
-        selectedTitle.flatMap { filteredChats.firstIndex(of: $0) }.map { IndexPath(item: $0, section: 0) }
+        selectedTitle.flatMap { dataSource.indexPath(for: $0) }
     }
 
     private var afterSearchDismissal: (() -> Void)?
@@ -89,9 +88,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let chats = messageSession.conversations
         let matches = query.isEmpty ? chats : chats.filter { $0.localizedStandardContains(query) }
-        guard filteredChats != matches else { return false }
-        filteredChats = matches
-        collectionView.reloadData()
+        guard dataSource.snapshot().itemIdentifiers != matches else { return false }
+        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(matches)
+        dataSource.apply(snapshot, animatingDifferences: false)
         return true
     }
 
@@ -181,8 +182,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     func toggleSelection(at row: IndexPath) {
-        guard filteredChats.indices.contains(row.item) else { return }
-        let title = filteredChats[row.item]
+        guard let title = dataSource.itemIdentifier(for: row) else { return }
         if selectingConversations {
             let checked = !checkedTitles.contains(title)
             if checked {
@@ -232,6 +232,16 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         cell.accessibilityLabel = title
     }
 
+    private lazy var dataSource = UICollectionViewDiffableDataSource<Int, String>(
+        collectionView: collectionView
+    ) { [weak self] collectionView, indexPath, title in
+        guard let self else { return nil }
+        let cell = collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: title)
+        cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
+        updateSelection(of: cell, at: indexPath)
+        return cell
+    }
+
     private let searchAtTop: Bool
 
     init(searchAtTop: Bool = false, messageSession: ChatMessageSession = ChatMessageSession()) {
@@ -257,6 +267,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.backgroundColor = conversationPaneBackground
+        reloadConversations()
     }
 
     override func viewSafeAreaInsetsDidChange() {
@@ -289,21 +300,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
     }
 
-    override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        filteredChats.count
-    }
-
-    override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        let cell = collectionView.dequeueConfiguredReusableCell(
-            using: cellRegistration, for: indexPath, item: filteredChats[indexPath.item]
-        )
-        cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
-        updateSelection(of: cell, at: indexPath)
-        return cell
-    }
-
     private func updateSelection(of cell: ConversationTitleCell, at indexPath: IndexPath) {
-        let selected = selectingConversations ? checkedTitles.contains(filteredChats[indexPath.item]) : indexPath == selectedRow
+        let selected = selectingConversations ? isChecked(at: indexPath.item) : indexPath == selectedRow
         cell.applySelection(
             selected, showsCheckmark: selectingConversations,
             joinsPrevious: isChecked(at: indexPath.item - 1),
@@ -312,18 +310,18 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     private func isChecked(at index: Int) -> Bool {
-        filteredChats.indices.contains(index) && checkedTitles.contains(filteredChats[index])
+        guard index >= 0 else { return false }
+        return dataSource.itemIdentifier(for: IndexPath(item: index, section: 0)).map(checkedTitles.contains) ?? false
     }
 
     private func setChecked(_ checked: Bool, at row: IndexPath) {
-        guard filteredChats.indices.contains(row.item) else { return }
-        let title = filteredChats[row.item]
+        guard let title = dataSource.itemIdentifier(for: row) else { return }
         if checked {
             checkedTitles.insert(title)
         } else {
             checkedTitles.remove(title)
         }
-        for index in (row.item - 1)...(row.item + 1) where filteredChats.indices.contains(index) {
+        for index in (row.item - 1)...(row.item + 1) where index >= 0 {
             let affectedRow = IndexPath(item: index, section: row.section)
             if let cell = collectionView.cellForItem(at: affectedRow) as? ConversationTitleCell {
                 updateSelection(of: cell, at: affectedRow)
@@ -345,8 +343,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     func visibleCell(for title: String) -> UICollectionViewCell? {
-        guard let row = filteredChats.firstIndex(of: title) else { return nil }
-        return collectionView.cellForItem(at: IndexPath(item: row, section: 0))
+        guard let row = dataSource.indexPath(for: title) else { return nil }
+        return collectionView.cellForItem(at: row)
     }
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
