@@ -177,24 +177,24 @@ enum AnimationScenario: String, CaseIterable {
                 Check("title-follows-pane", required: false, .relativePosition(RelativePosition(
                     subject: "title.detail", .minX, reference: "divider", .midX,
                     expected: .value(AnimationThresholds.titleOffset), tolerance: AnimationThresholds.titleStrictTolerance, window: open
-                ))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("title-within-baseline-envelope", .relativePosition(RelativePosition(
                     subject: "title.detail", .minX, reference: "divider", .midX,
                     expected: .value(AnimationThresholds.titleEnvelopeCenter), tolerance: AnimationThresholds.titleEnvelopeHalfWidth, window: open
-                ))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("messages-no-vertical-jump", .continuity(Continuity(
                     elements: "message.*", edge: .minY, maximumSpeed: AnimationThresholds.messageVerticalSpeed,
                     allowance: AnimationThresholds.messageVerticalAllowance,
                     window: TimeWindow(from: .event("transition.open", .begin), to: .event("transition.open", .end, offset: 0.3))
-                ))),
-                Check("title-visible", .visibility(Visibility(elements: "title.detail", window: open))),
-                Check("messages-visible", .visibility(Visibility(elements: "message.*", window: open))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
+                Check("title-visible", .visibility(Visibility(elements: "title.detail", window: open).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
+                Check("messages-visible", .visibility(Visibility(elements: "message.*", window: open).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("messages-inside-window", .visibility(Visibility(
                     elements: "message.*", window: settled, container: "window", containerAxes: .horizontal
                 ))),
                 Check("bubbles-no-overlap", .noOverlap(NoOverlap(
                     elements: "message.*", window: TimeWindow(from: .event("transition.open", .begin), to: .traceEnd)
-                ))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("sizing-no-repeats", .eventBudget(EventBudget(
                     name: "message.size", window: .wholeTrace, maximumDuplicates: 0, minimumCount: 1
                 ))),
@@ -289,11 +289,11 @@ enum AnimationScenario: String, CaseIterable {
                     subject: "title.detail", .minX, reference: "divider", .midX,
                     expected: .value(AnimationThresholds.titleEnvelopeCenter), tolerance: AnimationThresholds.titleEnvelopeHalfWidth,
                     window: completion
-                ))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("messages-no-vertical-jump", .continuity(Continuity(
                     elements: "message.*", edge: .minY, maximumSpeed: AnimationThresholds.messageVerticalSpeed,
                     allowance: AnimationThresholds.messageVerticalAllowance, window: completion
-                ))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("opened-state", .finalState(FinalState(
                     at: .traceEnd,
                     state: ["listSelection": "Alex Morgan", "detailConversation": "Alex Morgan", "conversationSelected": "true"],
@@ -318,11 +318,11 @@ enum AnimationScenario: String, CaseIterable {
                     subject: "title.detail", .minX, reference: "divider", .midX,
                     expected: .value(AnimationThresholds.titleEnvelopeCenter), tolerance: AnimationThresholds.titleEnvelopeHalfWidth,
                     window: completion
-                ))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("messages-no-vertical-jump", .continuity(Continuity(
                     elements: "message.*", edge: .minY, maximumSpeed: AnimationThresholds.messageVerticalSpeed,
                     allowance: AnimationThresholds.messageVerticalAllowance, window: completion
-                ))),
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("opened-state", .finalState(FinalState(
                     at: .traceEnd,
                     state: ["listSelection": "Alex Morgan", "detailConversation": "Alex Morgan", "conversationSelected": "true"],
@@ -356,6 +356,10 @@ enum AnimationThresholds {
     static let callbackInterval = 0.05
     /// Normal runs take 363–391 ms with Slow Animations disabled.
     static let openDuration = 0.5
+    /// Selection work delays the first sample after the open begins: 58–84 ms in the Debug
+    /// simulator and 31–35 ms on device in Release. Interior gaps keep the 50 ms default;
+    /// normal runs peak at 29 ms, and the main-thread-delay defect leaves 125–153 ms.
+    static let leadingSampleDelay = 0.1
     /// Total hitch time Instruments may report inside the open on device.
     static let hitchTimeDuringOpen = 0.0
 }

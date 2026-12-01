@@ -96,8 +96,14 @@ measurements with no repeats; title motion after the open 9.1–10.2 pt.
 | `title-lag` | 5 of 5 | `title-within-baseline-envelope` (up to 108 pt from the divider) |
 | `message-jump` | 5 of 5 | `messages-no-vertical-jump` (24 pt steps) |
 | `duplicate-sizing` | 5 of 5 | `sizing-no-repeats` (28 repeated inputs) |
-| `main-thread-delay` | 5 of 5 | `main-thread-during-open` (about 150 ms interval); the title envelope also failed in 2 runs |
+| `main-thread-delay` | 5 of 5 | `main-thread-during-open` (about 150 ms interval); the geometry checks report inconclusive because the stall left 125–153 ms unsampled |
 | `stale-completion` | 5 of 5 | `closed-state` (conversation reselected after closing) |
+
+Re-run on 2026-12-02 after geometry checks started treating unsampled intervals as missing
+evidence (Codex review of the library): the same counts held, 60 of 60 normal runs passing and
+5 of 5 detections per defect. The delay from the open's start to its first sample is 58–84 ms in
+the Debug simulator and 31–35 ms on device, from the selection work, so open windows allow a
+100 ms leading delay (`AnimationThresholds.leadingSampleDelay`) while interior gaps keep 50 ms.
 
 These counts are the provisional acceptance target from the task (0 false detections in 20 normal
 runs, 5 of 5 per defect). They are not an accuracy guarantee.
