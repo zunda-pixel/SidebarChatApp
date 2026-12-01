@@ -342,11 +342,6 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         setSelectingConversations(true)
     }
 
-    func visibleCell(for title: String) -> UICollectionViewCell? {
-        guard let row = dataSource.indexPath(for: title) else { return nil }
-        return collectionView.cellForItem(at: row)
-    }
-
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         if selectingConversations {
             refreshSelection(at: indexPath)

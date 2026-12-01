@@ -34,7 +34,7 @@ For every user-reported regression, add or extend a check in the same change as 
 | Keep the navigation title fade aligned with the visible detail pane throughout expansion and collapse. | 60 fps expansion and collapse recording |
 | Preserve the reading position during detail resizing and hinge changes. Keep the latest message at the composer edge when already at the end. | Scrolled folded-detail assertions and recorded transition review |
 | When rotating an open conversation between portrait and landscape, keep its messages visible while changing between the full-width and split layouts. | 60 fps open-conversation rotation assertions, recording review and settled navigation checks |
-| Zoom from the tapped Home row, compact conversation row, or Meeting Place bubble on push and back to its source on pop. Keep Meeting Place inside the detail pane in split view. | 60 fps push and pop recordings and detail push assertions |
+| Zoom from the tapped Home row on push and back to it on pop. In Chat, push conversations and Meeting Place with the standard navigation transition, without zoom. Keep Meeting Place inside the detail pane in split view. | Source checks, 60 fps push and pop recordings and detail push assertions |
 | Keep the Home detail background opaque as it zooms in and out, in both light and dark appearance. | 60 fps Home push and pop recording and detail screenshot |
 | Tint the conversation title fade with the detail pane background. | Expanded conversation screenshot with a contrasting test background |
 | Let UIKit remove and restore the search bar when changing conversation selection mode. | 60 fps selection-mode recording and portrait navigation assertions |

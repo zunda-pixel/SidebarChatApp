@@ -38,7 +38,6 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactMessages.onOpenMeetingPlace = { [weak self] in
             guard let self, topViewController === compactDetailPane, transitionCoordinator == nil else { return }
             let destination = MeetingPlaceViewController()
-            compactMessages.configureMeetingPlaceTransition(for: destination)
             destination.hidesBottomBarWhenPushed = true
             pushViewController(destination, animated: true)
         }
@@ -180,9 +179,6 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     private func configureCompactConversation(_ title: String) {
         compactDetailPane.title = title
-        compactDetailPane.preferredTransition = .zoom { [weak self] _ in
-            self?.compactList.visibleCell(for: title)
-        }
         compactMessages.showConversation(title)
     }
 

@@ -28,12 +28,16 @@ def source_rules(root):
         r"\bUIPlatformGlassInteractionView\b": "Use the UIKitCorePrivate sidebar button accessor.",
         r"\b(?:snapshotView|resizableSnapshotView|drawHierarchy)\b": "Animate the live conversation panes.",
     }
+    chat_rules = {
+        r"\bpreferredTransition\b|\.zoom\b": "Use the standard navigation transition in Chat, without zoom.",
+    }
     sources = sorted((root / "SidebarChatApp").rglob("*.swift"))
     require(sources, f"No app sources found in {root}")
     failures = []
     for path in sources:
+        file_rules = rules if path.name.startswith("Home") else rules | chat_rules
         for number, line in enumerate(path.read_text().splitlines(), 1):
-            for pattern, message in rules.items():
+            for pattern, message in file_rules.items():
                 if re.search(pattern, line):
                     failures.append(f"{path}:{number}: {message}")
     require(not failures, "\n".join(failures))

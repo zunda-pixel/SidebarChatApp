@@ -599,7 +599,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
               detailNavigation.transitionCoordinator == nil else { return }
 
         let destination = MeetingPlaceViewController()
-        messages.configureMeetingPlaceTransition(for: destination)
         navigationItem.setRightBarButton(nil, animated: false)
         detailNavigation.pushViewController(destination, animated: true)
     }
