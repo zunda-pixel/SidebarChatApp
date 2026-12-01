@@ -68,6 +68,7 @@ final class HomeViewController: UICollectionViewController {
               let item = dataSource.itemIdentifier(for: indexPath) else { return }
 
         let detail = UIViewController()
+        detail.view.backgroundColor = .systemBackground
         detail.navigationItem.title = item.label
         detail.preferredTransition = .zoom { [weak self] _ in
             guard let self, let row = dataSource.indexPath(for: item) else { return nil }

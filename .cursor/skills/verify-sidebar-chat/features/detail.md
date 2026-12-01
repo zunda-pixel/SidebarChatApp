@@ -129,3 +129,7 @@ On the open iPhone Duo inner display in portrait, select Chat, open Sample Chat 
 On the open iPhone Duo inner display in portrait at default text size, start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output portrait-push-zoom.mp4` while Home is open. Tap Item 1, then Back. Tap Chat and open Sample Chat 5. Swipe from `330,250` to `330,720` over 0.32 s, tap Open Meeting Place, then tap Back twice. Review each push and pop frame by frame. The destination must grow from the tapped row or bubble and shrink back to that same item. The original list position must be restored.
 
 Rotate to landscape-left, close the sidebar if visible, and open Sample Chat 5. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --detail-push --record --settle 2`. In the recording, the Meeting Place zoom must stay within the detail pane and the conversation list must remain visible. Retain both recordings.
+
+### Home detail opacity during zoom
+
+On the open iPhone Duo inner display in landscape-left with Home visible, record at 60 fps using `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output home-detail-zoom.mp4`. Tap Item 1, capture a screenshot once its detail has settled, then tap Back. Inspect the zoom in both directions. Light and dark appearance must both use the system background across the detail surface. Home rows may be visible outside the growing or shrinking surface, and must never show through its interior. Keep the recordings and the settled detail screenshots.
