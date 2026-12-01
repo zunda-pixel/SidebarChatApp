@@ -11,8 +11,15 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
     private let messageSession: ChatMessageSession
     private var selectedTitle: String?
-    private var selectingConversations = false
-    private var checkedTitles: Set<String> = []
+    private enum EditingMode {
+        case browsing, selecting
+    }
+
+    private var editingMode: EditingMode = .browsing
+    private var selectingConversations: Bool { editingMode == .selecting }
+    private var checkedTitles: Set<String> {
+        Set((collectionView.indexPathsForSelectedItems ?? []).compactMap { dataSource.itemIdentifier(for: $0) })
+    }
     private weak var selectionHost: UIViewController?
     private lazy var selectItem = UIBarButtonItem(
         title: "Select",
@@ -121,8 +128,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private func setSelectingConversations(_ selecting: Bool) {
         guard selectingConversations != selecting else { return }
-        selectingConversations = selecting
-        checkedTitles.removeAll()
+        editingMode = selecting ? .selecting : .browsing
         if !selecting {
             for row in collectionView.indexPathsForSelectedItems ?? [] {
                 collectionView.deselectItem(at: row, animated: false)
@@ -184,13 +190,13 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     func toggleSelection(at row: IndexPath) {
         guard let title = dataSource.itemIdentifier(for: row) else { return }
         if selectingConversations {
-            let checked = !checkedTitles.contains(title)
+            let checked = !isChecked(at: row.item)
             if checked {
                 collectionView.selectItem(at: row, animated: false, scrollPosition: [])
             } else {
                 collectionView.deselectItem(at: row, animated: false)
             }
-            setChecked(checked, at: row)
+            refreshSelection(at: row)
             return
         }
         setSelectedTitle(selectedTitle == title ? nil : title)
@@ -311,16 +317,10 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private func isChecked(at index: Int) -> Bool {
         guard index >= 0 else { return false }
-        return dataSource.itemIdentifier(for: IndexPath(item: index, section: 0)).map(checkedTitles.contains) ?? false
+        return collectionView.indexPathsForSelectedItems?.contains(IndexPath(item: index, section: 0)) == true
     }
 
-    private func setChecked(_ checked: Bool, at row: IndexPath) {
-        guard let title = dataSource.itemIdentifier(for: row) else { return }
-        if checked {
-            checkedTitles.insert(title)
-        } else {
-            checkedTitles.remove(title)
-        }
+    private func refreshSelection(at row: IndexPath) {
         for index in (row.item - 1)...(row.item + 1) where index >= 0 {
             let affectedRow = IndexPath(item: index, section: row.section)
             if let cell = collectionView.cellForItem(at: affectedRow) as? ConversationTitleCell {
@@ -349,7 +349,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         if selectingConversations {
-            setChecked(true, at: indexPath)
+            refreshSelection(at: indexPath)
             return
         }
         collectionView.deselectItem(at: indexPath, animated: false)
@@ -358,7 +358,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     override func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
         if selectingConversations {
-            setChecked(false, at: indexPath)
+            refreshSelection(at: indexPath)
         }
     }
 }
