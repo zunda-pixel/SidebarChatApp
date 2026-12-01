@@ -119,10 +119,46 @@ runs, 5 of 5 per defect). They are not an accuracy guarantee.
   layout pass at an intermediate width (140 measurements, 84 repeats, +46 ms). The app uses
   `runningPropertyAnimator` with the original options, which matched the original.
 
+### Physical device
+
+Measured on 2026-12-02: iPhone Duo (iPhone19,4) on iOS 27.3, inner display in landscape, Release
+build signed for development, thermal state nominal, charging, Auto-Lock off, text size XS (the
+device's setting; the simulator used L). The display runs up to 120 Hz; the probe's display link
+stayed at 60 Hz. Instruments showed about 120 surface swaps per second during the open, so
+display-link callbacks are not displayed frames.
+
+| Run | Runs | Result |
+| --- | --- | --- |
+| Performance, events only, after 3 warm-up runs | 20 | 20 pass. Open 331–353 ms (median 348 ms); longest callback interval inside the open 17–29 ms; 28 measurements, 10–15 ms total |
+| Functional, geometry sampling | 20 | 20 pass for required checks. Title minus divider −8.8 to +38.6 pt, within the simulator-derived envelope by about 5 pt |
+| Performance with Animation Hitches, after 1 warm-up run | 5 | 5 pass. No hitches or hangs inside the open |
+| Same with `main-thread-delay` (Release build with defects) | 5 | 5 detected by `main-thread-during-open` and `hangs-during-open` |
+
+The Animation Hitches runs use `run.py --physical --xctrace --performance`. The script records
+with xctrace, copies the trace from the app container with devicectl and imports the `hitches`
+and `potential-hangs` tables with `animation-testing import-instruments`, aligned on the
+`transition.open` signpost.
+
+What the device recordings showed:
+
+- The injected 120 ms main-thread block appeared as a 121 ms “Brief Unresponsiveness” hang
+  0.10 s into the open in all 5 runs, at the injected time. Hitch tables showed no hitch inside
+  the open in those runs; one earlier recording showed a single 8.33 ms hitch. Core Animation
+  keeps the slide running in the render server, so a main-thread block mostly shows up as an
+  unresponsive main thread rather than as dropped frames.
+- Every run, with or without defects, had a “Potential Interaction Delay” of 73–80 ms starting
+  about 45 ms before the open begins: the selection work. The probe's optional
+  `main-thread-during-selection` check reported 72–79 ms callback intervals in 8 of 20
+  functional runs, the same work seen from inside the app.
+- Hitches of 16.7–50 ms occurred 1.6–2.2 s before the open, during launch and the tab change.
+  They are outside the checked window.
+- `hitchTimeDuringOpen` is 0 because no normal run had a hitch inside the open (5 runs). That
+  sample is small; widen it with more runs before relying on it in CI.
+
 ### Not verified here
 
-- Performance on a physical device in Release, `XCTHitchMetric` and hitch tables: no iPhone was
-  connected. The performance suite marks its checks as unsupported on the simulator.
+- `XCTHitchMetric` in an XCTest performance test: the app has no UI test target, so the device
+  hitch numbers come from Instruments through `import-instruments` instead.
 - Slow Animations: the Simulator setting could not be enabled without the menu, so the calibration
   was only observed at normal speed.
 - Rotation during the open: the host rotation arrives too late at normal speed.
