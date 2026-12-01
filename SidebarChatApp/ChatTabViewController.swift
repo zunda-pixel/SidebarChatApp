@@ -128,7 +128,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     private func applyTabPlacement(
-        _ compact: Bool, conversation: String?, scrollPosition: ChatMessagesViewController.ScrollPosition?,
+        _ compact: Bool, conversation: String?,
+        scrollPosition: ChatMessagesViewController.ScrollPosition?,
         destinationSize: CGSize? = nil
     ) {
         guard compact != usesCompactStack, let sidebar = tabBarController?.sidebar else { return }
@@ -186,7 +187,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     func tabBarController(
-        _ tabBarController: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
+        _ tabBarController: UITabBarController,
+        sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
     ) {
         setNeedsUpdateOfVerticalBarConfiguration()
     }

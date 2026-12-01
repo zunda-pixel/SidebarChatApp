@@ -46,8 +46,12 @@ final class ChatInputPane: UIViewController {
             ])
         case .bottom:
             content.view.topAnchor.constraint(equalTo: view.topAnchor).isActive = true
-            installChatInputBar(inputBar, in: view, below: content.view,
-                                horizontalInset: ChatMessagesViewController.horizontalInset)
+            installChatInputBar(
+                inputBar,
+                in: view,
+                below: content.view,
+                horizontalInset: ChatMessagesViewController.horizontalInset
+            )
         }
         let onScroll: () -> Void = { [weak self] in self?.updateScrollIndicator(show: true) }
         (content as? ChatListViewController)?.onScroll = onScroll

@@ -10,9 +10,15 @@ func addChatInputBar(
 ) -> NSLayoutConstraint {
     bar.translatesAutoresizingMaskIntoConstraints = false
     host.addSubview(bar)
-    let trailing = bar.trailingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.trailingAnchor, constant: -horizontalInset)
+    let trailing = bar.trailingAnchor.constraint(
+        equalTo: host.safeAreaLayoutGuide.trailingAnchor,
+        constant: -horizontalInset
+    )
     NSLayoutConstraint.activate([
-        bar.leadingAnchor.constraint(equalTo: host.safeAreaLayoutGuide.leadingAnchor, constant: leadingInset ?? horizontalInset),
+        bar.leadingAnchor.constraint(
+            equalTo: host.safeAreaLayoutGuide.leadingAnchor,
+            constant: leadingInset ?? horizontalInset
+        ),
         trailing,
         bar.heightAnchor.constraint(greaterThanOrEqualToConstant: minimumHeight)
     ])

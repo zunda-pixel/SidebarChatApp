@@ -89,8 +89,11 @@ final class ChatMessagesViewController: UICollectionViewController {
     }
 
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { [weak self] cell, _, message in
-        cell.configure(text: message.text, isOutgoing: message.isOutgoing,
-                       action: message.opensMeetingPlace ? self?.onOpenMeetingPlace : nil)
+        cell.configure(
+            text: message.text,
+            isOutgoing: message.isOutgoing,
+            action: message.opensMeetingPlace ? self?.onOpenMeetingPlace : nil
+        )
     }
 
     init() {

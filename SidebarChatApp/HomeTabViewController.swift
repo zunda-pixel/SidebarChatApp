@@ -24,7 +24,8 @@ final class HomeTabViewController: UINavigationController, UITabBarController.Si
     }
 
     func tabBarController(
-        _ tabBarController: UITabBarController, sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
+        _ tabBarController: UITabBarController,
+        sidebarAvailabilityDidChange sidebar: UITabBarController.Sidebar
     ) {
         setNeedsUpdateOfVerticalBarConfiguration()
     }

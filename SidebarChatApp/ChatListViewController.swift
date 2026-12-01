@@ -15,16 +15,25 @@ final class ChatListViewController: UICollectionViewController {
     private var selectingConversations = false
     private var checkedTitles: Set<String> = []
     private weak var selectionNavigationItem: UINavigationItem?
-    private lazy var selectItem = UIBarButtonItem(title: "Select", primaryAction: UIAction { [weak self] _ in
+    private lazy var selectItem = UIBarButtonItem(
+        title: "Select",
+        primaryAction: UIAction { [weak self] _ in
         self?.setSelectingConversations(true)
-    })
-    private lazy var doneItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in
-        self?.setSelectingConversations(false)
-    })
+        }
+    )
+    private lazy var doneItem = UIBarButtonItem(
+        systemItem: .done,
+        primaryAction: UIAction { [weak self] _ in
+            self?.setSelectingConversations(false)
+        }
+    )
     private lazy var trashItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(image: UIImage(systemName: "trash"), primaryAction: UIAction { [weak self] _ in
-            self?.confirmDeletion()
-        })
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "trash"),
+            primaryAction: UIAction { [weak self] _ in
+                self?.confirmDeletion()
+            }
+        )
         item.accessibilityLabel = "Delete Selected Conversations"
         return item
     }()

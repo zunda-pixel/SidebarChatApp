@@ -36,7 +36,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
             selectionBackground.topAnchor.constraint(equalTo: topAnchor),
             selectionBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
             titleLeading,
-            titleLabel.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding),
+            titleLabel.trailingAnchor.constraint(
+                equalTo: contentView.layoutMarginsGuide.trailingAnchor,
+                constant: -Self.titlePadding
+            ),
             titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
         isAccessibilityElement = true
