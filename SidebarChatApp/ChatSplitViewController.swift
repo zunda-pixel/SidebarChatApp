@@ -30,6 +30,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     private lazy var listTrailing = list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor)
+    private var selectTrailing: NSLayoutConstraint?
+    private let selectTrailingMargin: CGFloat = 24
     private let listFraction: CGFloat = 0.42
     private let sidebarWidth: CGFloat = 280
     private var hingePosition: CGFloat?
@@ -101,7 +103,18 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         listColumn.setContentScrollView(list.collectionView, for: .top)
         listColumn.setContentScrollView(list.collectionView, for: .bottom)
         list.didMove(toParent: listColumn)
-        list.installSelectionControls(in: listColumn)
+        list.installSelectionControls(in: listColumn, usesFloatingSelectButton: true)
+        // The detail exits behind the toolbar. Keep Select anchored to the visible list edge.
+        let select = list.floatingSelectButton
+        let bar = primary.navigationBar
+        bar.addSubview(select)
+        let trailing = select.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -selectTrailingMargin)
+        selectTrailing = trailing
+        NSLayoutConstraint.activate([
+            trailing,
+            select.topAnchor.constraint(equalTo: bar.topAnchor, constant: 4),
+            select.heightAnchor.constraint(equalToConstant: 40)
+        ])
 
         separator.backgroundColor = .opaqueSeparator
         separator.isUserInteractionEnabled = false
@@ -341,6 +354,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let listInset = -outgoingInset
         if listTrailing.constant != listInset {
             listTrailing.constant = listInset
+            selectTrailing?.constant = listInset - selectTrailingMargin
         }
         if splitTrailing.constant != trailing {
             splitTrailing.constant = trailing

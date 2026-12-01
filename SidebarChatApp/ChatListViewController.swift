@@ -22,6 +22,28 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         Set((collectionView.indexPathsForSelectedItems ?? []).compactMap { dataSource.itemIdentifier(for: $0) })
     }
     private weak var selectionHost: UIViewController?
+    private var usesFloatingSelectButton = false
+    private(set) lazy var floatingSelectButton: UIButton = {
+        var configuration = UIButton.Configuration.glass()
+        configuration.title = "Select"
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.setSelectingConversations(true)
+        })
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }()
+    private lazy var floatingSelectSpace: UIBarButtonItem = {
+        let spacer = UIView()
+        spacer.isUserInteractionEnabled = false
+        spacer.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            spacer.widthAnchor.constraint(equalToConstant: floatingSelectButton.intrinsicContentSize.width),
+            spacer.heightAnchor.constraint(equalToConstant: 40)
+        ])
+        let item = UIBarButtonItem(customView: spacer)
+        item.hidesSharedBackground = true
+        return item
+    }()
     private lazy var selectItem = UIBarButtonItem(
         title: "Select",
         primaryAction: UIAction { [weak self] _ in
@@ -105,8 +127,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         return true
     }
 
-    func installSelectionControls(in host: UIViewController) {
+    func installSelectionControls(in host: UIViewController, usesFloatingSelectButton: Bool = false) {
         selectionHost = host
+        self.usesFloatingSelectButton = usesFloatingSelectButton
         host.definesPresentationContext = true
         host.navigationItem.preferredSearchBarPlacement = searchAtTop ? .stacked : .integrated
         host.navigationItem.hidesSearchBarWhenScrolling = false
@@ -119,7 +142,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         item.searchBarPlacementAllowsToolbarIntegration = !searchAtTop && !selectingConversations
         item.searchController = selectingConversations ? nil : searchController
         if !selectingConversations { searchController.searchBar.text = searchText }
-        item.setRightBarButtonItems(selectingConversations ? [doneItem] : [selectItem], animated: animated)
+        let selectItems = usesFloatingSelectButton ? [floatingSelectSpace] : [selectItem]
+        item.setRightBarButtonItems(selectingConversations ? [doneItem] : selectItems, animated: animated)
+        if usesFloatingSelectButton {
+            floatingSelectButton.isHidden = selectingConversations
+        }
         var toolbarItems: [UIBarButtonItem] = []
         if selectingConversations {
             toolbarItems = [.flexibleSpace(), trashItem]

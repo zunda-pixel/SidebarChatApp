@@ -75,6 +75,53 @@ def divider_x(frame, edge):
     return x if contrast(x) >= 57 else None
 
 
+def select_positions(path):
+    # Match the settled Select label against each frame, independently of the glass fill.
+    rows = []
+    for frame in frames(path):
+        frame_rows = []
+        for y in range(31, 46):
+            pixels = frame[y * WIDTH * 3:(y + 1) * WIDTH * 3]
+            frame_rows.append(sum(1 << x for x in range(WIDTH) if max(pixels[x * 3:x * 3 + 3]) < 130))
+        rows.append(frame_rows)
+    if not rows:
+        raise ValueError("Record the tiled sidebar opening at 60 fps.")
+    settled = ink_bounds(frame, CONTENT_RIGHT - 85, CONTENT_RIGHT - 8, 31, 46, 130)
+    if not settled:
+        raise ValueError("End with Select visible and the tiled sidebar open.")
+    left, right, _, _ = settled
+    width = right - left + 1
+    mask = (1 << width) - 1
+    template = [(row >> left) & mask for row in rows[-1]]
+    max_difference = sum(row.bit_count() for row in template) * 0.55
+    positions = []
+    for frame_rows in rows:
+        difference, x = min(
+            (sum((((row >> x) & mask) ^ sample).bit_count() for row, sample in zip(frame_rows, template)), x)
+            for x in range(WIDTH // 6, WIDTH - width + 1)
+        )
+        positions.append((x, x + width - 1) if difference <= max_difference else None)
+    return positions
+
+
+def verify_select_button(path):
+    positions = select_positions(path)
+    final_x = positions[-1][0]
+    previous_x = None
+    moving_positions = set()
+    for index, position in enumerate(positions):
+        if position is None:
+            raise ValueError(f"{index / FPS:.2f}s: Select is obscured during the slide")
+        x, _ = position
+        if x > final_x + 2 or (previous_x is not None and x < previous_x - 2):
+            raise ValueError(f"{index / FPS:.2f}s: Select moves past its settled position or moves back left")
+        moving_positions.add(x)
+        previous_x = x
+    if len(moving_positions) < 4 or final_x - positions[0][0] < 100:
+        raise ValueError("Record from settled split view through the tiled sidebar opening.")
+    print(f"Select button slide passed ({len(positions)} frames).")
+
+
 def verify(path, row=None, interrupted=False):
     measured = []
     widest_sidebar = 0
@@ -203,12 +250,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", help="MP4 recording from before the tap through the settled state")
     parser.add_argument("--deselection", action="store_true", help="check the outgoing detail title")
+    parser.add_argument("--select-button", action="store_true", help="check Select during tiled sidebar opening")
     parser.add_argument("--row", type=int, choices=range(1, 11), metavar="1–10",
                         help="selected row to track in the opening recording")
     parser.add_argument("--interrupted", action="store_true", help="require the tiled sidebar to reverse in flight")
     args = parser.parse_args()
     try:
-        if args.deselection:
+        if args.select_button:
+            verify_select_button(args.video)
+        elif args.deselection:
             verify_deselection(args.video)
         else:
             verify(args.video, args.row, interrupted=args.interrupted)

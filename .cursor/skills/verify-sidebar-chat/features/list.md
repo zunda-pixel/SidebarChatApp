@@ -54,6 +54,22 @@ Open the Duo simulator with `sim-use ios fold open`, rotate to portrait, and rel
 
 On the open iPhone Duo in portrait, capture Home and the unselected Chat list at the top with `sim-use screenshot`. Both lists should have a line above the first row and a line after each visible row, with the same thickness and horizontal insets. Run the portrait tab bar journey to assert that both lists use the same available width.
 
+### Select button during tiled sidebar opening
+
+Use the open iPhone Duo inner display in landscape-left, light appearance and default text size. Open Chat, scroll to the top and select Alex Morgan. With the sidebar closed and the detail settled, record at 60 fps. Tap the selected row at `180,125`, wait two seconds and stop recording. Select Alex Morgan again, start a second recording from the settled split view, then tap the sidebar button at `44,48`. Wait two seconds before stopping.
+
+```sh
+sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output deselect-row.mp4
+sim-use tap --device "$SIM_USE_DEVICE" --point 180,125
+```
+
+Run each recording in its own terminal and stop it with Control-C. Use `open-sidebar.mp4` and `--point 44,48` for the second take. Step through each recording from the first moving frame until the sidebar settles. The full Select label must stay visible and its right edge must move toward the settled position without crossing it or jumping back left. The outgoing detail title must continue behind the clock and exit at the screen edge. Keep both recordings and a before, during and after frame sequence for each.
+
+```sh
+python3 tests/verify_selection_video.py --select-button deselect-row.mp4
+python3 tests/verify_selection_video.py --select-button open-sidebar.mp4
+```
+
 ## Gotchas
 
 Inspect both screenshots and moving frames. Run in both appearances. In dark mode compare unselected rows, the header and the detail pane with the original detail background.
