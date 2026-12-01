@@ -294,7 +294,7 @@ final class ChatMessagesViewController: UICollectionViewController {
             ])
         }
         titleFadeHeight.constant = titleInset + 12
-        titleFade.updateColor((host.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection))
+        titleFade.updateColor((parent?.view.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection))
     }
 
     func showConversation(_ title: String?) {

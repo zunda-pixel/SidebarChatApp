@@ -133,3 +133,7 @@ Rotate to landscape-left, close the sidebar if visible, and open Sample Chat 5. 
 ### Home detail opacity during zoom
 
 On the open iPhone Duo inner display in landscape-left with Home visible, record at 60 fps using `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output home-detail-zoom.mp4`. Tap Item 1, capture a screenshot once its detail has settled, then tap Back. Inspect the zoom in both directions. Light and dark appearance must both use the system background across the detail surface. Home rows may be visible outside the growing or shrinking surface, and must never show through its interior. Keep the recordings and the settled detail screenshots.
+
+### Conversation title fade color
+
+With the detail background temporarily set to green, open Sample Chat 7 on the iPhone Duo inner display in landscape-left. Tap Expand Conversation and capture `sim-use screenshot --device "$SIM_USE_DEVICE" --output detail-title-tint.png`. In the expanded screenshot the blank area around `400,30` pt must match the green background farther down the pane, while bubbles behind the title fade into that green. Retain the screenshot.
