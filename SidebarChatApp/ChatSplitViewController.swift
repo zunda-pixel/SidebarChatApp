@@ -31,7 +31,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     private lazy var listTrailing = list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor)
     private var selectTrailing: NSLayoutConstraint?
-    private let selectTrailingMargin: CGFloat = 24
+    private let selectTrailingMargin: CGFloat = 20
     private let listFraction: CGFloat = 0.42
     private let sidebarWidth: CGFloat = 280
     private var hingePosition: CGFloat?
@@ -103,17 +103,18 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         listColumn.setContentScrollView(list.collectionView, for: .top)
         listColumn.setContentScrollView(list.collectionView, for: .bottom)
         list.didMove(toParent: listColumn)
-        list.installSelectionControls(in: listColumn, usesFloatingSelectButton: true)
+        list.installSelectionControls(in: listColumn, usesSeparateSelectBar: true)
         // The detail exits behind the toolbar. Keep Select anchored to the visible list edge.
-        let select = list.floatingSelectButton
+        let selectBar = list.selectBar
         let bar = primary.navigationBar
-        bar.addSubview(select)
-        let trailing = select.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -selectTrailingMargin)
+        bar.addSubview(selectBar)
+        let trailing = selectBar.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -selectTrailingMargin)
         selectTrailing = trailing
         NSLayoutConstraint.activate([
             trailing,
-            select.topAnchor.constraint(equalTo: bar.topAnchor, constant: 4),
-            select.heightAnchor.constraint(equalToConstant: 40)
+            selectBar.topAnchor.constraint(equalTo: bar.topAnchor),
+            selectBar.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
+            selectBar.widthAnchor.constraint(equalToConstant: 120)
         ])
 
         separator.backgroundColor = .opaqueSeparator

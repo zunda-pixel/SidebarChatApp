@@ -70,6 +70,8 @@ python3 tests/verify_selection_video.py --select-button deselect-row.mp4
 python3 tests/verify_selection_video.py --select-button open-sidebar.mp4
 ```
 
+Capture Select in settled split and compact Chat with `sim-use screenshot`. Compare the text weight, glass capsule and button height. The split button should use the same UIKit navigation bar drawing as the compact button and align vertically with the sidebar button.
+
 ## Gotchas
 
 Inspect both screenshots and moving frames. Run in both appearances. In dark mode compare unselected rows, the header and the detail pane with the original detail background.
