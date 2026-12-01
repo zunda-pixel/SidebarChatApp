@@ -294,12 +294,14 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     ) { [weak self] collectionView, indexPath, id in
         guard let self else { return nil }
         let cell = collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: id)
+        if searchAtTop { cell.setFullWidthMargins(trailingInset: fullWidthTrailingInset) }
         cell.setSeparatorExtendsToTrailingEdge(separatorsExtendToTrailingEdge)
         updateSelection(of: cell, at: indexPath)
         return cell
     }
 
     private let searchAtTop: Bool
+    private var fullWidthTrailingInset: CGFloat = 20
 
     init(searchAtTop: Bool = false, messageSession: ChatMessageSession = ChatMessageSession()) {
         self.searchAtTop = searchAtTop
@@ -315,6 +317,19 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        if searchAtTop {
+            var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
+            configuration.itemSeparatorHandler = { [weak self] _, separator in
+                var separator = separator
+                let trailing = self?.fullWidthTrailingInset ?? 20
+                separator.topSeparatorInsets.trailing = trailing
+                separator.bottomSeparatorInsets.trailing = trailing
+                return separator
+            }
+            collectionView.setCollectionViewLayout(
+                UICollectionViewCompositionalLayout.list(using: configuration), animated: false
+            )
+        }
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
             (controller: ChatListViewController, _) in
             controller.collectionView.collectionViewLayout.invalidateLayout()
@@ -354,6 +369,18 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         collectionView.reserveBottomSpace()
+        if searchAtTop {
+            // The collection already sits inside the pane's safe area. Avoid
+            // adding the standard trailing margin a second time beside its bar.
+            let trailing = max(0, 20 - (navigationController?.view.safeAreaInsets.right ?? 0))
+            if trailing != fullWidthTrailingInset {
+                fullWidthTrailingInset = trailing
+                for case let cell as ConversationTitleCell in collectionView.visibleCells {
+                    cell.setFullWidthMargins(trailingInset: trailing)
+                }
+                collectionView.collectionViewLayout.invalidateLayout()
+            }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {

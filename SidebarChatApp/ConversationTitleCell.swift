@@ -6,7 +6,8 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private static let titlePadding: CGFloat = 16
     private static let avatarSize: CGFloat = 44
     private static let avatarInset: CGFloat = 46
-    private static let editingAvatarInset: CGFloat = 78
+    private static let fullWidthAvatarInset: CGFloat = 26
+    private static let selectionSlide: CGFloat = 32
     private static let verticalPadding: CGFloat = 14
     private static let selectionCornerRadius: CGFloat = 26
     private let titleLabel = UILabel()
@@ -17,6 +18,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
         systemName: "person.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 23)
     ))
     private let selectionBackground = UIView()
+    private var fullWidthTrailingInset: CGFloat?
+    private lazy var textTrailing = textStack.trailingAnchor.constraint(
+        equalTo: trailingAnchor, constant: -(Self.selectionMargin + Self.titlePadding)
+    )
     private lazy var separatorTrailing = separatorLayoutGuide.trailingAnchor.constraint(
         equalTo: trailingAnchor, constant: -(Self.selectionMargin + Self.titlePadding)
     )
@@ -72,9 +77,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
             avatarIcon.centerXAnchor.constraint(equalTo: avatar.centerXAnchor),
             avatarIcon.centerYAnchor.constraint(equalTo: avatar.centerYAnchor),
             textStack.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: 12),
-            textStack.trailingAnchor.constraint(
-                equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding
-            ),
+            textTrailing,
             textStack.topAnchor.constraint(equalTo: avatar.topAnchor),
             separatorLayoutGuide.leadingAnchor.constraint(equalTo: textStack.leadingAnchor),
             separatorTrailing
@@ -101,8 +104,16 @@ final class ConversationTitleCell: UICollectionViewListCell {
         accessibilityValue = preview
     }
 
+    func setFullWidthMargins(trailingInset: CGFloat) {
+        fullWidthTrailingInset = trailingInset
+        avatarLeading.constant = Self.fullWidthAvatarInset + (configurationState.isEditing ? Self.selectionSlide : 0)
+        textTrailing.constant = -trailingInset
+        separatorTrailing.constant = -trailingInset
+    }
+
     func setSeparatorExtendsToTrailingEdge(_ extends: Bool) {
-        separatorTrailing.constant = extends ? 0 : -(Self.selectionMargin + Self.titlePadding)
+        separatorTrailing.constant = fullWidthTrailingInset.map { -$0 }
+            ?? (extends ? 0 : -(Self.selectionMargin + Self.titlePadding))
     }
 
     func applySelection(
@@ -123,7 +134,8 @@ final class ConversationTitleCell: UICollectionViewListCell {
         titleLabel.textColor = selected ? .white : .label
         previewLabel.textColor = selected ? UIColor.white.withAlphaComponent(0.88) : .secondaryLabel
         selectionBackgroundLeading.constant = showsCheckmark ? Self.checkmarkBackgroundMargin : Self.selectionMargin
-        avatarLeading.constant = showsCheckmark ? Self.editingAvatarInset : Self.avatarInset
+        let browsingInset: CGFloat = fullWidthTrailingInset == nil ? Self.avatarInset : Self.fullWidthAvatarInset
+        avatarLeading.constant = browsingInset + (showsCheckmark ? Self.selectionSlide : 0)
     }
 
     override func preferredLayoutAttributesFitting(

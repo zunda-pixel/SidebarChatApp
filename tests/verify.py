@@ -86,6 +86,43 @@ def verify_chat_separator_screenshot(path, row, trailing_inset, leading_inset=10
             f"Expected separator endpoints near ({expected_start}, {expected_end}), got ({line[0]}, {line[-1]})")
 
 
+def verify_full_width_row_margins(path, row, screen, *, editing=False, trailing_inset=20):
+    width, height = round(screen["width"]), round(screen["height"])
+    pixels = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(path), "-vf", f"scale={width}:{height},format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+    ], timeout=15)
+    avatar = []
+    left, right = round(row["x"]), round(row["x"] + row["width"])
+    for y in range(round(row["y"] + 14), min(height, round(row["y"] + 59))):
+        for x in range(left, min(right, left + 140)):
+            index = (y * width + x) * 3
+            red, green, blue = pixels[index:index + 3]
+            if green - red > 35 and blue - red > 35 and abs(blue - green) < 25:
+                avatar.append(x)
+    require(avatar, "Expected the conversation avatar in the row")
+    leading = 58 if editing else 26
+    require(abs(min(avatar) - left - leading) <= 1,
+            f"Expected the avatar {leading} pt from the row edge, got {min(avatar) - left} pt")
+    lines = []
+    for y in range(round(row["y"] + row["height"]) - 3, min(height, round(row["y"] + row["height"]) + 2)):
+        dark = []
+        for x in range(left, right):
+            index = (y * width + x) * 3
+            above = index - 2 * width * 3
+            if sum(pixels[above:above + 3]) - sum(pixels[index:index + 3]) >= 24:
+                dark.append(x)
+        if dark:
+            lines.append(dark)
+    require(lines, "Expected a native separator below the row")
+    line = max(lines, key=len)
+    text_leading = leading + 44 + 12
+    require(abs(line[0] - left - text_leading) <= 2,
+            f"Expected the text and separator to start {text_leading} pt from the row edge, got {line[0] - left} pt")
+    require(abs(line[-1] - (right - trailing_inset)) <= 2,
+            f"Expected {trailing_inset} pt after the separator, got {right - line[-1]} pt")
+
+
 def verify_soft_edge_screenshot(path, home=False):
     # Compare local contrast at the title's height to detect a fully hidden row label.
     width, pixels = screenshot_pixels(path)
@@ -853,6 +890,34 @@ class Journey:
         self.tap(self.wait("preview-portrait-detail", lambda entries: self.element(entries, "Back", "Button")))
         self.wait("preview-portrait-list", lambda entries: row_with_preview(entries, message))
 
+    def verify_compact_row_margins(self):
+        posture = None
+        for target, orientation in (("closed", "portrait"), ("closed", "landscape-left"),
+                                    ("closed", "landscape-right"), ("open", "portrait")):
+            if posture != target:
+                self.run("ios", "fold", target)
+                posture = target
+            tag = f"{target}-{orientation}"
+            self.run("ios", "rotate", orientation)
+            time.sleep(self.settle)
+            row = self.wait(f"margins-{tag}", lambda entries: self.element(entries, CHAT, "StaticText"))
+            snapshot = json.loads((self.output / f"margins-{tag}.json").read_text())["data"]
+            screen = snapshot["screen"]
+            right_bar = any(item.get("label") == "Chat" and item["role"] == "RadioButton"
+                            and item["frame"]["x"] > screen["width"] - 90 for item in snapshot["entries"])
+            trailing = 0 if right_bar else 20
+            screenshot = self.output / f"margins-{tag}.png"
+            self.run("screenshot", "--output", str(screenshot))
+            verify_full_width_row_margins(screenshot, row, screen, trailing_inset=trailing)
+            self.tap(self.wait(f"margins-select-{tag}", lambda entries: self.element(entries, "Select", "Button")))
+            done = self.wait(f"margins-done-{tag}", lambda entries: self.element(entries, "Done", "Button"))
+            editing = self.wait(f"margins-editing-{tag}", lambda entries: self.element(entries, CHAT, "StaticText"))
+            screenshot = self.output / f"margins-editing-{tag}.png"
+            self.run("screenshot", "--output", str(screenshot))
+            verify_full_width_row_margins(screenshot, editing, screen, editing=True, trailing_inset=trailing)
+            self.tap(done)
+            self.wait(f"margins-restored-{tag}", lambda entries: self.element(entries, "Select", "Button"))
+
     def verify_chat_separators(self):
         def tiled_row(entries):
             self.element(entries, "Hide Sidebar", "Button")
@@ -1286,6 +1351,7 @@ def main():
     mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
     mode.add_argument("--conversation-preview", action="store_true", help="Check the latest-message preview across layouts")
+    mode.add_argument("--compact-row-margins", action="store_true", help="Check full-width row margins in both orientations and selection mode")
     mode.add_argument("--chat-separators", action="store_true", help="Check Chat separator endpoints with or without the sidebar and in split detail")
     mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
@@ -1328,6 +1394,8 @@ def main():
                 journey.verify_chat_rotation()
             elif args.conversation_preview:
                 journey.verify_conversation_preview()
+            elif args.compact_row_margins:
+                journey.verify_compact_row_margins()
             elif args.chat_separators:
                 journey.verify_chat_separators()
             elif args.split_minimum_width:
