@@ -1,3 +1,4 @@
+import AnimationTesting
 import UIKit
 import UIKitCorePrivate
 
@@ -387,6 +388,15 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
     }
 
+    /// Visible bubbles keyed by their position from the oldest message, which stays stable across cell reuse.
+    func visibleBubbles() -> [(id: String, view: UIView)] {
+        guard isViewLoaded else { return [] }
+        return collectionView.indexPathsForVisibleItems.compactMap { indexPath in
+            guard let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell else { return nil }
+            return ("message.\(messages.count - 1 - indexPath.item)", cell.bubbleView)
+        }
+    }
+
     override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         messages.count
     }
@@ -401,15 +411,24 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     ) -> CGSize {
         // Measure before scrolling so the flipped content extent stays fixed as cells appear.
         let width = max(1, collectionView.bounds.width - Self.horizontalInset)
-        traitCollection.performAsCurrent {
-            sizingCell.updateSizingFont(compatibleWith: traitCollection)
-            configure(sizingCell, for: message(at: indexPath))
+        let item = message(at: indexPath)
+        let size = AppInstrumentation.shared.measure("message.size", input: [
+            "message": item.id.uuidString,
+            "width": "\(width)",
+            "maximumBubbleWidth": "\(maximumBubbleWidth)",
+            "trailingInset": "\(trailingBubbleInset)",
+            "contentSize": traitCollection.preferredContentSizeCategory.rawValue,
+        ]) {
+            traitCollection.performAsCurrent {
+                sizingCell.updateSizingFont(compatibleWith: traitCollection)
+                configure(sizingCell, for: item)
+            }
+            return sizingCell.contentView.systemLayoutSizeFitting(
+                CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                withHorizontalFittingPriority: .required,
+                verticalFittingPriority: .fittingSizeLevel
+            )
         }
-        let size = sizingCell.contentView.systemLayoutSizeFitting(
-            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        )
         let scale = traitCollection.displayScale
         let cellSize = CGSize(width: width, height: ceil(size.height * scale) / scale)
         if indexPath.item == 0, let layout = layout as? ChatMessageLayout, layout.sendSourceFrame != nil {

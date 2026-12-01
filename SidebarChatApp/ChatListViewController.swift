@@ -1,3 +1,4 @@
+import AnimationTesting
 import UIKit
 
 final class ChatListViewController: UICollectionViewController, UISearchBarDelegate, UISearchControllerDelegate {
@@ -285,8 +286,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     private lazy var cellRegistration = UICollectionView.CellRegistration<ConversationTitleCell, Conversation.ID> {
         [weak self] cell, _, id in
         guard let self else { return }
-        cell.configure(name: messageSession.conversation(withID: id)?.title ?? "",
-                       preview: messageSession.latestMessage(for: id))
+        let title = messageSession.conversation(withID: id)?.title ?? ""
+        AppInstrumentation.shared.event("list.row.configure", input: ["conversation": title])
+        cell.configure(name: title, preview: messageSession.latestMessage(for: id))
     }
 
     private lazy var dataSource = UICollectionViewDiffableDataSource<Int, Conversation.ID>(
@@ -397,6 +399,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private func updateSelection(of cell: ConversationTitleCell, at indexPath: IndexPath) {
         let selected = selectingConversations ? isChecked(at: indexPath.item) : indexPath == selectedRow
+        AppInstrumentation.shared.event("list.row.selection", input: [
+            "row": "\(indexPath.item)", "selected": "\(selected)",
+        ])
         cell.applySelection(
             selected, showsCheckmark: selectingConversations,
             joinsPrevious: isChecked(at: indexPath.item - 1),

@@ -1,3 +1,4 @@
+import AnimationTesting
 import UIKit
 import UIKitCorePrivate
 
@@ -219,6 +220,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     ) {
         let transition = UUID()
         sidebarTransition = transition
+        let interval = AppInstrumentation.shared.begin(
+            "transition.sidebar", animation: true, input: ["opening": "\(!sidebar.isHidden)"]
+        )
         updateScrollIndicator()
         // While the sidebar hides, UIKit can briefly apply a wider leading safe-area inset to the
         // detail. Keep the messages at their settled width so the flipped list is not resized
@@ -243,6 +247,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             detailNavigation?.layoutTitle()
         }
         animator.addCompletion { [weak self] in
+            AppInstrumentation.shared.end(interval)
             guard let self, sidebarTransition == transition else { return }
             sidebarTransition = nil
             messagesMinimumWidth.isActive = false
@@ -443,14 +448,34 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             showConversation(id)
             return
         }
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+        let interval = AppInstrumentation.shared.begin(
+            "transition.open", animation: true, input: ["conversation": conversation.title]
+        )
+        #if ANIMATION_TESTING_DEFECTS
+        ExperimentalDefects.didBeginOpening(messages: messages)
+        #endif
+        let animator = UIViewPropertyAnimator.runningPropertyAnimator(
+            withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]
+        ) {
             self.showConversation(id)
             self.view.layoutIfNeeded()
             self.detailNavigation?.layoutTitle()
-        } completion: { [weak self] _ in
+        }
+        animator.addCompletion { [weak self] _ in
+            AppInstrumentation.shared.end(interval)
             self?.finishTitleAlignment()
             self?.updateScrollIndicator()
+            #if ANIMATION_TESTING_DEFECTS
+            if let self {
+                ExperimentalDefects.didFinishOpening(messages: messages) { [weak self] in
+                    self?.list.selectConversation(id)
+                    self?.showConversation(id)
+                }
+            }
+            #endif
         }
+        // Scenarios can take over this running animator; otherwise nothing changes.
+        AppInstrumentation.animators.adopt(animator, name: "transition.open")
     }
 
     private func startTitleAlignment(outgoing: Bool = false) {
@@ -505,7 +530,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         // The list column covers the detail. When a reversal leaves the column wider than the
         // list, start the incoming title after the column so the column does not cover it.
-        let paneX = alignsOutgoingTitle ? trailing(columnLayer) : max(trailing(listLayer), trailing(columnLayer))
+        var paneX = alignsOutgoingTitle ? trailing(columnLayer) : max(trailing(listLayer), trailing(columnLayer))
+        #if ANIMATION_TESTING_DEFECTS
+        paneX = ExperimentalDefects.titlePaneX(paneX)
+        #endif
         if let finishing = titleAlignmentFinishing, let previous = titleAlignmentSample {
             let settled = abs(paneX - previous.paneX) < 0.25 && abs(titleX - previous.titleX) < 0.25
             let settledFrames = settled ? finishing.settledFrames + 1 : 0
@@ -713,6 +741,53 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         messages.didMove(toParent: detail)
         updateDetailSizeButton()
     }
+}
+
+extension ChatSplitViewController {
+    /// Elements and state for Animation Testing scenarios.
+    func installAnimationTestingProbes(_ probe: AnimationProbe) {
+        probe.track("list") { [weak self] in self?.list.view }
+        probe.track("divider") { [weak self] in self?.separator }
+        probe.track("title.list") { [weak self] in
+            self?.listColumn.navigationController.flatMap { label(in: $0.navigationBar, text: "Conversations") }
+        }
+        probe.track("title.detail") { [weak self] in
+            guard let self, let title = detailTitle, let bar = detailNavigation?.navigationBar else { return nil }
+            return label(in: bar, text: title)
+        }
+        probe.trackGroup("message.") { [weak self] in self?.messages.visibleBubbles() ?? [] }
+    }
+
+    var animationTestingState: [String: String] {
+        func title(_ id: Conversation.ID?) -> String {
+            id.flatMap { messageSession.conversation(withID: $0)?.title } ?? "none"
+        }
+        return [
+            "listSelection": title(list.selectedConversationID),
+            "detailConversation": title(detailConversationID),
+            "pendingConversation": title(pendingConversation),
+            "conversationSelected": "\(conversationIsSelected)",
+            "detailTitle": detail.navigationItem.title ?? "none",
+            "detailExpanded": "\(detailIsExpanded)",
+            "sidebar": tabBarController.map { $0.sidebar.isHidden ? "hidden" : "visible" } ?? "unavailable",
+        ]
+    }
+
+    func toggleRowForTesting(_ row: Int) {
+        list.toggleSelection(at: IndexPath(item: row, section: 0))
+    }
+
+    func typeForTesting(_ text: String) {
+        messages.composer.insertTextForTesting(text)
+    }
+}
+
+private func label(in view: UIView, text: String) -> UILabel? {
+    if let label = view as? UILabel, label.text == text { return label }
+    for subview in view.subviews {
+        if let label = label(in: subview, text: text) { return label }
+    }
+    return nil
 }
 
 #Preview("Conversation in Split View", traits: .landscapeLeft) {

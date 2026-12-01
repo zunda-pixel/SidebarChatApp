@@ -114,6 +114,11 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         onLayout?()
     }
 
+    /// Inserts text through the editor, as the keyboard does, for scripted scenarios.
+    func insertTextForTesting(_ text: String) {
+        editor.insertText(text)
+    }
+
     func textViewDidChange(_ textView: UITextView) {
         updateDraftAppearance()
         onTextChanged?()
