@@ -170,14 +170,20 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
                 collectionView.deselectItem(at: row, animated: false)
             }
         }
-        collectionView.isEditing = selecting
         if selecting { searchController.isActive = false }
         updateNavigationItems(animated: true)
         updateTrashItem()
-        for row in collectionView.indexPathsForVisibleItems {
-            if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {
-                updateSelection(of: cell, at: row)
+        collectionView.layoutIfNeeded()
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.collectionView.isEditing = selecting
+            for row in self.collectionView.indexPathsForVisibleItems {
+                if let cell = self.collectionView.cellForItem(at: row) as? ConversationTitleCell {
+                    self.updateSelection(of: cell, at: row)
+                }
             }
+            // Recalculate the native separator insets during the row animation.
+            self.collectionView.collectionViewLayout.invalidateLayout()
+            self.collectionView.layoutIfNeeded()
         }
         view.setNeedsLayout()
     }

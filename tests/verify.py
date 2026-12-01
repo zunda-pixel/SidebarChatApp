@@ -69,10 +69,10 @@ def screenshot_pixels(path):
     return width, pixels
 
 
-def verify_chat_separator_screenshot(path, row, trailing_inset):
+def verify_chat_separator_screenshot(path, row, trailing_inset, leading_inset=102):
     width, pixels = screenshot_pixels(path)
     edge = round(row["x"] + row["width"])
-    expected_start = row["x"] + 102
+    expected_start = row["x"] + leading_inset
     expected_end = edge - trailing_inset
     lines = []
     for y in range(round(row["y"] + row["height"]) - 4, round(row["y"] + row["height"]) + 2):
@@ -861,6 +861,20 @@ class Journey:
 
         row = self.wait("separator-row", split_row)
         screenshot = self.output / "chat-separators.png"
+        self.run("screenshot", "--output", str(screenshot))
+        verify_chat_separator_screenshot(screenshot, row, trailing_inset=36)
+
+        self.tap(self.wait("select-for-separator-test", lambda entries: self.element(entries, "Select", "Button")))
+        done = self.wait("done-for-separator-test", lambda entries: self.element(entries, "Done", "Button"))
+        row = self.wait("editing-separator-row", split_row)
+        screenshot = self.output / "editing-chat-separators.png"
+        self.run("screenshot", "--output", str(screenshot))
+        verify_chat_separator_screenshot(screenshot, row, trailing_inset=36, leading_inset=134)
+
+        self.tap(done)
+        self.wait("select-restored-for-separator-test", lambda entries: self.element(entries, "Select", "Button"))
+        row = self.wait("restored-separator-row", split_row)
+        screenshot = self.output / "restored-chat-separators.png"
         self.run("screenshot", "--output", str(screenshot))
         verify_chat_separator_screenshot(screenshot, row, trailing_inset=36)
 

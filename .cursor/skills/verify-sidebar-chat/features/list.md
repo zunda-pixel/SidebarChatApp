@@ -24,7 +24,7 @@ The test scrolls to the lower rows, selects chat 14 and clears it. It compares t
 
 ### Home and Chat separator length
 
-On the iPhone Duo inner display in landscape-left, use light appearance and default text size. Start at the unselected Chat list with the tiled sidebar visible and run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-separators`. Keep `tiled-chat-separators.png`, `list-only-chat-separators.png`, and `chat-separators.png`. The separator starts under the name in all three screenshots. It ends at the list edge beside the toolbar with the sidebar visible or hidden, then stops 36 pt before the divider when a conversation is open.
+On the iPhone Duo inner display in landscape-left, use light appearance and default text size. Start at the unselected Chat list with the tiled sidebar visible and run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-separators`. Keep `tiled-chat-separators.png`, `list-only-chat-separators.png`, and `chat-separators.png`. The separator starts under the name in all three screenshots. It ends at the list edge beside the toolbar with the sidebar visible or hidden, then stops 36 pt before the divider when a conversation is open. The journey also taps Select and Done and checks the leading and trailing endpoints in `editing-chat-separators.png` and `restored-chat-separators.png`.
 
 ### Soft top scroll edge
 
@@ -114,3 +114,10 @@ Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar close
 ### Search animation in selection mode
 
 On the iPhone Duo inner display in portrait, open Chat at the top of the conversation list. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output selection-search.mp4`. Tap Select, wait for the search field to disappear, then tap Done. Review the recording to confirm that UIKit removes the search bar when entering selection and restores it when leaving. The search field must be absent from the accessibility tree in selection mode and present again after Done. The system Done button must animate into and out of the trailing navigation bar position. Check that the trash appears in the list toolbar in both orientations. Keep the recordings and both accessibility outlines.
+
+### Row motion with Slow Animations
+
+1. On the open iPhone Duo inner display in landscape, open Chat with a conversation selected, the tiled sidebar closed, and the first conversation row visible.
+2. Enable Slow Animations for the frontmost app from the simulator’s Debug menu. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output selection-rows-slow.mp4`.
+3. Tap Select, wait five seconds, then tap Done and wait another five seconds. Stop the recording. Repeat with Slow Animations disabled and save `selection-rows-normal.mp4`. Restore the original setting.
+4. Compare both recordings frame by frame at each tap. The avatar, title, and preview of the first row should travel through intermediate horizontal positions in both directions without jumping to their final positions, and the travel should take visibly longer with Slow Animations enabled. After Done, follow the leading edge of the first two avatars frame by frame. Each should move directly toward its browsing position and stop there without reversing or overshooting. The checkmarks should leave through the leading edge as the rows slide. The previously open conversation should regain its highlight and stay open. The row order and vertical spacing should stay steady. In light appearance, follow the separator below the second row in the same frames. Its leading edge should stay aligned with the name and preview while its trailing edge stays 36 pt from the divider. Keep both MP4s and frames showing the start, intermediate position, and end of each slow slide.

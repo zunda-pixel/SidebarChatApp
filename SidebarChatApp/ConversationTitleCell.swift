@@ -5,6 +5,8 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private static let checkmarkBackgroundMargin: CGFloat = 18.5
     private static let titlePadding: CGFloat = 16
     private static let avatarSize: CGFloat = 44
+    private static let avatarInset: CGFloat = 46
+    private static let editingAvatarInset: CGFloat = 78
     private static let verticalPadding: CGFloat = 14
     private static let selectionCornerRadius: CGFloat = 26
     private let titleLabel = UILabel()
@@ -22,11 +24,12 @@ final class ConversationTitleCell: UICollectionViewListCell {
         equalTo: leadingAnchor, constant: Self.selectionMargin
     )
     private lazy var avatarLeading = avatar.leadingAnchor.constraint(
-        equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 26
+        equalTo: leadingAnchor, constant: Self.avatarInset
     )
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        accessories = [.multiselect(options: .init(reservedLayoutWidth: .custom(40), backgroundColor: .white))]
         contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(
             top: 0, leading: Self.selectionMargin, bottom: 0, trailing: Self.selectionMargin
         )
@@ -120,10 +123,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
         titleLabel.textColor = selected ? .white : .label
         previewLabel.textColor = selected ? UIColor.white.withAlphaComponent(0.88) : .secondaryLabel
         selectionBackgroundLeading.constant = showsCheckmark ? Self.checkmarkBackgroundMargin : Self.selectionMargin
-        avatarLeading.constant = showsCheckmark ? -2 : 26
-        if showsCheckmark != !accessories.isEmpty {
-            accessories = showsCheckmark ? [.multiselect(options: .init(reservedLayoutWidth: .custom(40), backgroundColor: .white))] : []
-        }
+        avatarLeading.constant = showsCheckmark ? Self.editingAvatarInset : Self.avatarInset
     }
 
     override func preferredLayoutAttributesFitting(
