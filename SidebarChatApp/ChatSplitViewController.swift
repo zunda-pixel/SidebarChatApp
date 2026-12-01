@@ -406,6 +406,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             }
             // Lay out the native title while the already-sized detail column is still offscreen.
             detailNavigation?.layoutTitle()
+            messages.prepareForPresentation()
             startTitleAlignment()
         }
         if let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,

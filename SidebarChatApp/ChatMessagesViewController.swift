@@ -6,7 +6,9 @@ private final class ChatMessageLayout: UICollectionViewFlowLayout {
     var sendBubbleFrame: CGRect = .zero
 
     override func initialLayoutAttributesForAppearingItem(at itemIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
-        guard let attributes = super.initialLayoutAttributesForAppearingItem(at: itemIndexPath)?.copy()
+        // Recycled cells enter at their final row, rather than animating from the
+        // cached position of a different message when a conversation is reopened.
+        guard let attributes = layoutAttributesForItem(at: itemIndexPath)?.copy()
             as? UICollectionViewLayoutAttributes else { return nil }
         if itemIndexPath.item == 0, let sendSourceFrame, let collectionView {
             let source = collectionView.convert(sendSourceFrame, from: collectionView.window)
@@ -355,6 +357,16 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
         titleFadeHeight.constant = titleInset + 12
         titleFade.updateColor((parent?.view.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection))
+    }
+
+    func prepareForPresentation() {
+        // Finish the new cells' internal layout before the pane starts moving.
+        // Otherwise their first layout inherits the sidebar's animation.
+        view.layoutIfNeeded()
+        collectionView.layoutIfNeeded()
+        for cell in collectionView.visibleCells {
+            cell.layoutIfNeeded()
+        }
     }
 
     func showConversation(_ id: Conversation.ID?) {
