@@ -4,7 +4,10 @@ import UIKitCorePrivate
 final class ChatSplitViewController: UIViewController, UINavigationControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
-    private var detailTitle: String?
+    private var detailConversationID: Conversation.ID?
+    private var detailTitle: String? {
+        detailConversationID.flatMap { messageSession.conversation(withID: $0)?.title }
+    }
     private let separator = UIView()
     private lazy var list = ChatListViewController(messageSession: messageSession)
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
@@ -34,7 +37,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         primaryAction: UIAction { [weak self] _ in self?.toggleDetailSize() }
     )
     private var conversationIsSelected = false
-    private var pendingConversation: String?
+    private var pendingConversation: Conversation.ID?
     private var sidebarTransition: UUID?
     private var separatorPosition: NSLayoutConstraint?
     private var hasAppeared = false
@@ -123,15 +126,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             updateScrollIndicator(show: true)
         }
 
-        list.onSelectionChange = { [weak self] title in
-            if let title {
-                self?.selectConversation(title)
+        list.onSelectionChange = { [weak self] id in
+            if let id {
+                self?.selectConversation(id)
             } else {
                 self?.closeConversation()
             }
         }
-        list.onDeleteConversations = { [weak self] titles in
-            guard let self, let selectedConversation, titles.contains(selectedConversation) else { return }
+        list.onDeleteConversations = { [weak self] ids in
+            guard let self, let selectedConversation, ids.contains(selectedConversation) else { return }
             pendingConversation = nil
             clearConversation()
             hideDetail()
@@ -200,7 +203,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 showPendingConversation()
             } else if sidebar.preferredLayout == .tile {
                 clearConversation()
-                if detailTitle != nil {
+                if detailConversationID != nil {
                     startTitleAlignment(outgoing: true)
                 }
             }
@@ -224,9 +227,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func showPendingConversation() {
-        guard let title = pendingConversation else { return }
+        guard let id = pendingConversation else { return }
         pendingConversation = nil
-        showConversation(title)
+        showConversation(id)
     }
 
     private var isMovingPanes: Bool {
@@ -279,8 +282,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             }
             listColumn.navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
-        if detail.navigationItem.title != detailTitle {
-            detail.navigationItem.title = detailTitle
+        let title = detailTitle
+        if detail.navigationItem.title != title {
+            detail.navigationItem.title = title
         }
     }
 
@@ -331,7 +335,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if split.minimumSecondaryColumnWidth != minimumSecondaryWidth {
             split.minimumSecondaryColumnWidth = minimumSecondaryWidth
         }
-        let outgoingInset = !conversationIsSelected && detailTitle != nil ? toolbarInset : 0
+        let outgoingInset = !conversationIsSelected && detailConversationID != nil ? toolbarInset : 0
         let trailing = conversationIsSelected ? 0 : detailWidth + outgoingInset
         let primary = conversationIsSelected ? listWidth : max(0, view.bounds.width - toolbarInset + outgoingInset)
         let listInset = -outgoingInset
@@ -365,18 +369,19 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         view.bringSubviewToFront(separator)
     }
 
-    private func selectConversation(_ title: String) {
+    private func selectConversation(_ id: Conversation.ID) {
+        guard let conversation = messageSession.conversation(withID: id) else { return }
         if let sidebar = tabBarController?.sidebar,
            sidebarTransition != nil, !sidebar.isHidden, sidebar.preferredLayout == .tile {
             // Resolve the list-only geometry before UIKit reverses the sidebar.
-            detailTitle = nil
+            detailConversationID = nil
             updateColumnGeometry()
             view.layoutIfNeeded()
         }
-        let isNewConversation = detailTitle != title
-        detailTitle = title
-        detail.navigationItem.title = title
-        messages.showConversation(title)
+        let isNewConversation = detailConversationID != id
+        detailConversationID = id
+        detail.navigationItem.title = conversation.title
+        messages.showConversation(id)
         if isNewConversation {
             detailNavigation?.popToRootViewController(animated: conversationIsSelected && sidebarTransition == nil)
         }
@@ -390,18 +395,18 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         if let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,
            sidebarTransition != nil || !sidebar.isHidden {
-            pendingConversation = title
+            pendingConversation = id
             if !sidebar.isHidden {
                 sidebar.isHidden = true
             }
             return
         }
         guard !conversationIsSelected else {
-            showConversation(title)
+            showConversation(id)
             return
         }
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
-            self.showConversation(title)
+            self.showConversation(id)
             self.view.layoutIfNeeded()
             self.detailNavigation?.layoutTitle()
         } completion: { [weak self] _ in
@@ -452,9 +457,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         CATransaction.commit()
     }
 
-    private func showConversation(_ title: String) {
-        detailTitle = title
-        messages.showConversation(title)
+    private func showConversation(_ id: Conversation.ID) {
+        detailConversationID = id
+        messages.showConversation(id)
         conversationIsSelected = true
         if sidebarTransition == nil {
             tabBarController?.sidebar.preferredLayout = .overlap
@@ -556,20 +561,20 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     var messageScrollPosition: ChatMessagesViewController.ScrollPosition? { messages.scrollPosition() }
 
-    var selectedConversation: String? {
-        conversationIsSelected ? detailTitle : pendingConversation
+    var selectedConversation: Conversation.ID? {
+        conversationIsSelected ? detailConversationID : pendingConversation
     }
 
-    func restoreConversation(_ title: String?, scrollPosition: ChatMessagesViewController.ScrollPosition? = nil) {
+    func restoreConversation(_ id: Conversation.ID?, scrollPosition: ChatMessagesViewController.ScrollPosition? = nil) {
         loadViewIfNeeded()
         sidebarTransition = nil
         pendingConversation = nil
         clearConversation()
         hideDetail()
-        if let title {
-            list.selectConversation(title)
-            detail.navigationItem.title = title
-            showConversation(title)
+        if let id, let conversation = messageSession.conversation(withID: id) {
+            list.selectConversation(id)
+            detail.navigationItem.title = conversation.title
+            showConversation(id)
             messages.restoreScrollPosition(scrollPosition)
             navigationItem.setRightBarButton(detailSizeButton, animated: false)
         }
@@ -586,7 +591,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func hideDetail() {
         detailNavigation?.popToRootViewController(animated: false)
-        detailTitle = nil
+        detailConversationID = nil
         detail.navigationItem.title = nil
         messages.showConversation(nil)
         separator.isHidden = true
@@ -639,6 +644,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 #Preview("Conversation in Split View", traits: .landscapeLeft) {
     let chat = ChatSplitViewController()
     let navigation = UINavigationController(rootViewController: chat)
-    chat.restoreConversation("Sample Chat 5")
+    chat.restoreConversation(chat.messageSession.conversations[4].id)
     return navigation
 }

@@ -17,7 +17,7 @@ final class ChatMessagesViewController: UICollectionViewController {
 
     private var pendingScrollPosition: ScrollPosition?
     private var scrollingToLatest = false
-    private var conversation: String?
+    private(set) var conversationID: Conversation.ID?
     private var messages: [Message] = []
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
     private var maximumBubbleWidth: CGFloat = 0
@@ -47,20 +47,20 @@ final class ChatMessagesViewController: UICollectionViewController {
         let composer = ChatComposerView()
         composer.onTextChanged = { [weak self] in self?.updateDraft() }
         composer.onSend = { [weak self] in self?.sendMessage() }
-        composer.isHidden = conversation == nil
+        composer.isHidden = conversationID == nil
         return composer
     }()
 
     private func updateDraft() {
-        guard let conversation else { return }
-        messageSession.drafts[conversation] = composer.text
+        guard let conversationID else { return }
+        messageSession.drafts[conversationID] = composer.text
     }
 
     private func sendMessage() {
-        guard let conversation else { return }
+        guard let conversationID else { return }
         let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        messageSession.messages[conversation, default: []].append(text)
+        messageSession.messages[conversationID, default: []].append(text)
         messages.append(.init(text: text, isOutgoing: true))
         composer.text = ""
         updateDraft()
@@ -130,7 +130,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     }
 
     func scrollPosition() -> ScrollPosition? {
-        guard isViewLoaded, conversation != nil, let scrollView = collectionView else { return nil }
+        guard isViewLoaded, conversationID != nil, let scrollView = collectionView else { return nil }
         if let pendingScrollPosition { return pendingScrollPosition }
         // The flipped collection starts at the composer edge.
         let edge = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
@@ -292,17 +292,18 @@ final class ChatMessagesViewController: UICollectionViewController {
         titleFade.updateColor((parent?.view.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection))
     }
 
-    func showConversation(_ title: String?) {
-        guard title != conversation else { return }
-        conversation = title
+    func showConversation(_ id: Conversation.ID?) {
+        let conversation = id.flatMap { messageSession.conversation(withID: $0) }
+        guard conversation?.id != conversationID else { return }
+        conversationID = conversation?.id
         pendingScrollPosition = nil
         scrollingToLatest = false
-        composer.isHidden = title == nil
-        if title == nil { composer.endEditing(false) }
-        composer.text = title.flatMap { messageSession.drafts[$0] } ?? ""
-        messages = title.map { title in
+        composer.isHidden = conversation == nil
+        if conversation == nil { composer.endEditing(false) }
+        composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
+        messages = conversation.map { conversation in
             [
-                .init(text: "Welcome to \(title).", isOutgoing: false),
+                .init(text: "Welcome to \(conversation.title).", isOutgoing: false),
                 .init(text: "Hi! What are your plans for the weekend?", isOutgoing: true),
                 .init(text: "I'm free on Saturday. A new cafe opened near the station. Want to try it?", isOutgoing: false),
                 .init(text: "Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
@@ -330,7 +331,7 @@ final class ChatMessagesViewController: UICollectionViewController {
                 .init(text: "Bring it along. We can pick a trail for next time.", isOutgoing: true),
                 .init(text: "Will do. See you Saturday!", isOutgoing: false),
                 .init(text: "See you at two!", isOutgoing: true)
-            ] + (messageSession.messages[title] ?? []).map { .init(text: $0, isOutgoing: true) }
+            ] + (messageSession.messages[conversation.id] ?? []).map { .init(text: $0, isOutgoing: true) }
         } ?? []
         if isViewLoaded {
             collectionView.reloadData()
@@ -358,12 +359,12 @@ final class ChatMessagesViewController: UICollectionViewController {
 
 #Preview("Message") {
     let messages = ChatMessagesViewController()
-    let title = "Sample Chat 1"
+    let conversation = messages.messageSession.conversations[0]
     messages.sizesBubblesToView = true
-    messages.messageSession.drafts[title] = "Message draft"
-    messages.showConversation(title)
+    messages.messageSession.drafts[conversation.id] = "Message draft"
+    messages.showConversation(conversation.id)
     let pane = ChatInputPane(content: messages, inputBar: messages.composer)
-    pane.title = title
+    pane.title = conversation.title
     messages.onOpenMeetingPlace = { [weak pane] in
         pane?.navigationController?.pushViewController(MeetingPlaceViewController(), animated: true)
     }

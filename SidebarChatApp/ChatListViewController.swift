@@ -10,14 +10,14 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
     }
     private let messageSession: ChatMessageSession
-    private(set) var selectedTitle: String?
+    private(set) var selectedConversationID: Conversation.ID?
     private enum EditingMode {
         case browsing, selecting
     }
 
     private var editingMode: EditingMode = .browsing
     private var selectingConversations: Bool { editingMode == .selecting }
-    private var checkedTitles: Set<String> {
+    private var checkedConversationIDs: Set<Conversation.ID> {
         Set((collectionView.indexPathsForSelectedItems ?? []).compactMap { dataSource.itemIdentifier(for: $0) })
     }
     private weak var selectionHost: UIViewController?
@@ -47,9 +47,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         item.accessibilityLabel = "Delete Selected Conversations"
         return item
     }()
-    var onDeleteConversations: ((Set<String>) -> Void)?
+    var onDeleteConversations: ((Set<Conversation.ID>) -> Void)?
     var selectedRow: IndexPath? {
-        selectedTitle.flatMap { dataSource.indexPath(for: $0) }
+        selectedConversationID.flatMap { dataSource.indexPath(for: $0) }
     }
 
     private var afterSearchDismissal: (() -> Void)?
@@ -94,11 +94,12 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     private func reloadConversations() -> Bool {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let chats = messageSession.conversations
-        let matches = query.isEmpty ? chats : chats.filter { $0.localizedStandardContains(query) }
-        guard dataSource.snapshot().itemIdentifiers != matches else { return false }
-        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+        let matches = query.isEmpty ? chats : chats.filter { $0.title.localizedStandardContains(query) }
+        let ids = matches.map(\.id)
+        guard dataSource.snapshot().itemIdentifiers != ids else { return false }
+        var snapshot = NSDiffableDataSourceSnapshot<Int, Conversation.ID>()
         snapshot.appendSections([0])
-        snapshot.appendItems(matches)
+        snapshot.appendItems(ids)
         dataSource.apply(snapshot, animatingDifferences: false)
         return true
     }
@@ -149,31 +150,31 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     private func updateTrashItem() {
-        let count = checkedTitles.count
+        let count = checkedConversationIDs.count
         trashItem.isEnabled = count > 0
         trashItem.accessibilityValue = count == 1 ? "1 conversation selected" : "\(count) conversations selected"
     }
 
     private func confirmDeletion() {
-        let titles = checkedTitles
-        guard !titles.isEmpty else { return }
-        let title = titles.count == 1 ? "Delete Conversation?" : "Delete \(titles.count) Conversations?"
+        let ids = checkedConversationIDs
+        guard !ids.isEmpty else { return }
+        let title = ids.count == 1 ? "Delete Conversation?" : "Delete \(ids.count) Conversations?"
         let confirmation = UIAlertController(title: title, message: nil, preferredStyle: .actionSheet)
         confirmation.popoverPresentationController?.sourceItem = trashItem
         confirmation.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         confirmation.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
             guard let self else { return }
-            if let selectedTitle, titles.contains(selectedTitle) {
+            if let selectedConversationID, ids.contains(selectedConversationID) {
                 clearSelection()
             }
-            messageSession.deleteConversations(titles)
+            messageSession.deleteConversations(ids)
             setSelectingConversations(false)
             reloadConversations()
-            onDeleteConversations?(titles)
+            onDeleteConversations?(ids)
         })
         present(confirmation, animated: true)
     }
-    var onSelectionChange: ((String?) -> Void)?
+    var onSelectionChange: ((Conversation.ID?) -> Void)?
     var onScrollBeginDragging: (() -> Void)?
     var onScroll: (() -> Void)?
 
@@ -188,7 +189,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     func toggleSelection(at row: IndexPath) {
-        guard let title = dataSource.itemIdentifier(for: row) else { return }
+        guard let id = dataSource.itemIdentifier(for: row) else { return }
         if selectingConversations {
             let checked = !isChecked(at: row.item)
             if checked {
@@ -199,31 +200,31 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             refreshSelection(at: row)
             return
         }
-        setSelectedTitle(selectedTitle == title ? nil : title)
+        setSelectedConversationID(selectedConversationID == id ? nil : id)
         if searchController.isActive {
             afterSearchDismissal = { [weak self] in
                 guard let self else { return }
                 searchController.searchBar.text = searchText
-                onSelectionChange?(selectedTitle)
+                onSelectionChange?(selectedConversationID)
             }
             searchController.isActive = false
         } else {
-            onSelectionChange?(selectedTitle)
+            onSelectionChange?(selectedConversationID)
         }
     }
 
-    func selectConversation(_ title: String) {
-        setSelectedTitle(title)
+    func selectConversation(_ id: Conversation.ID) {
+        setSelectedConversationID(id)
     }
 
     func clearSelection() {
-        setSelectedTitle(nil)
+        setSelectedConversationID(nil)
     }
 
-    private func setSelectedTitle(_ title: String?) {
-        guard title != selectedTitle else { return }
+    private func setSelectedConversationID(_ id: Conversation.ID?) {
+        guard id != selectedConversationID else { return }
         let previousRow = selectedRow
-        selectedTitle = title
+        selectedConversationID = id
         let changedRows = [previousRow, selectedRow].compactMap { $0 }
         for indexPath in changedRows {
             if let cell = collectionView.cellForItem(at: indexPath) as? ConversationTitleCell {
@@ -238,10 +239,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         cell.accessibilityLabel = title
     }
 
-    private lazy var dataSource = UICollectionViewDiffableDataSource<Int, String>(
+    private lazy var dataSource = UICollectionViewDiffableDataSource<Int, Conversation.ID>(
         collectionView: collectionView
-    ) { [weak self] collectionView, indexPath, title in
+    ) { [weak self] collectionView, indexPath, id in
         guard let self else { return nil }
+        let title = messageSession.conversation(withID: id)?.title ?? ""
         let cell = collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: title)
         cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
         updateSelection(of: cell, at: indexPath)

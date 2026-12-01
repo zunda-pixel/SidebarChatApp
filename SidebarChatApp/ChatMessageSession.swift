@@ -1,19 +1,24 @@
-import UIKit
+import Foundation
+
+struct Conversation: Identifiable, Sendable {
+    let id = UUID()
+    var title: String
+}
 
 final class ChatMessageSession {
-    private var deletedConversations: Set<String> = []
-    var messages: [String: [String]] = [:]
-    var drafts: [String: String] = [:]
+    private(set) var conversations = (1...40).map { Conversation(title: "Sample Chat \($0)") }
+    var messages: [Conversation.ID: [String]] = [:]
+    var drafts: [Conversation.ID: String] = [:]
 
-    var conversations: [String] {
-        (1...40).map { "Sample Chat \($0)" }.filter { !deletedConversations.contains($0) }
+    func conversation(withID id: Conversation.ID) -> Conversation? {
+        conversations.first { $0.id == id }
     }
 
-    func deleteConversations(_ titles: Set<String>) {
-        deletedConversations.formUnion(titles)
-        for title in titles {
-            messages.removeValue(forKey: title)
-            drafts.removeValue(forKey: title)
+    func deleteConversations(_ ids: Set<Conversation.ID>) {
+        conversations.removeAll { ids.contains($0.id) }
+        for id in ids {
+            messages.removeValue(forKey: id)
+            drafts.removeValue(forKey: id)
         }
     }
 }

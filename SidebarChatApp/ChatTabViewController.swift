@@ -25,9 +25,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         setViewControllers([chat], animated: false)
         compactListPane.title = "Conversations"
         compactListPane.navigationItem.backButtonDisplayMode = .minimal
-        compactList.onSelectionChange = { [weak self] title in
-            guard let title else { return }
-            self?.openCompactConversation(title)
+        compactList.onSelectionChange = { [weak self] id in
+            guard let id else { return }
+            self?.openCompactConversation(id)
         }
         compactMessages.sizesBubblesToView = true
         compactDetailPane.navigationItem.backButtonDisplayMode = .minimal
@@ -105,9 +105,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         applyTabPlacement(compact, conversation: currentConversation, scrollPosition: currentScrollPosition)
     }
 
-    private var currentConversation: String? {
+    private var currentConversation: Conversation.ID? {
         usesCompactStack
-            ? (viewControllers.contains(compactDetailPane) ? compactDetailPane.title : nil)
+            ? (viewControllers.contains(compactDetailPane) ? compactMessages.conversationID : nil)
             : chat.selectedConversation
     }
 
@@ -125,7 +125,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     private func applyTabPlacement(
-        _ compact: Bool, conversation: String?,
+        _ compact: Bool, conversation: Conversation.ID?,
         scrollPosition: ChatMessagesViewController.ScrollPosition?,
         destinationSize: CGSize? = nil
     ) {
@@ -176,16 +176,16 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         controller.view.layoutIfNeeded()
     }
 
-    private func configureCompactConversation(_ title: String) {
-        compactDetailPane.title = title
-        compactMessages.showConversation(title)
+    private func configureCompactConversation(_ id: Conversation.ID) {
+        compactDetailPane.title = chat.messageSession.conversation(withID: id)?.title
+        compactMessages.showConversation(id)
     }
 
-    private func openCompactConversation(_ title: String) {
-        guard usesCompactStack, compactList.selectedTitle == title else { return }
+    private func openCompactConversation(_ id: Conversation.ID) {
+        guard usesCompactStack, compactList.selectedConversationID == id else { return }
         if let coordinator = transitionCoordinator,
            coordinator.animate(alongsideTransition: nil, completion: { [weak self] _ in
-               DispatchQueue.main.async { self?.openCompactConversation(title) }
+               DispatchQueue.main.async { self?.openCompactConversation(id) }
            }) {
             return
         }
@@ -194,7 +194,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             return
         }
         compactList.clearSelection()
-        configureCompactConversation(title)
+        configureCompactConversation(id)
         pushViewController(compactDetailPane, animated: true)
     }
 
