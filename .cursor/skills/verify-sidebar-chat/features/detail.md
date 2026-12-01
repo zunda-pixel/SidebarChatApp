@@ -26,6 +26,25 @@ On the inner iPhone Duo display in landscape-left, use light appearance and defa
 
 On the iPhone Duo inner display, start at the unselected conversation list in portrait with an empty search field. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-inputs --record --settle 3`. The journey filters conversations, opens a result, sends a local message and rotates to the split view to verify both search and the sent bubble. Check that the empty search field shows Search. UIKit places search above the list with bottom tabs and in the list navigation toolbar in split view when the keyboard is hidden. Check that the composer remains below messages and above the software keyboard when visible. Capture the focused composer as evidence. At the default text size, the single-line composer is compact and its ends align with the incoming and outgoing bubbles in the split view. The composer should omit Send when empty and after sending. After typing, the trailing Send button should show a white up arrow in a solid blue capsule wider than it is tall. The screenshot assertion checks that the rendered white arrow is approximately 13 × 16 pt at the default text size. Review the composer-editing screenshot and confirm the send button has a 44 pt tap target.
 
+### Long message drafts
+
+Open Avery Brooks in split Chat on the inner iPhone Duo display in landscape-left at the default text size. Focus Message using `sim-use tap --label Message` and confirm `sim-use keyboard-state` reports `soft`. Enter a long draft using the key sequence below.
+
+```sh
+sim-use ios key-sequence --keycodes "$(python3 -c 'print(",".join(["4,40"] * 44 + ["29"]))')" --delay 0.03
+sim-use describe-ui --json --no-raw > long-keyboard.json
+sim-use screenshot --output end.png
+sim-use swipe 490,165 490,380 --duration 0.15
+sim-use swipe 490,165 490,380 --duration 0.15
+sim-use screenshot --output start.png
+sim-use swipe 750,115 750,460 --duration 0.6
+sim-use screenshot --output after-dismiss.png
+```
+
+Wait for scrolling to settle before taking each screenshot. The end of the draft shows a final line containing `z`. The start screenshot should show the scrollbar near the top without that final line.
+
+Pass if the composer grows upward, stops below the title, and lets you reach both ends by scrolling inside it. The bottom edge keeps its keyboard or resting gap, Send stays on the bottom row, and the message history remains in place during swipes inside the composer. With the keyboard hidden, the same draft can use more height. Keep the three screenshots and the outline with the keyboard shown.
+
 ### Single-column chat with bottom tabs
 
 On the iPhone Duo inner display, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --record --settle 3`. The journey opens a chat full-width with Back and no tabs, rotates to split view with the same chat selected, returns to the pushed conversation in portrait, and uses Back to restore the list and tabs.

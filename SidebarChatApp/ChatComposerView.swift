@@ -1,33 +1,55 @@
 import UIKit
 
-final class ChatComposerView: UIView {
-    let textField = UITextField()
+final class ChatComposerView: UIView, UITextViewDelegate {
+    private let editor = UITextView()
+    private let placeholder = UILabel()
+    private let background = UIVisualEffectView(effect: UIGlassEffect())
+    private lazy var preferredHeight = heightAnchor.constraint(equalToConstant: 44)
     private let sendButton = UIButton(type: .system)
 
     var onTextChanged: (() -> Void)?
+    var onFocusChanged: ((Bool) -> Void)?
+    var onLayout: (() -> Void)?
     var onSend: (() -> Void)?
 
     var text: String {
-        get { textField.text ?? "" }
+        get { editor.text ?? "" }
         set {
-            textField.text = newValue
-            updateSendButtonVisibility()
+            guard text != newValue else { return }
+            editor.text = newValue
+            updateDraftAppearance()
         }
     }
 
     init() {
         super.init(frame: .zero)
-        textField.placeholder = "Message"
-        textField.accessibilityLabel = "Message"
-        textField.adjustsFontForContentSizeCategory = true
-        textField.font = .preferredFont(forTextStyle: .body)
-        textField.returnKeyType = .send
-        textField.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            updateSendButtonVisibility()
-            onTextChanged?()
-        }, for: .editingChanged)
-        textField.addAction(UIAction { [weak self] _ in self?.onSend?() }, for: .editingDidEndOnExit)
+        editor.delegate = self
+        editor.accessibilityLabel = "Message"
+        editor.backgroundColor = .clear
+        editor.adjustsFontForContentSizeCategory = true
+        editor.font = .preferredFont(forTextStyle: .body)
+        editor.textColor = .label
+        editor.textContainer.lineFragmentPadding = 0
+        editor.textContainerInset = .init(top: 10.5, left: 0, bottom: 10.5, right: 0)
+        editor.contentInsetAdjustmentBehavior = .never
+        editor.alwaysBounceVertical = false
+        editor.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        editor.returnKeyType = .default
+
+        placeholder.text = "Message"
+        placeholder.font = editor.font
+        placeholder.adjustsFontForContentSizeCategory = true
+        placeholder.textColor = .placeholderText
+        placeholder.isAccessibilityElement = false
+        placeholder.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(placeholder)
+
+        preferredHeight.priority = .defaultHigh
+        preferredHeight.isActive = true
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (composer: Self, _) in
+            composer.setNeedsLayout()
+        }
+
         var sendStyle = UIButton.Configuration.filled()
         sendStyle.image = UIImage(systemName: "arrow.up")
         sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
@@ -47,11 +69,10 @@ final class ChatComposerView: UIView {
         ])
         sendButton.addAction(UIAction { [weak self] _ in self?.onSend?() }, for: .primaryActionTriggered)
 
-        let background = UIVisualEffectView(effect: UIGlassEffect())
-        background.cornerConfiguration = .capsule()
+        background.cornerConfiguration = .capsule(maximumRadius: 21)
         background.isUserInteractionEnabled = false
         background.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(background)
+        insertSubview(background, at: 0)
         // Keep the 44 pt controls tappable around the 41 pt glass capsule.
         let glassInset: CGFloat = 1.5
         NSLayoutConstraint.activate([
@@ -60,8 +81,8 @@ final class ChatComposerView: UIView {
             background.topAnchor.constraint(equalTo: topAnchor, constant: glassInset),
             background.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -glassInset)
         ])
-        let content = UIStackView(arrangedSubviews: [textField, sendButton])
-        content.alignment = .center
+        let content = UIStackView(arrangedSubviews: [editor, sendButton])
+        content.alignment = .bottom
         content.isLayoutMarginsRelativeArrangement = true
         content.insetsLayoutMarginsFromSafeArea = false
         content.directionalLayoutMargins = .init(top: 0, leading: 16, bottom: 0, trailing: 4)
@@ -72,7 +93,9 @@ final class ChatComposerView: UIView {
             content.trailingAnchor.constraint(equalTo: trailingAnchor),
             content.topAnchor.constraint(equalTo: topAnchor),
             content.bottomAnchor.constraint(equalTo: bottomAnchor),
-            textField.heightAnchor.constraint(equalTo: content.heightAnchor)
+            editor.heightAnchor.constraint(equalTo: content.heightAnchor),
+            placeholder.leadingAnchor.constraint(equalTo: editor.leadingAnchor),
+            placeholder.centerYAnchor.constraint(equalTo: editor.centerYAnchor)
         ])
     }
 
@@ -81,8 +104,33 @@ final class ChatComposerView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    private func updateSendButtonVisibility() {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard editor.bounds.width > 0 else { return }
+        let fittingHeight = ceil(editor.sizeThatFits(
+            CGSize(width: editor.bounds.width, height: .greatestFiniteMagnitude)
+        ).height)
+        preferredHeight.constant = max(44, fittingHeight)
+        onLayout?()
+    }
+
+    func textViewDidChange(_ textView: UITextView) {
+        updateDraftAppearance()
+        onTextChanged?()
+    }
+
+    func textViewDidBeginEditing(_ textView: UITextView) {
+        onFocusChanged?(true)
+    }
+
+    func textViewDidEndEditing(_ textView: UITextView) {
+        onFocusChanged?(false)
+    }
+
+    private func updateDraftAppearance() {
+        placeholder.isHidden = !text.isEmpty
         sendButton.isHidden = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        setNeedsLayout()
     }
 }
 

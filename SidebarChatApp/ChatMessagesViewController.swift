@@ -55,6 +55,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private(set) lazy var composer: ChatComposerView = {
         let composer = ChatComposerView()
         composer.onTextChanged = { [weak self] in self?.updateDraft() }
+        composer.onLayout = { [weak self] in
+            guard let self, isViewLoaded else { return }
+            updateMessageInsets()
+        }
         composer.onSend = { [weak self] in self?.sendMessage() }
         composer.isHidden = conversationID == nil
         return composer

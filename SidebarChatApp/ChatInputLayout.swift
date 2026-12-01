@@ -29,30 +29,24 @@ func addChatInputBar(
 @MainActor
 @discardableResult
 func installChatInputBar(
-    _ bar: UIView,
+    _ bar: ChatComposerView,
     in host: UIView,
     below content: UIView,
     horizontalInset: CGFloat = 16,
-    tracking field: UITextField? = nil
+    tracksKeyboardFocus: Bool = false
 ) -> NSLayoutConstraint {
     let trailing = addChatInputBar(bar, to: host, horizontalInset: horizontalInset)
-    // The glass ends 1.5 pt inside the composer, so its visible gap is 28 pt.
-    positionBottomInput(bar, in: host, over: content, bottomInset: 26.5, tracking: field)
-    return trailing
-}
+    // Leave space for the most recent message as the composer grows.
+    let topLimit = bar.topAnchor.constraint(greaterThanOrEqualTo: host.safeAreaLayoutGuide.topAnchor, constant: 64)
+    topLimit.priority = UILayoutPriority(999)
+    topLimit.isActive = true
 
-@MainActor
-func positionBottomInput(
-    _ bar: UIView,
-    in host: UIView,
-    over content: UIView,
-    bottomInset: CGFloat,
-    tracking field: UITextField?
-) {
+    // The glass ends 1.5 pt inside the composer, so its visible gap is 28 pt.
+    let bottomInset: CGFloat = 26.5
     let keyboard = host.keyboardLayoutGuide
     keyboard.usesBottomSafeArea = false
     let restingPosition = bar.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -bottomInset)
-    restingPosition.priority = .defaultHigh
+    restingPosition.priority = UILayoutPriority(900)
     restingPosition.isActive = true
 
     let aboveKeyboard = [
@@ -60,19 +54,21 @@ func positionBottomInput(
         content.bottomAnchor.constraint(equalTo: keyboard.topAnchor)
     ]
     let fullHeight = content.bottomAnchor.constraint(equalTo: host.bottomAnchor)
-    guard let field else {
+    guard tracksKeyboardFocus else {
         NSLayoutConstraint.activate(aboveKeyboard)
-        return
+        return trailing
     }
     fullHeight.isActive = true
-    field.addAction(UIAction { _ in
-        fullHeight.isActive = false
-        NSLayoutConstraint.activate(aboveKeyboard)
-    }, for: .editingDidBegin)
-    field.addAction(UIAction { _ in
-        NSLayoutConstraint.deactivate(aboveKeyboard)
-        fullHeight.isActive = true
-    }, for: .editingDidEnd)
+    bar.onFocusChanged = { focused in
+        if focused {
+            fullHeight.isActive = false
+            NSLayoutConstraint.activate(aboveKeyboard)
+        } else {
+            NSLayoutConstraint.deactivate(aboveKeyboard)
+            fullHeight.isActive = true
+        }
+    }
+    return trailing
 }
 
 extension UIScrollView {

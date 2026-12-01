@@ -2,11 +2,11 @@ import UIKit
 
 final class ChatInputPane: UIViewController {
     private let content: UIViewController
-    private let composer: UIView?
+    private let composer: ChatComposerView?
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     private var observesScroll = false
 
-    init(content: UIViewController, inputBar: UIView? = nil) {
+    init(content: UIViewController, inputBar: ChatComposerView? = nil) {
         self.content = content
         composer = inputBar
         super.init(nibName: nil, bundle: nil)

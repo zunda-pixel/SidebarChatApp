@@ -205,7 +205,7 @@ class Journey:
     def latest_message_above_composer(self, entries):
         latest = self.element(entries, LATEST_MESSAGE, "StaticText")
         previous = self.element(entries, RECENT_INCOMING, "StaticText")
-        composer = self.element(entries, "Message", "TextField")
+        composer = self.element(entries, "Message", "TextArea")
         require(previous["y"] + previous["height"] <= latest["y"],
                 "Keep messages in chronological order on screen")
         require(latest["y"] + latest["height"] <= composer["y"],
@@ -344,7 +344,7 @@ class Journey:
             require(item.get("value") == "2 conversations selected", "Keep both conversations checked")
             button = self.element(entries, trash, "Button")
             row = self.element(entries, first, "StaticText")
-            composer = self.element(entries, "Message", "TextField")
+            composer = self.element(entries, "Message", "TextArea")
             require(button["x"] + button["width"] <= row["x"] + row["width"] + 2,
                     "Keep the bottom toolbar within the conversation list")
             require(abs(button["y"] - composer["y"]) <= 50,
@@ -398,7 +398,7 @@ class Journey:
 
         def folded(entries, expanded):
             title = self.element(entries, conversation_name(5), "Heading")
-            composer = self.element(entries, "Message", "TextField")
+            composer = self.element(entries, "Message", "TextArea")
             button = self.element(entries, restore if expanded else expand, "Button")
             if expanded:
                 require(not any(item.get("label") in ("Conversations", conversation_name(7)) for item in entries),
@@ -422,7 +422,7 @@ class Journey:
 
         def anchor_distance(entries):
             message = self.element(entries, anchor_label, "StaticText")
-            composer = self.element(entries, "Message", "TextField")
+            composer = self.element(entries, "Message", "TextArea")
             return composer["y"] - message["y"]
 
         initial_distance = self.wait("folded-scroll-anchor-before", anchor_distance)
@@ -593,7 +593,7 @@ class Journey:
         def send_button(entries):
             frame = self.element(entries, "Send", "Button")
             require(frame["width"] == frame["height"] == 44, "Keep the Send hit target at 44 × 44 pt")
-            field = self.element(entries, "Message", "TextField")
+            field = self.element(entries, "Message", "TextArea")
             require(frame["x"] >= field["x"] + field["width"], "Keep Send to the right of the composer field")
             require(44 <= field["height"] <= 46, "Use a compact single-line composer at the default text size")
             return frame
@@ -601,7 +601,7 @@ class Journey:
         def empty_composer(entries):
             require(not any(item.get("label") == "Send" and item["role"] == "Button" for item in entries),
                     "An empty composer must not show a send button")
-            return self.element(entries, "Message", "TextField")
+            return self.element(entries, "Message", "TextArea")
 
         self.wait("composer-field", empty_composer)
         self.run("swipe", "330,250", "330,560", "--duration", "0.55")
@@ -624,7 +624,8 @@ class Journey:
             "-frames:v", "1", "-f", "rawvideo", "pipe:1"
         ], timeout=15)
         blue = []
-        for y in range(int(ready["y"]), int(ready["y"] + ready["height"])):
+        # Sample inside the visible capsule, clear of messages behind the glass.
+        for y in range(int(ready["y"] + 7), int(ready["y"] + ready["height"] - 7)):
             for x in range(int(ready["x"]), int(ready["x"] + ready["width"])):
                 offset = (y * width + x) * 3
                 red, green, blue_channel = pixels[offset:offset + 3]
@@ -647,11 +648,30 @@ class Journey:
         arrow_height = max(arrow_ys) - min(arrow_ys) + 1
         require(11 <= arrow_width <= 14 and 14 <= arrow_height <= 17,
                 f"Expected a roughly 13 × 16 pt send arrow, got {arrow_width} × {arrow_height} pt")
-        self.tap(ready)
+        self.run("ios", "key", "40")
+        self.run("type", "Second line")
+        message += "\nSecond line"
+
+        def multiline_composer(entries):
+            field = self.element(entries, "Message", "TextArea")
+            button = self.element(entries, "Send", "Button")
+            require(field["height"] > 46, "Return must insert a line and grow the composer")
+            require(abs(field["y"] + field["height"] - button["y"] - button["height"]) <= 1,
+                    "Keep Send on the composer's bottom row")
+            require(any(item["role"] == "TextArea" and item.get("label") == "Message"
+                        and item.get("value") == message for item in entries),
+                    "Return must leave both lines in the draft")
+            return button
+
+        multiline_send = self.wait("composer-multiline", multiline_composer)
+        self.run("screenshot", "--output", str(self.output / "composer-multiline.png"))
+        self.tap(multiline_send)
 
         def sent(entries):
-            bubble = self.element(entries, message, "StaticText")
+            bubble = self.element(entries, message.replace("\n", " "), "StaticText")
             composer = empty_composer(entries)
+            require(bubble["height"] > 30, "Render the sent message on two lines")
+            require(composer["height"] == 44, "Collapse to one line after sending")
             require(bubble["y"] + bubble["height"] <= composer["y"], "The sent bubble must remain above the composer")
 
         self.wait("composer-sent", sent)
@@ -665,7 +685,7 @@ class Journey:
         require(0 <= bottom_gap <= 52, "Keep native search in the bottom toolbar")
         def aligned_composer(entries):
             sent(entries)
-            field = self.element(entries, "Message", "TextField")
+            field = self.element(entries, "Message", "TextArea")
             incoming = self.element(entries, RECENT_INCOMING, "StaticText")
             outgoing = self.element(entries, LATEST_MESSAGE, "StaticText")
             require(abs(field["x"] - incoming["x"] - 2) <= 1,
@@ -675,18 +695,25 @@ class Journey:
 
         self.wait("landscape-composer-sent", aligned_composer)
         composer_state = json.loads((self.output / "landscape-composer-sent.json").read_text())["data"]
-        composer = self.element(composer_state["entries"], "Message", "TextField")
+        composer = self.element(composer_state["entries"], "Message", "TextArea")
         composer_gap = screen["y"] + screen["height"] - composer["y"] - composer["height"]
         require(abs(composer_gap - 26.5) <= 1, f"Expected a 28 pt gap below the composer glass, got {composer_gap + 1.5} pt")
         self.run("screenshot", "--output", str(self.output / "landscape-composer.png"))
-        require(any(item["role"] == "Group" and item["frame"]["x"] > field["x"] + field["width"]
+        require(any(item["role"] == "Group"
+                    and item["frame"]["x"] <= composer["x"]
+                    and item["frame"]["x"] + item["frame"]["width"] >= composer["x"] + composer["width"]
+                    and item["frame"]["y"] < composer["y"]
                     and item["frame"]["y"] + item["frame"]["height"] >= composer["y"] + composer["height"]
                     for item in composer_state["entries"]),
                 "The message scroll view must continue behind the composer")
 
         self.tap(field)
+        self.run("ios", "key-combo", "--modifiers", "227", "--key", "4")
         self.run("ios", "key", "42")
-        self.run("ios", "key", "40")
+        if self.run("ios", "keyboard-state").strip() == "soft":
+            self.tap(self.wait("landscape-close-search", lambda entries: self.element(entries, "close", "Button")))
+        else:
+            self.run("ios", "key", "40")
 
         def search_underlap(entries):
             search_field = empty_search(entries)
@@ -715,7 +742,7 @@ class Journey:
         labels = ("Search Conversations", "Message")
         def fields(entries):
             return {labels[0]: self.conversation_search_field(entries)["frame"],
-                    labels[1]: self.element(entries, labels[1], "TextField")}
+                    labels[1]: self.element(entries, labels[1], "TextArea")}
 
         resting = self.wait("keyboard-focus-resting", fields)
         for focused, inactive, name in (("Search Conversations", "Message", "search"),
@@ -724,19 +751,19 @@ class Journey:
             require(self.run("ios", "keyboard-state").strip() == "soft", "Enable the software keyboard on the Duo")
             def focused_bar(entries):
                 active = (self.conversation_search_field(entries)["frame"] if name == "search"
-                          else self.element(entries, focused, "TextField"))
+                          else self.element(entries, focused, "TextArea"))
                 require(active["y"] < resting[focused]["y"] - 100, "The focused bar must follow the keyboard")
+                inactive_role = "TextArea" if inactive == "Message" else "TextField"
                 for item in entries:
-                    is_inactive_field = ((item.get("label") == "Message") == (inactive == "Message"))
-                    if item["role"] == "TextField" and is_inactive_field:
+                    if item["role"] == inactive_role:
                         require(abs(item["frame"]["y"] - resting[inactive]["y"]) <= 1,
                                 "The inactive bar must stay at its resting position")
 
             self.wait(f"keyboard-focus-{name}", focused_bar)
             self.run("screenshot", "--output", str(self.output / f"keyboard-focus-{name}.png"))
             if name == "search":
-                self.tap(self.wait("keyboard-focus-other-conversation", lambda entries:
-                                   self.element(entries, conversation_name(6), "StaticText")))
+                self.tap(self.wait("keyboard-focus-close-search", lambda entries:
+                                   self.element(entries, "close", "Button")))
                 self.wait("keyboard-focus-restored", lambda entries: require(fields(entries) == resting,
                           "Both bars must return to their resting positions after dismissing search"))
 
@@ -790,7 +817,7 @@ class Journey:
 
         initial_row = self.wait("preview-initial", lambda entries: row_with_preview(entries, LATEST_MESSAGE))
         self.tap(initial_row)
-        self.tap(self.wait("preview-composer", lambda entries: self.element(entries, "Message", "TextField")))
+        self.tap(self.wait("preview-composer", lambda entries: self.element(entries, "Message", "TextArea")))
         self.run("type", message)
         self.tap(self.wait("preview-send", lambda entries: self.element(entries, "Send", "Button")))
         updated_row = self.wait("preview-after-send", lambda entries: row_with_preview(entries, message))
