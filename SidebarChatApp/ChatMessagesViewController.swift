@@ -288,7 +288,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             right: 0
         )
         let previousInsets = collectionView.contentInset
-        guard insets != previousInsets else { return }
+        // Ignore conversion noise so UIKit can finish rubber-banding without an offset reset.
+        let halfPixel = 0.5 / max(1, traitCollection.displayScale)
+        guard abs(insets.top - previousInsets.top) >= halfPixel
+                || abs(insets.bottom - previousInsets.bottom) >= halfPixel else { return }
         let position = scrollPosition()
         collectionView.contentInset = insets
         applyScrollPosition(position)

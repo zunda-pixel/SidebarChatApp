@@ -155,3 +155,15 @@ sim-use ios batch --device "$SIM_USE_DEVICE" \
 ```
 
 Review consecutive frames as older messages first appear and as the scroll direction reverses. Pass if visible bubbles move together with the gesture, retain their spacing as new bubbles enter, and the title and composer remain stationary. Normal overscroll at the ends is expected. Check that the right-edge scrollbar follows the drag in both directions and fades after scrolling settles. Keep the recording through the fade.
+
+## Oldest-message bounce
+
+On the iPhone Duo inner display in landscape-left, open Sample Chat 8 in split view. Swipe down in the detail pane until “Welcome to Sample Chat 8.” is visible just below the title and the scroll has settled. Start a recording with `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output oldest-message-bounce.mp4`. Run the following and stop the recording with Control-C.
+
+```sh
+sim-use ios batch --device "$SIM_USE_DEVICE" \
+  --step 'swipe 650,180 650,510 --duration 0.8 --delta 4' \
+  --step 'sleep 1'
+```
+
+Review the frames from the pull through the release. Pass if the first bubble moves below its resting position during the pull, then returns to that position continuously without snapping to the edge and pulling away again. The title and composer stay in place. Keep the recording of the pull and the full return.
