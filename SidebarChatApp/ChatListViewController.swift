@@ -21,12 +21,16 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             self?.setSelectingConversations(true)
         }
     )
-    private lazy var doneItem = UIBarButtonItem(
-        systemItem: .done,
-        primaryAction: UIAction { [weak self] _ in
-            self?.setSelectingConversations(false)
-        }
-    )
+    private lazy var doneItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            systemItem: .done,
+            primaryAction: UIAction { [weak self] _ in
+                self?.setSelectingConversations(false)
+            }
+        )
+        item.isSpringLoaded = true
+        return item
+    }()
     private lazy var trashItem: UIBarButtonItem = {
         let item = UIBarButtonItem(
             image: UIImage(systemName: "trash"),
@@ -126,9 +130,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         collectionView.isEditing = selecting
         if selecting { searchController.isActive = false }
         updateSearchPlacement(animated: true)
-        selectionHost?.navigationItem.rightBarButtonItems = selecting
-            ? (searchAtTop ? [doneItem, trashItem] : [doneItem])
-            : [selectItem]
+        let items = selecting ? (searchAtTop ? [doneItem, trashItem] : [doneItem]) : [selectItem]
+        selectionHost?.navigationItem.setRightBarButtonItems(items, animated: true)
         updateTrashItem()
         for row in collectionView.indexPathsForVisibleItems {
             if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {

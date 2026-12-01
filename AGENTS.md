@@ -38,5 +38,6 @@ For every user-reported regression, add or extend a check in the same change as 
 | Keep the Home detail background opaque as it zooms in and out, in both light and dark appearance. | 60 fps Home push and pop recording and detail screenshot |
 | Tint the conversation title fade with the detail pane background. | Expanded conversation screenshot with a contrasting test background |
 | Let UIKit remove and restore the search bar when changing conversation selection mode. | 60 fps selection-mode recording and portrait navigation assertions |
+| Animate the native trailing Done button when changing conversation selection mode and enable spring loading. | Selection-mode recording and portrait and split-view navigation assertions |
 
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.
