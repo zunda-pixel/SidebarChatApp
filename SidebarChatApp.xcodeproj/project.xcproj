@@ -18,6 +18,10 @@
         "version": "0.0.20",
       },
     },
+    {
+      "kind": "local",
+      "path": "../swift-animation-testing",
+    },
   ],
   "files": [
     { "kind": "folder", "path": "SidebarChatApp", "target-membership": [ "SidebarChatApp" ] },
@@ -43,6 +47,11 @@
         {
           "package": "UIKitCorePrivate",
           "product-name": "UIKitCorePrivate",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+        {
+          "package": "swift-animation-testing",
+          "product-name": "AnimationTesting",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

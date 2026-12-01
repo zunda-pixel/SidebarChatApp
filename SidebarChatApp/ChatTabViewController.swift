@@ -12,6 +12,11 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private var rotation: UUID?
     private var hostingSidebarButtonPreference: Bool?
 
+    var splitChat: ChatSplitViewController { chat }
+    var compactState: (usesCompactStack: Bool, title: String?) {
+        (usesCompactStack, viewControllers.contains(compactDetailPane) ? compactDetailPane.title : nil)
+    }
+
     var hasSelectedSplitConversation: Bool {
         !usesCompactStack && chat.selectedConversation != nil
     }

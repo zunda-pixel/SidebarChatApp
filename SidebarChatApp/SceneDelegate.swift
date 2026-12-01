@@ -32,5 +32,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = ConversationTabBarController.makeDefault()
         self.window = window
         window.makeKeyAndVisible()
+        AnimationTestingSupport.startIfRequested(in: window)
     }
 }

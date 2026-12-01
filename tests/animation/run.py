@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Run Animation Testing scenarios on a simulator and evaluate the traces.
+
+Each run launches the installed app with ANIMATION_TESTING_SCENARIO, waits for the
+trace, optionally records and aligns a 60 fps video, and evaluates the trace with
+the scenario's suite using the `animation-testing` CLI. Exit status is the worst
+result: 0 pass, 1 fail, 2 inconclusive or unsupported.
+"""
+import argparse
+import collections
+import json
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+BUNDLE = "com.example.SidebarChatApp"
+SCENARIOS = ("open-conversation", "open-then-close", "switch-during-open", "rotate-during-open", "type-draft", "open-scrub-curved",
+             "open-scrub", "open-reverse")
+
+
+def default_cli():
+    return ROOT.parent / "swift-animation-testing" / ".build" / "debug" / "animation-testing"
+
+
+def container(device):
+    return Path(subprocess.check_output(
+        ["xcrun", "simctl", "get_app_container", device, BUNDLE, "data"], text=True).strip())
+
+
+def run_once(args, scenario, index, out):
+    out.mkdir(parents=True, exist_ok=True)
+    folder = container(args.device) / "tmp" / "AnimationTesting"
+    shutil.rmtree(folder, ignore_errors=True)
+    environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario}
+    if args.defect:
+        environment["SIMCTL_CHILD_ANIMATION_TESTING_DEFECT"] = args.defect
+    if args.performance:
+        environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance"
+    recorder = None
+    video = out / "recording.mp4"
+    if args.record:
+        recorder = subprocess.Popen(
+            ["sim-use", "record-video", "--device", args.device, "--fps", "60", "--output", str(video)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1.5)
+    instruments = None
+    if args.xctrace:
+        # Launch under Instruments so a failing run keeps a trace for manual analysis.
+        app = subprocess.check_output(["xcrun", "simctl", "get_app_container", args.device, BUNDLE, "app"], text=True).strip()
+        subprocess.run(["xcrun", "simctl", "terminate", args.device, BUNDLE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        command = ["xcrun", "xctrace", "record", "--template", "Time Profiler", "--instrument", "os_signpost",
+                   "--device", args.device, "--time-limit", f"{int(args.timeout) + 90}s", "--output", str(out / "run.trace")]
+        for key, value in environment.items():
+            command += ["--env", f"{key.removeprefix('SIMCTL_CHILD_')}={value}"]
+        instruments = subprocess.Popen(command + ["--launch", "--", app], stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process", args.device, BUNDLE],
+                       env={**environment, **dict(__import__("os").environ)}, check=True, stdout=subprocess.DEVNULL)
+    trace = folder / f"{scenario}.json"
+    request = folder / "host-request"
+    # Instruments takes a while to load its template before it launches the app.
+    deadline = time.time() + args.timeout + (60 if args.xctrace else 0)
+    rotated = False
+    while not trace.exists() and time.time() < deadline:
+        if request.exists():
+            # The app asks the host for steps it cannot perform itself, such as rotating the simulator.
+            action = request.read_text().split()
+            request.unlink()
+            if action[:1] == ["rotate"]:
+                subprocess.run(["sim-use", "ios", "rotate", action[1], "--device", args.device],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                rotated = True
+            continue
+        time.sleep(0.02 if scenario == "rotate-during-open" else 0.25)
+    time.sleep(0.3)
+    if rotated:
+        subprocess.run(["xcrun", "simctl", "terminate", args.device, BUNDLE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["sim-use", "ios", "rotate", "landscape-left", "--device", args.device],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1)
+    if recorder:
+        recorder.send_signal(signal.SIGINT)
+        recorder.wait(timeout=30)
+    if instruments:
+        # Stop recording once the scenario has written its trace; xctrace then saves run.trace.
+        instruments.send_signal(signal.SIGINT)
+        instruments.wait(timeout=180)
+    if args.rotate_back:
+        subprocess.run(["xcrun", "simctl", "terminate", args.device, BUNDLE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not trace.exists():
+        return {"run": index, "status": "inconclusive", "error": "no trace written before the timeout"}
+    shutil.copy(trace, out / "trace.json")
+    shutil.copy(folder / f"{scenario}.suite.json", out / "suite.json")
+    if args.record:
+        sync = subprocess.run([str(args.cli), "sync", "--trace", str(out / "trace.json"), "--video", str(video)],
+                              capture_output=True, text=True)
+        (out / "sync.txt").write_text(sync.stdout + sync.stderr)
+    evidence = []
+    if args.xctrace and (out / "run.trace").exists():
+        signposts = subprocess.run([str(args.cli), "signposts", "--xctrace", str(out / "run.trace"),
+                                    "--subsystem", "com.example.SidebarChatApp", "--output", str(out / "signposts.json")],
+                                   capture_output=True, text=True)
+        (out / "signposts.txt").write_text(signposts.stdout + signposts.stderr)
+        evidence += ["--evidence", f"instruments={out / 'run.trace'}", "--evidence", f"signposts={out / 'signposts.json'}"]
+    if args.record:
+        evidence += ["--evidence", f"video={video}"]
+    evaluate = subprocess.run(
+        [str(args.cli), "evaluate", "--trace", str(out / "trace.json"), "--suite", str(out / "suite.json"),
+         "--report-dir", str(out)] + evidence, capture_output=True, text=True)
+    if evaluate.stderr:
+        (out / "evaluate-error.txt").write_text(evaluate.stderr)
+    report = json.loads((out / "report.json").read_text()) if (out / "report.json").exists() else None
+    status = {0: "pass", 1: "fail", 2: "inconclusive"}.get(evaluate.returncode, "error")
+    return {"run": index, "status": status, "exit": evaluate.returncode,
+            "checks": {r["id"]: r["status"] for r in (report or {}).get("results", [])}}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", required=True)
+    parser.add_argument("--scenario", choices=SCENARIOS, required=True)
+    parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--defect", help="Experimental defect; needs a build with ANIMATION_TESTING_DEFECTS")
+    parser.add_argument("--performance", action="store_true", help="Record events only, without geometry sampling")
+    parser.add_argument("--record", action="store_true", help="Record a 60 fps video and align it with the trace")
+    parser.add_argument("--xctrace", action="store_true",
+                        help="Launch under Instruments (Time Profiler and os_signpost) and keep run.trace as evidence")
+    parser.add_argument("--rotate-back", action="store_true", help="Terminate the app after each run")
+    parser.add_argument("--output", type=Path, default=Path("/tmp/animation-testing"))
+    parser.add_argument("--cli", type=Path, default=default_cli())
+    parser.add_argument("--timeout", type=float, default=20)
+    args = parser.parse_args()
+    if not args.cli.exists():
+        sys.exit(f"Build the CLI first: swift build --package-path {args.cli.parents[2]}")
+
+    results = []
+    for index in range(1, args.runs + 1):
+        result = run_once(args, args.scenario, index, args.output / f"run-{index:02d}")
+        results.append(result)
+        print(f"run {index}: {result['status']} {result.get('checks', result.get('error'))}", flush=True)
+    per_check = collections.defaultdict(collections.Counter)
+    for result in results:
+        for check, status in result.get("checks", {}).items():
+            per_check[check][status] += 1
+    summary = {"scenario": args.scenario, "defect": args.defect, "runs": len(results),
+               "statuses": collections.Counter(r["status"] for r in results),
+               "perCheck": {check: dict(counter) for check, counter in sorted(per_check.items())}, "results": results}
+    (args.output / "summary.json").write_text(json.dumps(summary, indent=2))
+    print(json.dumps({k: summary[k] for k in ("scenario", "defect", "runs", "statuses", "perCheck")}, indent=2))
+    worst = max((r.get("exit", 2) for r in results), key=lambda code: {0: 0, 2: 1, 1: 2}.get(code, 3), default=2)
+    sys.exit(worst if worst in (0, 1, 2) else 2)
+
+
+if __name__ == "__main__":
+    main()
