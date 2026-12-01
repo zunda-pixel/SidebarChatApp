@@ -236,6 +236,9 @@ class Journey:
         end = rows[3]["y"] + rows[3]["height"] / 2
 
         def verify_count(entries, count):
+            require(not any(item.get("label") in ("Search", "Search Conversations")
+                            and item["role"] in ("TextField", "Button") for item in entries),
+                    "Replace toolbar search with the trash action during selection")
             item = next((item for item in entries if item.get("label") == trash), {})
             require(item.get("value") == f"{count} conversations selected",
                     f"Expected {count} checked conversations after dragging")
@@ -359,6 +362,7 @@ class Journey:
             self.element(entries, "Sample Chat 4", "StaticText")
             self.element(entries, "Sample Chat 7", "StaticText")
             self.element(entries, "Select", "Button")
+            self.conversation_search_field(entries)
 
         self.wait("deleted-conversations", deleted)
         self.run("ios", "rotate", "portrait")
@@ -523,16 +527,22 @@ class Journey:
         after = self.wait(f"{prefix}-closed", closed)
         require(before == after, "The detail toolbar moved during the overlay transition")
 
+    def conversation_search_field(self, entries):
+        fields = [item for item in entries if item["role"] == "TextField"
+                  and item.get("label") != "Message"]
+        require(len(fields) == 1, "Show one conversation search field")
+        return fields[0]
+
     def verify_chat_inputs(self):
-        search = "Search Conversations"
-        message = "Composer check"
+        message = "50391"
         chat = "Sample Chat 5"
         other = "Sample Chat 1"
         def empty_search(entries):
-            field = self.element(entries, search, "TextField")
-            require(any(item.get("label") == search and item.get("value") == "Search" for item in entries),
+            field = self.conversation_search_field(entries)
+            require(field.get("value") in ("Search", "", None)
+                    and field.get("label") in ("Search", "Search Conversations"),
                     "The empty search field must display the Search placeholder")
-            return field
+            return field["frame"]
 
         self.run("swipe", "180,755", "180,210", "--duration", "0.4")
 
@@ -554,7 +564,7 @@ class Journey:
         def filtered(entries, *, search_at_top):
             row = self.element(entries, chat, "StaticText")
             require(not any(item.get("label") == other for item in entries), "Search must filter unrelated rows")
-            field = self.element(entries, search, "TextField")
+            field = self.conversation_search_field(entries)["frame"]
             if search_at_top:
                 title = self.element(entries, "Conversations", "Heading")
                 require(title["y"] + title["height"] <= field["y"] and field["y"] + field["height"] <= row["y"],
@@ -587,7 +597,7 @@ class Journey:
             return composer
 
         self.tap(self.wait("composer-scrolled-field", reading_earlier_messages))
-        self.run("paste", message)
+        self.run("type", message)
         ready = self.wait("composer-send", send_button)
         screenshot = self.output / "composer-editing.png"
         self.run("screenshot", "--output", str(screenshot))
@@ -633,12 +643,10 @@ class Journey:
         time.sleep(self.settle)
         self.wait("landscape-search", lambda entries: filtered(entries, search_at_top=False))
         landscape = json.loads((self.output / "landscape-search.json").read_text())["data"]
-        field = self.element(landscape["entries"], search, "TextField")
+        field = self.conversation_search_field(landscape["entries"])["frame"]
         screen = landscape["screen"]
         bottom_gap = screen["y"] + screen["height"] - field["y"] - field["height"]
-        require(abs(bottom_gap - 24) <= 1, f"The search field must be 24 pt above the screen bottom, got {bottom_gap} pt")
-        require(abs(field["height"] - 48) <= 1, f"Expected a 48 pt search bar, got {field['height']} pt")
-        require(abs(field["x"] - screen["x"] - 20) <= 1, "Inset the landscape search bar 20 pt from the leading edge")
+        require(0 <= bottom_gap <= 52, "Keep native search in the bottom toolbar")
         def aligned_composer(entries):
             sent(entries)
             field = self.element(entries, "Message", "TextField")
@@ -690,7 +698,8 @@ class Journey:
     def verify_chat_keyboard_focus(self):
         labels = ("Search Conversations", "Message")
         def fields(entries):
-            return {label: self.element(entries, label, "TextField") for label in labels}
+            return {labels[0]: self.conversation_search_field(entries)["frame"],
+                    labels[1]: self.element(entries, labels[1], "TextField")}
 
         resting = self.wait("keyboard-focus-resting", fields)
         for focused, inactive, name in (("Search Conversations", "Message", "search"),
@@ -698,10 +707,12 @@ class Journey:
             self.tap(resting[focused])
             require(self.run("ios", "keyboard-state").strip() == "soft", "Enable the software keyboard on the Duo")
             def focused_bar(entries):
-                active = self.element(entries, focused, "TextField")
+                active = (self.conversation_search_field(entries)["frame"] if name == "search"
+                          else self.element(entries, focused, "TextField"))
                 require(active["y"] < resting[focused]["y"] - 100, "The focused bar must follow the keyboard")
                 for item in entries:
-                    if item.get("label") == inactive and item["role"] == "TextField":
+                    is_inactive_field = ((item.get("label") == "Message") == (inactive == "Message"))
+                    if item["role"] == "TextField" and is_inactive_field:
                         require(abs(item["frame"]["y"] - resting[inactive]["y"]) <= 1,
                                 "The inactive bar must stay at its resting position")
 
@@ -824,7 +835,7 @@ class Journey:
             done = self.element(entries, "Done", "Button")
             trash = self.element(entries, "Delete Selected Conversations", "Button")
             row = self.element(entries, CHAT, "StaticText")
-            require(not any(item.get("label") == "Search Conversations" for item in entries),
+            require(not any(item["role"] == "TextField" for item in entries),
                     "Hide search during conversation selection")
             require(before_selection["y"] - row["y"] >= 40,
                     "Remove the space reserved for the hidden search bar")
@@ -834,7 +845,7 @@ class Journey:
 
         self.tap(self.wait("portrait-navigation-trash", portrait_trash))
         def after_done(entries):
-            self.element(entries, "Search Conversations", "TextField")
+            self.conversation_search_field(entries)
             row = bottom_tab(entries)
             require(abs(row["y"] - before_selection["y"]) <= 1,
                     "Restore the search bar and row position after selection")

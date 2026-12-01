@@ -1,6 +1,6 @@
 import UIKit
 
-final class ChatListViewController: UICollectionViewController {
+final class ChatListViewController: UICollectionViewController, UISearchBarDelegate, UISearchControllerDelegate {
     var separatorsReachTrailingEdge = false {
         didSet {
             guard separatorsReachTrailingEdge != oldValue else { return }
@@ -42,41 +42,76 @@ final class ChatListViewController: UICollectionViewController {
         selectedTitle.flatMap { filteredChats.firstIndex(of: $0) }.map { IndexPath(item: $0, section: 0) }
     }
 
-    private(set) lazy var searchField: UISearchTextField = {
-        let field = UISearchTextField()
-        field.placeholder = "Search"
-        field.accessibilityLabel = "Search Conversations"
-        field.returnKeyType = .done
-        field.addAction(UIAction { [weak self] _ in self?.filterConversations() }, for: .editingChanged)
-        field.addAction(UIAction { [weak field] _ in field?.resignFirstResponder() }, for: .editingDidEndOnExit)
-        return field
+    private var afterSearchDismissal: (() -> Void)?
+
+    private lazy var searchController: UISearchController = {
+        let controller = UISearchController(searchResultsController: nil)
+        controller.obscuresBackgroundDuringPresentation = false
+        controller.hidesNavigationBarDuringPresentation = false
+        controller.searchBar.delegate = self
+        controller.delegate = self
+        controller.searchBar.placeholder = "Search"
+        controller.searchBar.searchTextField.accessibilityLabel = "Search Conversations"
+        return controller
     }()
 
-    var searchText: String { searchField.text ?? "" }
+    private(set) var searchText = ""
 
     func setSearchText(_ text: String) {
-        guard text != searchText else { return }
-        searchField.text = text
+        guard searchText != text else { return }
+        searchText = text
+        searchController.searchBar.text = text
         filterConversations()
     }
 
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        guard afterSearchDismissal == nil, !selectingConversations else { return }
+        setSearchText(searchText)
+    }
+
+    func didDismissSearchController(_ searchController: UISearchController) {
+        let action = afterSearchDismissal
+        afterSearchDismissal = nil
+        action?()
+    }
+
     private func filterConversations() {
-        reloadConversations()
+        guard reloadConversations() else { return }
         collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
     }
 
-    private func reloadConversations() {
+    @discardableResult
+    private func reloadConversations() -> Bool {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let chats = messageSession.conversations
         let matches = query.isEmpty ? chats : chats.filter { $0.localizedStandardContains(query) }
-        guard filteredChats != matches else { return }
+        guard filteredChats != matches else { return false }
         filteredChats = matches
         collectionView.reloadData()
+        return true
     }
 
     func installSelectionControls(in host: UIViewController) {
         selectionHost = host
+        host.definesPresentationContext = true
         host.navigationItem.rightBarButtonItem = selectItem
+        host.navigationItem.preferredSearchBarPlacement = searchAtTop ? .stacked : .integrated
+        host.navigationItem.hidesSearchBarWhenScrolling = false
+        updateSearchPlacement(animated: false)
+    }
+
+    private func updateSearchPlacement(animated: Bool) {
+        guard let host = selectionHost else { return }
+        let item = host.navigationItem
+        item.searchBarPlacementAllowsToolbarIntegration = !searchAtTop && !selectingConversations
+        item.searchController = selectingConversations ? nil : searchController
+        if !selectingConversations { searchController.searchBar.text = searchText }
+        guard !searchAtTop else { return }
+        host.setToolbarItems(
+            selectingConversations ? [.flexibleSpace(), trashItem] : [item.searchBarPlacementBarButtonItem],
+            animated: animated
+        )
+        host.navigationController?.setToolbarHidden(false, animated: animated)
     }
 
     private func setSelectingConversations(_ selecting: Bool) {
@@ -89,23 +124,8 @@ final class ChatListViewController: UICollectionViewController {
             }
         }
         collectionView.isEditing = selecting
-        searchField.resignFirstResponder()
-        if searchAtTop {
-            if !selecting { searchField.isHidden = false }
-            let distance = searchField.frame.maxY
-            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
-                self.searchField.transform = selecting ? CGAffineTransform(translationX: 0, y: -distance) : .identity
-            } completion: { [weak self] _ in
-                guard let self, selectingConversations == selecting else { return }
-                searchField.isHidden = selecting
-                searchField.superview?.setNeedsLayout()
-            }
-        } else {
-            searchField.isHidden = selecting
-            searchField.superview?.setNeedsLayout()
-            selectionHost?.setToolbarItems(selecting ? [.flexibleSpace(), trashItem] : nil, animated: true)
-            selectionHost?.navigationController?.setToolbarHidden(!selecting, animated: true)
-        }
+        if selecting { searchController.isActive = false }
+        updateSearchPlacement(animated: true)
         selectionHost?.navigationItem.rightBarButtonItems = selecting
             ? (searchAtTop ? [doneItem, trashItem] : [doneItem])
             : [selectItem]
@@ -171,8 +191,16 @@ final class ChatListViewController: UICollectionViewController {
             return
         }
         setSelectedTitle(selectedTitle == title ? nil : title)
-        searchField.resignFirstResponder()
-        onSelectionChange?(selectedTitle)
+        if searchController.isActive {
+            afterSearchDismissal = { [weak self] in
+                guard let self else { return }
+                searchController.searchBar.text = searchText
+                onSelectionChange?(selectedTitle)
+            }
+            searchController.isActive = false
+        } else {
+            onSelectionChange?(selectedTitle)
+        }
     }
 
     func selectConversation(_ title: String) {
@@ -241,8 +269,7 @@ final class ChatListViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let bottomBar = searchAtTop || selectingConversations ? nil : searchField
-        collectionView.reserveBottomSpace(for: bottomBar)
+        collectionView.reserveBottomSpace()
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -335,7 +362,7 @@ final class ChatListViewController: UICollectionViewController {
 
 #Preview("Conversations") {
     let list = ChatListViewController(searchAtTop: true)
-    let pane = ChatInputPane(content: list, inputBar: list.searchField, placement: .top)
+    let pane = ChatInputPane(content: list)
     pane.title = "Conversations"
     return UINavigationController(rootViewController: pane)
 }

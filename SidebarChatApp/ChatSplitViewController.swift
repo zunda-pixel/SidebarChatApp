@@ -91,22 +91,11 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         NSLayoutConstraint.activate([
             list.view.leadingAnchor.constraint(equalTo: listColumn.view.leadingAnchor),
             listTrailing,
-            list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor)
+            list.view.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
+            list.view.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
-        let listHost = listColumn.view!
-        let searchField = list.searchField
-        addChatInputBar(searchField, to: listHost, leadingInset: 20, minimumHeight: 48)
-        let placeholderColor = UIColor { traits in
-            if traits.userInterfaceStyle == .dark || traits.accessibilityContrast == .high {
-                return .secondaryLabel
-            }
-            return UIColor(red: 133.0 / 255, green: 138.0 / 255, blue: 148.0 / 255, alpha: 1)
-        }
-        searchField.attributedPlaceholder = NSAttributedString(
-            string: searchField.placeholder ?? "",
-            attributes: [.foregroundColor: placeholderColor]
-        )
-        positionBottomInput(searchField, in: listHost, over: list.view, bottomInset: 24, tracking: searchField)
+        listColumn.setContentScrollView(list.collectionView, for: .top)
+        listColumn.setContentScrollView(list.collectionView, for: .bottom)
         list.didMove(toParent: listColumn)
         list.installSelectionControls(in: listColumn)
 

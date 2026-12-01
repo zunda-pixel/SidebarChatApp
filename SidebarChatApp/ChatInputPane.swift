@@ -1,21 +1,14 @@
 import UIKit
 
 final class ChatInputPane: UIViewController {
-    enum Placement {
-        case top
-        case bottom
-    }
-
     private let content: UIViewController
-    private let inputBar: UIView
-    private let placement: Placement
+    private let composer: UIView?
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     private var observesScroll = false
 
-    init(content: UIViewController, inputBar: UIView, placement: Placement = .bottom) {
+    init(content: UIViewController, inputBar: UIView? = nil) {
         self.content = content
-        self.inputBar = inputBar
-        self.placement = placement
+        composer = inputBar
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -34,33 +27,24 @@ final class ChatInputPane: UIViewController {
             content.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             content.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
         ])
-        switch placement {
-        case .top:
-            view.keyboardLayoutGuide.usesBottomSafeArea = false
-            setContentScrollView(content.view as? UIScrollView, for: .bottom)
-            addChatInputBar(inputBar, to: view)
-            NSLayoutConstraint.activate([
-                inputBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
-                content.view.topAnchor.constraint(equalTo: view.topAnchor),
-                content.view.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
-            ])
-        case .bottom:
-            content.view.topAnchor.constraint(equalTo: view.topAnchor).isActive = true
+        content.view.topAnchor.constraint(equalTo: view.topAnchor).isActive = true
+        if let composer {
             installChatInputBar(
-                inputBar,
+                composer,
                 in: view,
                 below: content.view,
                 horizontalInset: ChatMessagesViewController.horizontalInset
             )
+        } else {
+            content.view.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
+            setContentScrollView(content.view as? UIScrollView, for: .top)
+            setContentScrollView(content.view as? UIScrollView, for: .bottom)
         }
         let onScroll: () -> Void = { [weak self] in self?.updateScrollIndicator(show: true) }
         (content as? ChatListViewController)?.onScroll = onScroll
         (content as? ChatMessagesViewController)?.onScroll = onScroll
         content.didMove(toParent: self)
         (content as? ChatListViewController)?.installSelectionControls(in: self)
-        if placement == .top {
-            setContentScrollView(content.view as? UIScrollView, for: .top)
-        }
     }
 
     override func contentScrollView(for edge: NSDirectionalRectEdge) -> UIScrollView? {
@@ -93,11 +77,6 @@ final class ChatInputPane: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateScrollIndicator()
-        guard placement == .top else { return }
-        let topInset = inputBar.isHidden ? 0 : inputBar.frame.maxY + 8 - view.safeAreaLayoutGuide.layoutFrame.minY
-        if content.additionalSafeAreaInsets.top != topInset {
-            content.additionalSafeAreaInsets.top = topInset
-        }
     }
 
 }

@@ -5,7 +5,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private let chat = ChatSplitViewController()
     private lazy var compactList = ChatListViewController(searchAtTop: true, messageSession: chat.messageSession)
     private let compactMessages = ChatMessagesViewController()
-    private lazy var compactListPane = ChatInputPane(content: compactList, inputBar: compactList.searchField, placement: .top)
+    private lazy var compactListPane = ChatInputPane(content: compactList)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
     private var usesCompactStack = false
     private var placementUpdatePending = false
