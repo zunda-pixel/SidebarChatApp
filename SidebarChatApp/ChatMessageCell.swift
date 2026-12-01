@@ -150,12 +150,12 @@ final class ChatMessageCell: UICollectionViewCell {
     }
 
     func configure(text: String, isOutgoing: Bool, action: (() -> Void)?) {
-        incomingAlignment.isActive = false
-        outgoingAlignment.isActive = false
-        (isOutgoing ? outgoingAlignment : incomingAlignment).isActive = true
-        backgroundLeading.isActive = false
-        backgroundTrailing.isActive = false
-        (isOutgoing ? backgroundTrailing : backgroundLeading).isActive = true
+        if outgoingAlignment.isActive != isOutgoing {
+            (isOutgoing ? incomingAlignment : outgoingAlignment).isActive = false
+            (isOutgoing ? backgroundLeading : backgroundTrailing).isActive = false
+            (isOutgoing ? outgoingAlignment : incomingAlignment).isActive = true
+            (isOutgoing ? backgroundTrailing : backgroundLeading).isActive = true
+        }
         updateBubbleColor()
         self.action = action
         actionButton.isHidden = action == nil

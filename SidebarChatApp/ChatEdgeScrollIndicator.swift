@@ -4,6 +4,7 @@ import UIKit
 final class ChatEdgeScrollIndicator {
     private let thumb = UIView()
     private var hideWork: DispatchWorkItem?
+    private var hideDeadline: DispatchTime = .now()
     private weak var trackedScrollView: UIScrollView?
 
     init() {
@@ -14,7 +15,9 @@ final class ChatEdgeScrollIndicator {
     }
 
     func detach() {
+        guard trackedScrollView != nil || thumb.superview != nil else { return }
         hideWork?.cancel()
+        hideWork = nil
         thumb.isHidden = true
         thumb.layer.removeAllAnimations()
         thumb.alpha = 0
@@ -26,7 +29,9 @@ final class ChatEdgeScrollIndicator {
         let viewport = scrollView.convert(scrollView.bounds, to: scrollView.window)
         guard let window = scrollView.window,
               window.bounds.maxX - viewport.maxX > 6 else {
-            scrollView.showsVerticalScrollIndicator = true
+            if !scrollView.showsVerticalScrollIndicator {
+                scrollView.showsVerticalScrollIndicator = true
+            }
             detach()
             return
         }
@@ -37,7 +42,9 @@ final class ChatEdgeScrollIndicator {
         if thumb.superview !== window {
             window.addSubview(thumb)
         }
-        scrollView.showsVerticalScrollIndicator = false
+        if scrollView.showsVerticalScrollIndicator {
+            scrollView.showsVerticalScrollIndicator = false
+        }
         let insets = scrollView.adjustedContentInset
         let trackHeight = viewport.height - insets.top - insets.bottom - 6
         let scrollRange = scrollView.contentSize.height + insets.top + insets.bottom - viewport.height
@@ -59,15 +66,27 @@ final class ChatEdgeScrollIndicator {
         )
 
         guard show else { return }
-        hideWork?.cancel()
-        thumb.layer.removeAllAnimations()
-        thumb.isHidden = false
-        thumb.alpha = 1
+        if thumb.alpha != 1 {
+            thumb.layer.removeAllAnimations()
+            thumb.alpha = 1
+        }
+        if thumb.isHidden { thumb.isHidden = false }
+        hideDeadline = .now() + 0.45
+        if hideWork == nil { scheduleHide() }
+    }
+
+    private func scheduleHide() {
         let hide = DispatchWorkItem { [weak self] in
-            UIView.animate(withDuration: 0.25) { self?.thumb.alpha = 0 }
+            guard let self else { return }
+            hideWork = nil
+            if DispatchTime.now() < hideDeadline {
+                scheduleHide()
+            } else {
+                UIView.animate(withDuration: 0.25) { self.thumb.alpha = 0 }
+            }
         }
         hideWork = hide
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: hide)
+        DispatchQueue.main.asyncAfter(deadline: hideDeadline, execute: hide)
     }
 
 }

@@ -150,7 +150,8 @@ sim-use ios batch --device "$SIM_USE_DEVICE" \
   --step 'sleep 0.45' \
   --step 'swipe 650,190 650,540 --duration 0.75' \
   --step 'sleep 0.45' \
-  --step 'swipe 650,540 650,190 --duration 0.75'
+  --step 'swipe 650,540 650,190 --duration 0.75' \
+  --step 'sleep 3'
 ```
 
-Review consecutive frames as older messages first appear and as the scroll direction reverses. Pass if visible bubbles move together with the gesture, retain their spacing as new bubbles enter, and the title and composer remain stationary. Normal overscroll at the ends is expected. Keep the recording showing both directions.
+Review consecutive frames as older messages first appear and as the scroll direction reverses. Pass if visible bubbles move together with the gesture, retain their spacing as new bubbles enter, and the title and composer remain stationary. Normal overscroll at the ends is expected. Check that the right-edge scrollbar follows the drag in both directions and fades after scrolling settles. Keep the recording through the fade.

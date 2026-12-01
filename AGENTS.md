@@ -40,7 +40,7 @@ For every user-reported regression, add or extend a check in the same change as 
 | Let UIKit remove and restore the search bar when changing conversation selection mode. | 60 fps selection-mode recording and portrait navigation assertions |
 | Animate the native trailing Done button when changing conversation selection mode and enable spring loading. | Selection-mode recording and portrait and split-view navigation assertions |
 | Clamp the dragged conversation list to the native sidebar width on the open landscape iPhone Duo. | Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --split-minimum-width --record` with Home and the tiled sidebar visible. |
-| Keep message positions and the scrollable extent steady while dragging through conversation history at a fixed pane width. | [Detail scroll recording procedure](.cursor/skills/verify-sidebar-chat/features/detail.md#continuous-detail-scrolling) |
+| Keep message positions and the scrollable extent steady while dragging through conversation history at a fixed pane width. Keep the scrollbar tracking the drag and fade it after scrolling stops. | [Detail scroll recording procedure](.cursor/skills/verify-sidebar-chat/features/detail.md#continuous-detail-scrolling) |
 | Use explicit UIKit setters for navigation items, toolbars, tab and navigation stacks, and scroll offsets when UIKit provides a setter method. | Source checks |
 
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.
