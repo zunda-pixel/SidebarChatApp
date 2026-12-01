@@ -5,6 +5,8 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private static let checkmarkBackgroundMargin: CGFloat = 18.5
     private static let titlePadding: CGFloat = 16
     private static let avatarSize: CGFloat = 44
+    private static let verticalPadding: CGFloat = 14
+    private static let selectionCornerRadius: CGFloat = 26
     lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     private let titleLabel = UILabel()
     private let previewLabel = UILabel()
@@ -19,9 +21,6 @@ final class ConversationTitleCell: UICollectionViewListCell {
     )
     private lazy var avatarLeading = avatar.leadingAnchor.constraint(
         equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 26
-    )
-    private lazy var titleTrailing = textStack.trailingAnchor.constraint(
-        equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding
     )
 
     override init(frame: CGRect) {
@@ -62,14 +61,16 @@ final class ConversationTitleCell: UICollectionViewListCell {
             selectionBackground.topAnchor.constraint(equalTo: topAnchor),
             selectionBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
             avatarLeading,
-            avatar.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            avatar.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Self.verticalPadding),
             avatar.widthAnchor.constraint(equalToConstant: Self.avatarSize),
             avatar.heightAnchor.constraint(equalTo: avatar.widthAnchor),
             avatarIcon.centerXAnchor.constraint(equalTo: avatar.centerXAnchor),
             avatarIcon.centerYAnchor.constraint(equalTo: avatar.centerYAnchor),
             textStack.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: 12),
-            titleTrailing,
-            textStack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
+            textStack.trailingAnchor.constraint(
+                equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding
+            ),
+            textStack.topAnchor.constraint(equalTo: avatar.topAnchor)
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
@@ -103,7 +104,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
             if !joinsPrevious { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
             if !joinsNext { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
             selectionBackground.layer.maskedCorners = corners
-            selectionBackground.layer.cornerRadius = corners.isEmpty ? 0 : 18
+            selectionBackground.layer.cornerRadius = corners.isEmpty ? 0 : Self.selectionCornerRadius
             accessibilityTraits.insert(.selected)
         } else {
             accessibilityTraits.remove(.selected)
@@ -112,7 +113,6 @@ final class ConversationTitleCell: UICollectionViewListCell {
         previewLabel.textColor = selected ? UIColor.white.withAlphaComponent(0.88) : .secondaryLabel
         selectionBackgroundLeading.constant = showsCheckmark ? Self.checkmarkBackgroundMargin : Self.selectionMargin
         avatarLeading.constant = showsCheckmark ? -2 : 26
-        titleTrailing.constant = showsCheckmark ? 0 : -Self.titlePadding
         if showsCheckmark != !accessories.isEmpty {
             accessories = showsCheckmark ? [.multiselect(options: .init(reservedLayoutWidth: .custom(40), backgroundColor: .white))] : []
         }
@@ -121,9 +121,9 @@ final class ConversationTitleCell: UICollectionViewListCell {
     override func preferredLayoutAttributesFitting(
         _ layoutAttributes: UICollectionViewLayoutAttributes
     ) -> UICollectionViewLayoutAttributes {
-        layoutAttributes.size.height = ceil(UIFontMetrics(forTextStyle: .body).scaledValue(
-            for: 74, compatibleWith: traitCollection
-        ))
+        let textHeight = titleLabel.font.lineHeight + textStack.spacing
+            + CGFloat(previewLabel.numberOfLines) * previewLabel.font.lineHeight
+        layoutAttributes.size.height = ceil(max(Self.avatarSize, textHeight) + 2 * Self.verticalPadding)
         return layoutAttributes
     }
 
@@ -133,8 +133,8 @@ final class ConversationTitleCell: UICollectionViewListCell {
     }
 }
 
-#Preview("Selected Conversation Row", traits: .fixedLayout(width: 320, height: 74)) {
-    let cell = ConversationTitleCell(frame: CGRect(x: 0, y: 0, width: 320, height: 74))
+#Preview("Selected Conversation Row", traits: .fixedLayout(width: 320, height: 86)) {
+    let cell = ConversationTitleCell(frame: CGRect(x: 0, y: 0, width: 320, height: 86))
     cell.configure(name: "Alex Morgan", preview: "See you at two!")
     cell.applySelection(true)
     return cell

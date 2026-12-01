@@ -786,7 +786,7 @@ class Journey:
         return self.element(entries, "Back")
 
     def verify_conversation_preview(self):
-        name = conversation_name(5)
+        name = CHAT
         message = "I will meet you at the station entrance after work and bring the tickets for everyone."
 
         def row_with_preview(entries, expected):
@@ -859,7 +859,7 @@ class Journey:
             self.element(entries, "Conversations", "Heading")
             tab = self.element(entries, "Chat")
             home = self.element(entries, "Home")
-            row = self.element(entries, conversation_name(9), "StaticText")
+            row = self.element(entries, conversation_name(8), "StaticText")
             require(home["x"] < tab["x"], "Home must precede Chat")
             require(abs(home["y"] - tab["y"]) <= 2, "Home and Chat must share the bottom tab bar")
             require(tab["y"] >= row["y"] + row["height"], "The chat tab must be at the bottom")
