@@ -144,9 +144,14 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     private func updateNavigationItems(animated: Bool) {
         guard let host = selectionHost else { return }
         let item = host.navigationItem
-        item.searchBarPlacementAllowsToolbarIntegration = !searchAtTop && !selectingConversations
-        item.searchController = selectingConversations ? nil : searchController
-        if !selectingConversations { searchController.searchBar.text = searchText }
+        let toolbarTransitionIdentifier = "chat.bottomControl"
+        item.searchBarPlacementBarButtonItem.identifier = toolbarTransitionIdentifier
+        trashItem.identifier = toolbarTransitionIdentifier
+        if !selectingConversations {
+            item.searchBarPlacementAllowsToolbarIntegration = !searchAtTop
+            item.searchController = searchController
+            searchController.searchBar.text = searchText
+        }
         let selectItems = usesSeparateSelectBar ? [selectBarSpace] : [selectItem]
         item.setRightBarButtonItems(selectingConversations ? [doneItem] : selectItems, animated: animated)
         if usesSeparateSelectBar {
@@ -158,7 +163,12 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         } else if !searchAtTop {
             toolbarItems = [item.searchBarPlacementBarButtonItem]
         }
+        // Keep the outgoing search view attached until UIKit matches the toolbar items.
         host.setToolbarItems(toolbarItems, animated: animated)
+        if selectingConversations {
+            item.searchBarPlacementAllowsToolbarIntegration = false
+            item.searchController = nil
+        }
         host.navigationController?.setToolbarHidden(toolbarItems.isEmpty, animated: animated)
     }
 
