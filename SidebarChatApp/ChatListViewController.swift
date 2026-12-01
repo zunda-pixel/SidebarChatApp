@@ -14,7 +14,7 @@ final class ChatListViewController: UICollectionViewController {
     private var selectedTitle: String?
     private var selectingConversations = false
     private var checkedTitles: Set<String> = []
-    private weak var selectionNavigationItem: UINavigationItem?
+    private weak var selectionHost: UIViewController?
     private lazy var selectItem = UIBarButtonItem(
         title: "Select",
         primaryAction: UIAction { [weak self] _ in
@@ -36,13 +36,6 @@ final class ChatListViewController: UICollectionViewController {
         )
         item.accessibilityLabel = "Delete Selected Conversations"
         return item
-    }()
-    private lazy var selectionToolbar: UIToolbar = {
-        let toolbar = UIToolbar()
-        toolbar.items = [.flexibleSpace(), trashItem]
-        toolbar.isHidden = true
-        toolbar.translatesAutoresizingMaskIntoConstraints = false
-        return toolbar
     }()
     var onDeleteConversations: ((Set<String>) -> Void)?
     var selectedRow: IndexPath? {
@@ -82,16 +75,8 @@ final class ChatListViewController: UICollectionViewController {
     }
 
     func installSelectionControls(in host: UIViewController) {
-        selectionNavigationItem = host.navigationItem
+        selectionHost = host
         host.navigationItem.rightBarButtonItem = selectItem
-        guard !searchAtTop else { return }
-        host.view.addSubview(selectionToolbar)
-        NSLayoutConstraint.activate([
-            selectionToolbar.leadingAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.leadingAnchor),
-            selectionToolbar.trailingAnchor.constraint(equalTo: host.view.safeAreaLayoutGuide.trailingAnchor),
-            selectionToolbar.bottomAnchor.constraint(equalTo: host.view.bottomAnchor, constant: -24),
-            selectionToolbar.heightAnchor.constraint(equalToConstant: 50)
-        ])
     }
 
     private func setSelectingConversations(_ selecting: Bool) {
@@ -118,9 +103,10 @@ final class ChatListViewController: UICollectionViewController {
         } else {
             searchField.isHidden = selecting
             searchField.superview?.setNeedsLayout()
-            selectionToolbar.isHidden = !selecting
+            selectionHost?.setToolbarItems(selecting ? [.flexibleSpace(), trashItem] : nil, animated: true)
+            selectionHost?.navigationController?.setToolbarHidden(!selecting, animated: true)
         }
-        selectionNavigationItem?.rightBarButtonItems = selecting
+        selectionHost?.navigationItem.rightBarButtonItems = selecting
             ? (searchAtTop ? [doneItem, trashItem] : [doneItem])
             : [selectItem]
         updateTrashItem()
@@ -255,7 +241,7 @@ final class ChatListViewController: UICollectionViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let bottomBar = searchAtTop ? nil : (selectingConversations ? selectionToolbar : searchField)
+        let bottomBar = searchAtTop || selectingConversations ? nil : searchField
         collectionView.reserveBottomSpace(for: bottomBar)
     }
 

@@ -323,9 +323,17 @@ class Journey:
             self.element(entries, first, "Heading")
             item = next((item for item in entries if item.get("label") == trash), {})
             require(item.get("value") == "2 conversations selected", "Keep both conversations checked")
-            return self.element(entries, trash, "Button")
+            button = self.element(entries, trash, "Button")
+            row = self.element(entries, first, "StaticText")
+            composer = self.element(entries, "Message", "TextField")
+            require(button["x"] + button["width"] <= row["x"] + row["width"] + 2,
+                    "Keep the bottom toolbar within the conversation list")
+            require(abs(button["y"] - composer["y"]) <= 50,
+                    "Place the trash action near the bottom edge")
+            return button
 
         anchor = self.wait("trash-ready", checked)
+        self.run("screenshot", "--output", str(self.output / "selection-toolbar.png"))
         self.tap(anchor)
 
         def confirmation(entries):
@@ -339,7 +347,9 @@ class Journey:
 
         self.wait("anchored-deletion-confirmation", confirmation)
         self.run("screenshot", "--output", str(self.output / "delete-confirmation.png"))
+        time.sleep(self.settle)
         self.run("tap", "--point", "650,300")
+        time.sleep(self.settle)
         self.tap(self.wait("trash-after-cancel", checked))
         self.tap(self.wait("confirm-deletion", confirmation))
 
