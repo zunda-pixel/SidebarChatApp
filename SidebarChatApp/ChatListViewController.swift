@@ -10,7 +10,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
     }
     private let messageSession: ChatMessageSession
-    private var selectedTitle: String?
+    private(set) var selectedTitle: String?
     private enum EditingMode {
         case browsing, selecting
     }

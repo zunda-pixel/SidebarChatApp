@@ -26,10 +26,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactListPane.title = "Conversations"
         compactListPane.navigationItem.backButtonDisplayMode = .minimal
         compactList.onSelectionChange = { [weak self] title in
-            guard let self, let title, topViewController === compactListPane, transitionCoordinator == nil else { return }
-            compactList.clearSelection()
-            configureCompactConversation(title)
-            pushViewController(compactDetailPane, animated: true)
+            guard let title else { return }
+            self?.openCompactConversation(title)
         }
         compactMessages.sizesBubblesToView = true
         compactDetailPane.navigationItem.backButtonDisplayMode = .minimal
@@ -146,6 +144,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             }
         } else {
             chat.setSearchText(compactList.searchText)
+            compactList.clearSelection()
             if destinationSize == nil { compactMessages.showConversation(nil) }
             chat.restoreConversation(conversation, scrollPosition: scrollPosition)
             prepareDestination(chat, size: destinationSize)
@@ -180,6 +179,23 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private func configureCompactConversation(_ title: String) {
         compactDetailPane.title = title
         compactMessages.showConversation(title)
+    }
+
+    private func openCompactConversation(_ title: String) {
+        guard usesCompactStack, compactList.selectedTitle == title else { return }
+        if let coordinator = transitionCoordinator,
+           coordinator.animate(alongsideTransition: nil, completion: { [weak self] _ in
+               DispatchQueue.main.async { self?.openCompactConversation(title) }
+           }) {
+            return
+        }
+        guard topViewController === compactListPane else {
+            compactList.clearSelection()
+            return
+        }
+        compactList.clearSelection()
+        configureCompactConversation(title)
+        pushViewController(compactDetailPane, animated: true)
     }
 
     func tabBarController(

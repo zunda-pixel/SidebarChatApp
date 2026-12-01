@@ -762,6 +762,29 @@ class Journey:
             time.sleep(self.settle)
             self.wait(f"rotation-portrait-{attempt}", visible_list)
 
+    def compact_detail(self, entries, title=CHAT):
+        self.element(entries, title, "Heading")
+        self.latest_message_above_composer(entries)
+        require(not any(item.get("label") in ("Conversations", "Home", "Chat", "Expand Conversation")
+                        for item in entries), "Show only the pushed conversation in compact detail")
+        return self.element(entries, "Back")
+
+    def verify_portrait_quick_switch(self):
+        first_chat, next_chat = "Sample Chat 6", "Sample Chat 7"
+        self.tap(self.wait("portrait-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
+        next_row = self.wait("portrait-next-conversation-row",
+                             lambda entries: self.element(entries, next_chat, "StaticText"))
+        self.tap(self.wait("portrait-first-conversation-row",
+                           lambda entries: self.element(entries, first_chat, "StaticText")))
+        back = self.wait("portrait-before-quick-switch", lambda entries: self.compact_detail(entries, first_chat))
+
+        def tap_step(frame):
+            return f"tap --point {frame['x'] + frame['width']/2},{frame['y'] + frame['height']/2}"
+
+        self.run("ios", "batch",
+                 "--step", tap_step(back), "--step", "sleep 0.20", "--step", tap_step(next_row))
+        self.wait("portrait-after-quick-switch", lambda entries: self.compact_detail(entries, next_chat))
+
     def verify_portrait_tab_bar(self):
         def bottom_tab(entries):
             self.element(entries, "Conversations", "Heading")
@@ -861,20 +884,13 @@ class Journey:
         initial_row = self.wait("portrait-chat-after-done", after_done)
         self.tap(initial_row)
 
-        def compact_detail(entries):
-            self.element(entries, CHAT, "Heading")
-            self.latest_message_above_composer(entries)
-            require(not any(item.get("label") in ("Conversations", "Home", "Chat", "Expand Conversation")
-                            for item in entries), "Show only the pushed conversation in compact detail")
-            return self.element(entries, "Back")
-
-        self.wait("portrait-detail", compact_detail)
+        self.wait("portrait-detail", self.compact_detail)
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         self.wait("landscape-preserved-detail", self.detail)
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
-        self.tap(self.wait("portrait-preserved-detail", compact_detail))
+        self.tap(self.wait("portrait-preserved-detail", self.compact_detail))
         restored_row = self.wait("portrait-deselected", bottom_tab)
         require(abs(restored_row["y"] - initial_row["y"]) <= 1, "Returning must preserve list position")
         self.run("screenshot", "--output", str(self.output / "portrait-chat-tab-underlap.png"))
@@ -1109,6 +1125,7 @@ def main():
     mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
     mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
+    mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
     mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Sample Chat 6")
@@ -1148,6 +1165,8 @@ def main():
                 journey.verify_chat_keyboard_focus()
             elif args.chat_rotation:
                 journey.verify_chat_rotation()
+            elif args.portrait_quick_switch:
+                journey.verify_portrait_quick_switch()
             elif args.portrait_tab_bar:
                 journey.verify_portrait_tab_bar()
             elif args.chat_sidebar_titles:
