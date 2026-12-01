@@ -769,6 +769,35 @@ class Journey:
                         for item in entries), "Show only the pushed conversation in compact detail")
         return self.element(entries, "Back")
 
+    def verify_split_minimum_width(self):
+        chat = "Sample Chat 9"
+        sidebar_row = self.wait("native-sidebar", lambda entries: self.element(entries, "Chat", "StaticText"))
+        sidebar_width = self.wait("home-beside-sidebar", lambda entries: self.element(entries, "Item 1", "StaticText"))["x"]
+        self.tap(sidebar_row)
+        self.tap(self.wait("before-width-test", lambda entries: self.element(entries, chat, "StaticText")))
+
+        def split_width(entries):
+            self.element(entries, chat, "Heading")
+            return self.element(entries, chat, "StaticText")["width"]
+
+        width = self.wait("split-before-drag", split_width)
+        if width <= sidebar_width:
+            self.run("swipe", f"{width},320", f"{sidebar_width + 120},320", "--duration", "0.9")
+
+            def wider_split(entries):
+                width = split_width(entries)
+                require(width > sidebar_width, "Allow dragging the divider wider than the sidebar")
+                return width
+
+            width = self.wait("split-after-widening", wider_split)
+        self.run("swipe", f"{width},320", "65,320", "--duration", "0.9")
+
+        def minimum_width(entries):
+            require(abs(split_width(entries) - sidebar_width) <= 1,
+                    f"Clamp the conversation list to the native sidebar width ({sidebar_width} pt)")
+
+        self.wait("split-after-drag", minimum_width)
+
     def verify_portrait_quick_switch(self):
         first_chat, next_chat = "Sample Chat 6", "Sample Chat 7"
         self.tap(self.wait("portrait-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
@@ -1125,6 +1154,7 @@ def main():
     mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
     mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
+    mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
@@ -1165,6 +1195,8 @@ def main():
                 journey.verify_chat_keyboard_focus()
             elif args.chat_rotation:
                 journey.verify_chat_rotation()
+            elif args.split_minimum_width:
+                journey.verify_split_minimum_width()
             elif args.portrait_quick_switch:
                 journey.verify_portrait_quick_switch()
             elif args.portrait_tab_bar:

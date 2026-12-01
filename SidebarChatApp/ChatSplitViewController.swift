@@ -31,6 +31,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     private lazy var listTrailing = list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor)
     private let listFraction: CGFloat = 0.42
+    private let sidebarWidth: CGFloat = 280
     private var hingePosition: CGFloat?
     private lazy var detailSizeButton = UIBarButtonItem(
         image: nil,
@@ -345,7 +346,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if splitTrailing.constant != trailing {
             splitTrailing.constant = trailing
         }
-        let minimumPrimary = conversationIsSelected ? 0 : primary
+        let minimumPrimary = conversationIsSelected ? min(sidebarWidth, listWidth) : primary
         if split.minimumPrimaryColumnWidth != minimumPrimary {
             split.minimumPrimaryColumnWidth = minimumPrimary
         }
