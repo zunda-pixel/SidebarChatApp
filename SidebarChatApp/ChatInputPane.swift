@@ -20,6 +20,7 @@ final class ChatInputPane: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = conversationPaneBackground
+        view.clipsToBounds = true
         addChild(content)
         content.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(content.view)

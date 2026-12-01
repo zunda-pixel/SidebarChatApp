@@ -67,6 +67,8 @@ final class ChatMessageCell: UICollectionViewCell {
         ])
     }
 
+    var bubbleFrame: CGRect { bubble.frame }
+
     func setTrailingBubbleInset(_ inset: CGFloat) {
         outgoingAlignment.constant = -inset
     }

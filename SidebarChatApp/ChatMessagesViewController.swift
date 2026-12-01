@@ -2,6 +2,31 @@ import UIKit
 import UIKitCorePrivate
 
 private final class ChatMessageLayout: UICollectionViewFlowLayout {
+    var sendSourceFrame: CGRect?
+    var sendBubbleFrame: CGRect = .zero
+
+    override func initialLayoutAttributesForAppearingItem(at itemIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+        guard let attributes = super.initialLayoutAttributesForAppearingItem(at: itemIndexPath)?.copy()
+            as? UICollectionViewLayoutAttributes else { return nil }
+        if itemIndexPath.item == 0, let sendSourceFrame, let collectionView {
+            let source = collectionView.convert(sendSourceFrame, from: collectionView.window)
+            let scale: CGFloat = 1.15
+            let bubbleOffset = sendBubbleFrame.midX - attributes.size.width / 2
+            attributes.center = CGPoint(
+                x: source.minX + 2 + sendBubbleFrame.width * scale / 2 - bubbleOffset * scale,
+                y: source.midY
+            )
+            attributes.transform = CGAffineTransform(scaleX: scale, y: scale)
+            attributes.alpha = 1
+        }
+        return attributes
+    }
+
+    override func finalizeCollectionViewUpdates() {
+        super.finalizeCollectionViewUpdates()
+        sendSourceFrame = nil
+    }
+
     override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
         newBounds.width != collectionView?.bounds.width || super.shouldInvalidateLayout(forBoundsChange: newBounds)
     }
@@ -24,7 +49,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     private var pendingScrollPosition: ScrollPosition?
-    private var scrollingToLatest = false
     private(set) var conversationID: Conversation.ID?
     private var messages: [ChatMessage] = []
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
@@ -41,14 +65,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
         onScroll?()
-    }
-
-    override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        scrollingToLatest = false
-    }
-
-    override func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        scrollingToLatest = false
     }
 
     var messageSession = ChatMessageSession()
@@ -73,23 +89,50 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard let conversationID else { return }
         let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let message = messageSession.send(text, in: conversationID) else { return }
-        messages.append(message)
+        collectionView.layoutIfNeeded()
+        let previousOffset = collectionView.contentOffset
+        let previousHeight = collectionView.contentSize.height
+        let readingHistory = previousOffset.y + collectionView.adjustedContentInset.top > 1
+        let draftFrame = composer.convert(composer.bounds, to: view.window)
         composer.text = ""
         updateDraft()
-        let row = IndexPath(item: 0, section: 0)
-        collectionView.insertItems(at: [row])
-        collectionView.layoutIfNeeded()
-        let animation = CASpringAnimation()
-        let response = 0.6
-        animation.mass = 1
-        animation.stiffness = pow(2 * .pi / response, 2)
-        animation.damping = 4 * .pi / response
-        animation.duration = animation.settlingDuration
-        scrollingToLatest = true
-        collectionView._setContentOffset(
-            CGPoint(x: collectionView.contentOffset.x, y: -collectionView.adjustedContentInset.top),
-            animated: true, animationCurve: 3, animationAdjustsForContentOffsetDelta: false, animation: animation
+        collectionView.stopScrollingAndZooming()
+        if readingHistory {
+            messages.append(message)
+            collectionView.insertItems(at: [IndexPath(item: 0, section: 0)])
+            view.window?.layoutIfNeeded()
+            collectionView.layoutIfNeeded()
+            collectionView.setContentOffset(
+                CGPoint(x: previousOffset.x, y: previousOffset.y + collectionView.contentSize.height - previousHeight),
+                animated: false
+            )
+            let animation = CASpringAnimation()
+            let response = 0.5
+            animation.mass = 1
+            animation.stiffness = pow(2 * .pi / response, 2)
+            animation.damping = 4 * .pi / response
+            animation.duration = animation.settlingDuration
+            collectionView._setContentOffset(
+                CGPoint(x: previousOffset.x, y: -collectionView.adjustedContentInset.top),
+                animated: true, animationCurve: 3, animationAdjustsForContentOffsetDelta: false, animation: animation
+            )
+            return
+        }
+        // Rotation can round the latest offset by a fraction of a point. UIKit
+        // otherwise preserves a visible row instead of keeping the bottom pinned.
+        collectionView.setContentOffset(
+            CGPoint(x: previousOffset.x, y: -collectionView.adjustedContentInset.top), animated: false
         )
+        let layout = collectionView.collectionViewLayout as! ChatMessageLayout
+        layout.sendSourceFrame = draftFrame
+        UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0,
+                       options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.collectionView.performBatchUpdates {
+                self.messages.append(message)
+                self.collectionView.insertItems(at: [IndexPath(item: 0, section: 0)])
+            }
+            self.view.window?.layoutIfNeeded()
+        }
     }
 
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, ChatMessage> { [weak self] cell, _, message in
@@ -150,7 +193,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         if let pendingScrollPosition { return pendingScrollPosition }
         // The flipped collection starts at the composer edge.
         let edge = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
-        if edge <= 1 || (scrollingToLatest && scrollView._isAnimatingScroll) { return .latest }
+        if edge <= 1 { return .latest }
         let layout = scrollView.collectionViewLayout
         let rows = scrollView.indexPathsForVisibleItems.compactMap { layout.layoutAttributesForItem(at: $0) }
         guard let anchor = rows.filter({ $0.frame.maxY > edge }).min(by: { $0.frame.minY < $1.frame.minY }) else {
@@ -181,10 +224,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             target = frame.minY - distance - inset.top
         }
         let offset = CGPoint(x: collectionView.contentOffset.x, y: min(maximum, max(minimum, target)))
-        if scrollingToLatest && collectionView._isAnimatingScroll {
-            collectionView.stopScrollingAndZooming()
-        }
-        scrollingToLatest = false
         if abs(collectionView.contentOffset.y - offset.y) > 0.5 {
             collectionView.setContentOffset(offset, animated: false)
         }
@@ -249,6 +288,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     override func viewDidLoad() {
         super.viewDidLoad()
         collectionView.backgroundColor = .clear
+        // Clip at the pane, leaving room beyond the safe-area edge for Send's spring.
+        collectionView.clipsToBounds = false
         collectionView.transform = Self.verticalFlip
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.topEdgeEffect.isHidden = true
@@ -321,7 +362,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard conversation?.id != conversationID else { return }
         conversationID = conversation?.id
         pendingScrollPosition = nil
-        scrollingToLatest = false
         composer.isHidden = conversation == nil
         if conversation == nil { composer.endEditing(false) }
         composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
@@ -359,7 +399,13 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             verticalFittingPriority: .fittingSizeLevel
         )
         let scale = traitCollection.displayScale
-        return CGSize(width: width, height: ceil(size.height * scale) / scale)
+        let cellSize = CGSize(width: width, height: ceil(size.height * scale) / scale)
+        if indexPath.item == 0, let layout = layout as? ChatMessageLayout, layout.sendSourceFrame != nil {
+            sizingCell.bounds = CGRect(origin: .zero, size: cellSize)
+            sizingCell.layoutIfNeeded()
+            layout.sendBubbleFrame = sizingCell.bubbleFrame
+        }
+        return cellSize
     }
 
     override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {

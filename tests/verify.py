@@ -707,6 +707,30 @@ class Journey:
                     for item in composer_state["entries"]),
                 "The message scroll view must continue behind the composer")
 
+        previous_bubble = self.element(composer_state["entries"], message.replace("\n", " "), "StaticText")
+        previous_label = message.replace("\n", " ")
+        for number, followup in enumerate(("Newest bubble motion check", "Next bubble motion check"), 1):
+            self.tap(self.wait(f"latest-composer-{number}", empty_composer))
+            self.run("type", followup)
+            self.tap(self.wait(f"latest-send-ready-{number}", lambda entries: self.element(entries, "Send", "Button")))
+
+            def latest_sent(entries):
+                bubble = self.element(entries, followup, "StaticText")
+                previous = self.element(entries, previous_label, "StaticText")
+                field = empty_composer(entries)
+                require(sum(item.get("label") == followup and item["role"] == "StaticText" for item in entries) == 1,
+                        "Insert each sent bubble exactly once")
+                require(bubble["y"] + bubble["height"] < field["y"], "Settle the new bubble above the composer")
+                require(abs(previous_bubble["y"] - previous["y"] - bubble["height"] - 26) <= 2,
+                        "Move the previous bubble by one new bubble height and the 8 pt spacing")
+                require(abs(previous["x"] - previous_bubble["x"]) <= 1,
+                        "Keep existing bubble horizontal alignment after sending")
+                return bubble
+
+            previous_bubble = self.wait(f"latest-send-settled-{number}", latest_sent)
+            previous_label = followup
+        self.run("screenshot", "--output", str(self.output / "latest-send-settled.png"))
+
         self.tap(field)
         self.run("ios", "key-combo", "--modifiers", "227", "--key", "4")
         self.run("ios", "key", "42")
