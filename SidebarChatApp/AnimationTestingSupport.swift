@@ -145,6 +145,8 @@ enum AnimationScenario: String, CaseIterable {
     /// simulator traces report these checks as unsupported.
     var performanceSuite: CheckSuite {
         let device = Requirements(device: .physical, slowAnimations: .disabled, runKind: .performance)
+        var instruments = device
+        instruments.precondition = EventSequence([.init("instruments.imported")])
         let open = TimeWindow(from: .event("transition.open", .begin), to: .event("transition.open", .end))
         return CheckSuite(id: rawValue + "-performance", checks: [
             Check("open-duration", requirements: device, .intervalDuration(IntervalDuration(
@@ -155,6 +157,13 @@ enum AnimationScenario: String, CaseIterable {
             ))),
             Check("sizing-work", requirements: device, .eventBudget(EventBudget(
                 name: "message.size", window: .wholeTrace, maximumDuplicates: 0, minimumCount: 1
+            ))),
+            // Imported from an Animation Hitches recording with `animation-testing import-instruments`.
+            Check("hitches-during-open", requirements: instruments, .eventBudget(EventBudget(
+                name: "instruments.hitches", window: open, maximumTotalDuration: AnimationThresholds.hitchTimeDuringOpen
+            ))),
+            Check("hangs-during-open", requirements: instruments, .eventBudget(EventBudget(
+                name: "instruments.potential-hangs", window: open, maximumCount: 0
             ))),
         ])
     }
@@ -347,6 +356,8 @@ enum AnimationThresholds {
     static let callbackInterval = 0.05
     /// Normal runs take 363–391 ms with Slow Animations disabled.
     static let openDuration = 0.5
+    /// Total hitch time Instruments may report inside the open on device.
+    static let hitchTimeDuringOpen = 0.0
 }
 
 #if ANIMATION_TESTING_DEFECTS

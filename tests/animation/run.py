@@ -31,8 +31,65 @@ def container(device):
         ["xcrun", "simctl", "get_app_container", device, BUNDLE, "data"], text=True).strip())
 
 
+def device_copy(args, source, destination):
+    result = subprocess.run(
+        ["xcrun", "devicectl", "device", "copy", "from", "--device", args.device, "--domain-type", "appDataContainer",
+         "--domain-identifier", BUNDLE, "--source", source, "--destination", str(destination)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return result.returncode == 0 and Path(destination).exists()
+
+
+def run_on_device(args, scenario, index, out, environment):
+    """Runs one scenario on a physical device with devicectl. Video is not recorded here."""
+    for name in ("trace.json", "suite.json"):
+        (out / name).unlink(missing_ok=True)
+    instruments = None
+    if args.xctrace:
+        # Animation Hitches needs a physical device; it adds hitch and hang tables.
+        command = ["xcrun", "xctrace", "record", "--template", "Animation Hitches", "--instrument", "os_signpost",
+                   "--device", args.device, "--time-limit", f"{int(args.timeout) + 90}s", "--output", str(out / "run.trace")]
+        for key, value in environment.items():
+            command += ["--env", f"{key.removeprefix('SIMCTL_CHILD_')}={value}"]
+        instruments = subprocess.Popen(command + ["--launch", "--", BUNDLE], stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        env = {key.replace("SIMCTL_CHILD_", "DEVICECTL_CHILD_"): value for key, value in environment.items()}
+        subprocess.run(["xcrun", "devicectl", "device", "process", "launch", "--device", args.device,
+                        "--terminate-existing", BUNDLE], env={**dict(__import__("os").environ), **env},
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.time() + args.timeout + (60 if args.xctrace else 0)
+    time.sleep(4)
+    while time.time() < deadline:
+        if device_copy(args, f"tmp/AnimationTesting/{scenario}.json", out / "trace.json"):
+            break
+        time.sleep(1)
+    if instruments:
+        time.sleep(1)
+        instruments.send_signal(signal.SIGINT)
+        instruments.wait(timeout=240)
+    if not (out / "trace.json").exists():
+        return False
+    copied = device_copy(args, f"tmp/AnimationTesting/{scenario}.suite.json", out / "suite.json")
+    if instruments and (out / "run.trace").exists():
+        imported = subprocess.run(
+            [str(args.cli), "import-instruments", "--trace", str(out / "trace.json"), "--xctrace", str(out / "run.trace"),
+             "--anchor", "transition.open", "--subsystem", "com.example.SidebarChatApp", "--process", "SidebarChatApp"],
+            capture_output=True, text=True)
+        (out / "import.txt").write_text(imported.stdout + imported.stderr)
+    return copied
+
+
 def run_once(args, scenario, index, out):
     out.mkdir(parents=True, exist_ok=True)
+    if args.physical:
+        environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario}
+        if args.performance:
+            environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance"
+        if args.defect:
+            environment["SIMCTL_CHILD_ANIMATION_TESTING_DEFECT"] = args.defect
+        if not run_on_device(args, scenario, index, out, environment):
+            return {"run": index, "status": "inconclusive", "error": "no trace copied from the device before the timeout"}
+        return evaluate_run(args, index, out, [], xctrace=args.xctrace)
     folder = container(args.device) / "tmp" / "AnimationTesting"
     shutil.rmtree(folder, ignore_errors=True)
     environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario}
@@ -101,14 +158,18 @@ def run_once(args, scenario, index, out):
                               capture_output=True, text=True)
         (out / "sync.txt").write_text(sync.stdout + sync.stderr)
     evidence = []
-    if args.xctrace and (out / "run.trace").exists():
+    if args.record:
+        evidence += ["--evidence", f"video={video}"]
+    return evaluate_run(args, index, out, evidence, xctrace=args.xctrace)
+
+
+def evaluate_run(args, index, out, evidence, xctrace=False):
+    if xctrace and (out / "run.trace").exists():
         signposts = subprocess.run([str(args.cli), "signposts", "--xctrace", str(out / "run.trace"),
                                     "--subsystem", "com.example.SidebarChatApp", "--output", str(out / "signposts.json")],
                                    capture_output=True, text=True)
         (out / "signposts.txt").write_text(signposts.stdout + signposts.stderr)
         evidence += ["--evidence", f"instruments={out / 'run.trace'}", "--evidence", f"signposts={out / 'signposts.json'}"]
-    if args.record:
-        evidence += ["--evidence", f"video={video}"]
     evaluate = subprocess.run(
         [str(args.cli), "evaluate", "--trace", str(out / "trace.json"), "--suite", str(out / "suite.json"),
          "--report-dir", str(out)] + evidence, capture_output=True, text=True)
@@ -128,6 +189,9 @@ def main():
     parser.add_argument("--defect", help="Experimental defect; needs a build with ANIMATION_TESTING_DEFECTS")
     parser.add_argument("--performance", action="store_true", help="Record events only, without geometry sampling")
     parser.add_argument("--record", action="store_true", help="Record a 60 fps video and align it with the trace")
+    parser.add_argument("--physical", action="store_true",
+                        help="Run on a connected physical device with devicectl (no video or host rotation)")
+    parser.add_argument("--warm-up", type=int, default=0, help="Unrecorded runs before the measured runs")
     parser.add_argument("--xctrace", action="store_true",
                         help="Launch under Instruments (Time Profiler and os_signpost) and keep run.trace as evidence")
     parser.add_argument("--rotate-back", action="store_true", help="Terminate the app after each run")
@@ -138,6 +202,9 @@ def main():
     if not args.cli.exists():
         sys.exit(f"Build the CLI first: swift build --package-path {args.cli.parents[2]}")
 
+    for index in range(1, args.warm_up + 1):
+        run_once(args, args.scenario, index, args.output / f"warm-up-{index:02d}")
+        print(f"warm-up {index} done", flush=True)
     results = []
     for index in range(1, args.runs + 1):
         result = run_once(args, args.scenario, index, args.output / f"run-{index:02d}")
