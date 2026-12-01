@@ -1,5 +1,6 @@
 import UIKit
 
+@MainActor
 final class ChatEdgeScrollIndicator {
     private let thumb = UIView()
     private var hideWork: DispatchWorkItem?

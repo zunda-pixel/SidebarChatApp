@@ -92,3 +92,7 @@ Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar close
 ### Drag across conversation checkmarks
 
 Open the unscrolled Chat list on the iPhone Duo simulator with the sidebar closed. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --checkmark-drag`. The journey enters selection mode, drags one finger down the checkmark column to check four rows, then drags back from a checked row to clear them. It verifies that the visible rows stay in place during both drags and that the checkmark is centered 40 pt from the leading edge in the retained screenshot.
+
+### Search animation in selection mode
+
+On the iPhone Duo inner display in portrait, open Chat at the top of the conversation list. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output selection-search.mp4`. Tap Select, wait for the search field to disappear, then tap Done. Review the recording to confirm the field slides above the list when entering selection and returns from above when leaving. The search field must be absent from the accessibility tree in selection mode and present again after Done. Keep the recording and both accessibility outlines.

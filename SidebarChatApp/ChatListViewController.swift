@@ -18,7 +18,7 @@ final class ChatListViewController: UICollectionViewController {
     private lazy var selectItem = UIBarButtonItem(
         title: "Select",
         primaryAction: UIAction { [weak self] _ in
-        self?.setSelectingConversations(true)
+            self?.setSelectingConversations(true)
         }
     )
     private lazy var doneItem = UIBarButtonItem(
@@ -105,9 +105,19 @@ final class ChatListViewController: UICollectionViewController {
         }
         collectionView.isEditing = selecting
         searchField.resignFirstResponder()
-        searchField.isHidden = selecting
-        searchField.superview?.setNeedsLayout()
-        if !searchAtTop {
+        if searchAtTop {
+            if !selecting { searchField.isHidden = false }
+            let distance = searchField.frame.maxY
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                self.searchField.transform = selecting ? CGAffineTransform(translationX: 0, y: -distance) : .identity
+            } completion: { [weak self] _ in
+                guard let self, selectingConversations == selecting else { return }
+                searchField.isHidden = selecting
+                searchField.superview?.setNeedsLayout()
+            }
+        } else {
+            searchField.isHidden = selecting
+            searchField.superview?.setNeedsLayout()
             selectionToolbar.isHidden = !selecting
         }
         selectionNavigationItem?.rightBarButtonItems = selecting

@@ -1,5 +1,6 @@
 import UIKit
 
+@MainActor
 @discardableResult
 func addChatInputBar(
     _ bar: UIView,
@@ -25,6 +26,7 @@ func addChatInputBar(
     return trailing
 }
 
+@MainActor
 @discardableResult
 func installChatInputBar(
     _ bar: UIView,
@@ -39,6 +41,7 @@ func installChatInputBar(
     return trailing
 }
 
+@MainActor
 func positionBottomInput(
     _ bar: UIView,
     in host: UIView,

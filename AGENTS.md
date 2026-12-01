@@ -37,5 +37,6 @@ For every user-reported regression, add or extend a check in the same change as 
 | Zoom from the tapped Home row, compact conversation row, or Meeting Place bubble on push and back to its source on pop. Keep Meeting Place inside the detail pane in split view. | 60 fps push and pop recordings and detail push assertions |
 | Keep the Home detail background opaque as it zooms in and out, in both light and dark appearance. | 60 fps Home push and pop recording and detail screenshot |
 | Tint the conversation title fade with the detail pane background. | Expanded conversation screenshot with a contrasting test background |
+| In the portrait conversation list, slide the search field up when entering selection and back down when exiting. | 60 fps selection-mode recording and portrait navigation assertions |
 
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.

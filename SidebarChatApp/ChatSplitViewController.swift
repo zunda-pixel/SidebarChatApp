@@ -4,7 +4,6 @@ import UIKitCorePrivate
 final class ChatSplitViewController: UIViewController, UINavigationControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
-    private let listTitle = "Conversations"
     private var detailTitle: String?
     private let separator = UIView()
     private lazy var list = ChatListViewController(messageSession: messageSession)
@@ -50,7 +49,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         super.viewDidLoad()
         view.clipsToBounds = true
         listColumn.view.backgroundColor = conversationPaneBackground
-        listColumn.navigationItem.title = listTitle
+        listColumn.navigationItem.title = "Conversations"
         listColumn.navigationItem.style = .editor
         detail.navigationItem.style = .editor
         detail.navigationItem.titleAlignment = .leading
