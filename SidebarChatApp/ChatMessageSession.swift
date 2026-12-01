@@ -12,8 +12,21 @@ struct ChatMessage: Identifiable, Sendable {
     var opensMeetingPlace = false
 }
 
-final class ChatMessageSession {
-    private(set) var conversations = (1...40).map { Conversation(title: "Sample Chat \($0)") }
+final class ChatMessageSession: NSObject {
+    static let didSendMessage = Notification.Name("ChatMessageSession.didSendMessage")
+    private static let sampleLatestMessage = "See you at two!"
+    private(set) var conversations = [
+        "Alex Morgan", "Jamie Chen", "Sam Rivera", "Jordan Park",
+        "Avery Brooks", "Taylor Reed", "Casey Patel", "Riley Kim",
+        "Morgan Shaw", "Cameron Lee", "Drew Foster", "Quinn Davis",
+        "Reese Howard", "Rowan Bell", "Parker Scott", "Blair Nguyen",
+        "Sage Allen", "Ellis Young", "Kendall Ross", "Skyler Hall",
+        "Emery Ward", "Logan Hughes", "Finley Clark", "Hayden Cole",
+        "Dylan Lewis", "Jules Diaz", "Robin Lane", "Milan Shah",
+        "Arden Stone", "Wren Baker", "Ari Nair", "Remy Price",
+        "Sidney Wood", "Toby Hill", "Shiloh Gray", "Noel Cruz",
+        "Devon Owen", "Marley King", "Frankie Wells", "Harper Fox"
+    ].map { Conversation(title: $0) }
     private var histories: [Conversation.ID: [ChatMessage]] = [:]
     var drafts: [Conversation.ID: String] = [:]
 
@@ -28,10 +41,15 @@ final class ChatMessageSession {
         return history
     }
 
+    func latestMessage(for id: Conversation.ID) -> String {
+        histories[id]?.last?.text ?? Self.sampleLatestMessage
+    }
+
     func send(_ text: String, in id: Conversation.ID) -> ChatMessage? {
         guard histories[id] != nil else { return nil }
         let message = ChatMessage(text: text, isOutgoing: true)
         histories[id]?.append(message)
+        NotificationCenter.default.post(name: Self.didSendMessage, object: self, userInfo: ["conversationID": id])
         return message
     }
 
@@ -64,7 +82,7 @@ final class ChatMessageSession {
             .init(text: "A guide to walking trails around the city.", isOutgoing: false),
             .init(text: "Bring it along. We can pick a trail for next time.", isOutgoing: true),
             .init(text: "Will do. See you Saturday!", isOutgoing: false),
-            .init(text: "See you at two!", isOutgoing: true)
+            .init(text: Self.sampleLatestMessage, isOutgoing: true)
         ]
     }
 

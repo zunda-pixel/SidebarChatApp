@@ -233,18 +233,18 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
     }
 
-    private let cellRegistration = UICollectionView.CellRegistration<ConversationTitleCell, String> {
-        cell, _, title in
-        cell.titleLabel.text = title
-        cell.accessibilityLabel = title
+    private lazy var cellRegistration = UICollectionView.CellRegistration<ConversationTitleCell, Conversation.ID> {
+        [weak self] cell, _, id in
+        guard let self else { return }
+        cell.configure(name: messageSession.conversation(withID: id)?.title ?? "",
+                       preview: messageSession.latestMessage(for: id))
     }
 
     private lazy var dataSource = UICollectionViewDiffableDataSource<Int, Conversation.ID>(
         collectionView: collectionView
     ) { [weak self] collectionView, indexPath, id in
         guard let self else { return nil }
-        let title = messageSession.conversation(withID: id)?.title ?? ""
-        let cell = collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: title)
+        let cell = collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: id)
         cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
         updateSelection(of: cell, at: indexPath)
         return cell
@@ -275,7 +275,18 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.backgroundColor = conversationPaneBackground
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(messageSent(_:)), name: ChatMessageSession.didSendMessage, object: messageSession
+        )
+        _ = cellRegistration
         reloadConversations()
+    }
+
+    @objc private func messageSent(_ notification: Notification) {
+        guard let id = notification.userInfo?["conversationID"] as? Conversation.ID,
+              let indexPath = dataSource.indexPath(for: id),
+              let cell = collectionView.cellForItem(at: indexPath) as? ConversationTitleCell else { return }
+        cell.updatePreview(messageSession.latestMessage(for: id))
     }
 
     override func viewSafeAreaInsetsDidChange() {

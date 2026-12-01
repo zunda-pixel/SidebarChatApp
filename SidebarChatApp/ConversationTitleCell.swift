@@ -4,14 +4,24 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private static let selectionMargin: CGFloat = 20
     private static let checkmarkBackgroundMargin: CGFloat = 18.5
     private static let titlePadding: CGFloat = 16
+    private static let avatarSize: CGFloat = 44
     lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
-    let titleLabel = UILabel()
+    private let titleLabel = UILabel()
+    private let previewLabel = UILabel()
+    private lazy var textStack = UIStackView(arrangedSubviews: [titleLabel, previewLabel])
+    private let avatar = UIView()
+    private let avatarIcon = UIImageView(image: UIImage(
+        systemName: "person.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 23)
+    ))
     private let selectionBackground = UIView()
     private lazy var selectionBackgroundLeading = selectionBackground.leadingAnchor.constraint(
         equalTo: leadingAnchor, constant: Self.selectionMargin
     )
-    private lazy var titleLeading = titleLabel.leadingAnchor.constraint(
-        equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: Self.titlePadding
+    private lazy var avatarLeading = avatar.leadingAnchor.constraint(
+        equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 26
+    )
+    private lazy var titleTrailing = textStack.trailingAnchor.constraint(
+        equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding
     )
 
     override init(frame: CGRect) {
@@ -25,22 +35,41 @@ final class ConversationTitleCell: UICollectionViewListCell {
         selectionBackground.backgroundColor = tintColor
         selectionBackground.layer.cornerCurve = .continuous
         insertSubview(selectionBackground, belowSubview: contentView)
-        titleLabel.font = .preferredFont(forTextStyle: .body)
+        titleLabel.font = .preferredFont(forTextStyle: .headline)
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(titleLabel)
+        previewLabel.font = .preferredFont(forTextStyle: .subheadline)
+        previewLabel.adjustsFontForContentSizeCategory = true
+        previewLabel.numberOfLines = 2
+        previewLabel.lineBreakMode = .byTruncatingTail
+        previewLabel.textColor = .secondaryLabel
+        textStack.axis = .vertical
+        textStack.spacing = 2
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+        avatar.translatesAutoresizingMaskIntoConstraints = false
+        avatar.backgroundColor = UIColor(red: 0.15, green: 0.39, blue: 0.43, alpha: 1)
+        avatar.layer.cornerRadius = Self.avatarSize / 2
+        avatar.isUserInteractionEnabled = false
+        avatar.accessibilityElementsHidden = true
+        avatarIcon.translatesAutoresizingMaskIntoConstraints = false
+        avatarIcon.tintColor = .white
+        avatar.addSubview(avatarIcon)
+        contentView.addSubview(avatar)
+        contentView.addSubview(textStack)
         NSLayoutConstraint.activate([
             selectionBackgroundLeading,
             selectionBackground.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.selectionMargin),
             selectionBackground.topAnchor.constraint(equalTo: topAnchor),
             selectionBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
-            titleLeading,
-            titleLabel.trailingAnchor.constraint(
-                equalTo: contentView.layoutMarginsGuide.trailingAnchor,
-                constant: -Self.titlePadding
-            ),
-            titleLabel.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
+            avatarLeading,
+            avatar.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+            avatar.widthAnchor.constraint(equalToConstant: Self.avatarSize),
+            avatar.heightAnchor.constraint(equalTo: avatar.widthAnchor),
+            avatarIcon.centerXAnchor.constraint(equalTo: avatar.centerXAnchor),
+            avatarIcon.centerYAnchor.constraint(equalTo: avatar.centerYAnchor),
+            textStack.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: 12),
+            titleTrailing,
+            textStack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor)
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
@@ -51,6 +80,17 @@ final class ConversationTitleCell: UICollectionViewListCell {
     override func tintColorDidChange() {
         super.tintColorDidChange()
         selectionBackground.backgroundColor = tintColor
+    }
+
+    func configure(name: String, preview: String) {
+        titleLabel.text = name
+        accessibilityLabel = name
+        updatePreview(preview)
+    }
+
+    func updatePreview(_ preview: String) {
+        previewLabel.text = preview
+        accessibilityValue = preview
     }
 
     func applySelection(
@@ -69,8 +109,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
             accessibilityTraits.remove(.selected)
         }
         titleLabel.textColor = selected ? .white : .label
+        previewLabel.textColor = selected ? UIColor.white.withAlphaComponent(0.88) : .secondaryLabel
         selectionBackgroundLeading.constant = showsCheckmark ? Self.checkmarkBackgroundMargin : Self.selectionMargin
-        titleLeading.constant = showsCheckmark ? -16 : Self.titlePadding
+        avatarLeading.constant = showsCheckmark ? -2 : 26
+        titleTrailing.constant = showsCheckmark ? 0 : -Self.titlePadding
         if showsCheckmark != !accessories.isEmpty {
             accessories = showsCheckmark ? [.multiselect(options: .init(reservedLayoutWidth: .custom(40), backgroundColor: .white))] : []
         }
@@ -80,7 +122,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
         _ layoutAttributes: UICollectionViewLayoutAttributes
     ) -> UICollectionViewLayoutAttributes {
         layoutAttributes.size.height = ceil(UIFontMetrics(forTextStyle: .body).scaledValue(
-            for: 53, compatibleWith: traitCollection
+            for: 74, compatibleWith: traitCollection
         ))
         return layoutAttributes
     }
@@ -91,9 +133,9 @@ final class ConversationTitleCell: UICollectionViewListCell {
     }
 }
 
-#Preview("Selected Conversation Row", traits: .fixedLayout(width: 320, height: 53)) {
-    let cell = ConversationTitleCell(frame: CGRect(x: 0, y: 0, width: 320, height: 53))
-    cell.titleLabel.text = "Sample Chat 1"
+#Preview("Selected Conversation Row", traits: .fixedLayout(width: 320, height: 74)) {
+    let cell = ConversationTitleCell(frame: CGRect(x: 0, y: 0, width: 320, height: 74))
+    cell.configure(name: "Alex Morgan", preview: "See you at two!")
     cell.applySelection(true)
     return cell
 }

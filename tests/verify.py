@@ -9,7 +9,23 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-CHAT = "Sample Chat 1"
+CONVERSATION_NAMES = (
+    "Alex Morgan", "Jamie Chen", "Sam Rivera", "Jordan Park",
+    "Avery Brooks", "Taylor Reed", "Casey Patel", "Riley Kim",
+    "Morgan Shaw", "Cameron Lee", "Drew Foster", "Quinn Davis",
+    "Reese Howard", "Rowan Bell", "Parker Scott", "Blair Nguyen",
+    "Sage Allen", "Ellis Young", "Kendall Ross", "Skyler Hall",
+    "Emery Ward", "Logan Hughes", "Finley Clark", "Hayden Cole",
+    "Dylan Lewis", "Jules Diaz", "Robin Lane", "Milan Shah",
+    "Arden Stone", "Wren Baker", "Ari Nair", "Remy Price",
+    "Sidney Wood", "Toby Hill", "Shiloh Gray", "Noel Cruz",
+    "Devon Owen", "Marley King", "Frankie Wells", "Harper Fox",
+)
+
+def conversation_name(number):
+    return CONVERSATION_NAMES[number - 1]
+
+CHAT = conversation_name(1)
 RECENT_INCOMING = "Will do. See you Saturday!"
 LATEST_MESSAGE = "See you at two!"
 
@@ -233,7 +249,7 @@ class Journey:
 
         def visible_rows(entries):
             rows = [item["frame"] for item in entries if item["role"] == "StaticText"
-                    and (item.get("label") or "").startswith("Sample Chat ")]
+                    and item.get("label") in CONVERSATION_NAMES]
             require(len(rows) >= 4, "Expected at least four visible conversations")
             return sorted(rows, key=lambda row: row["y"])
 
@@ -272,10 +288,10 @@ class Journey:
         self.wait("unchecked-by-drag", lambda entries: verify_count(entries, 0))
 
     def verify_two_finger_selection(self):
-        first = self.wait("first-row", lambda entries: self.element(entries, "Sample Chat 1", "StaticText"))
-        second = self.wait("second-row", lambda entries: self.element(entries, "Sample Chat 2", "StaticText"))
-        third = self.wait("third-row", lambda entries: self.element(entries, "Sample Chat 3", "StaticText"))
-        last = self.wait("fourth-row", lambda entries: self.element(entries, "Sample Chat 4", "StaticText"))
+        first = self.wait("first-row", lambda entries: self.element(entries, conversation_name(1), "StaticText"))
+        second = self.wait("second-row", lambda entries: self.element(entries, conversation_name(2), "StaticText"))
+        third = self.wait("third-row", lambda entries: self.element(entries, conversation_name(3), "StaticText"))
+        last = self.wait("fourth-row", lambda entries: self.element(entries, conversation_name(4), "StaticText"))
         x = first["x"] + 100
         start = first["y"] + first["height"] / 2
         end = last["y"] + last["height"] / 2
@@ -320,11 +336,11 @@ class Journey:
         self.tap(done)
         self.wait("selection-mode-dismissed", lambda entries: self.element(entries, "Select", "Button"))
         self.tap(first)
-        self.wait("conversation-opened", lambda entries: self.element(entries, "Sample Chat 1", "Heading"))
+        self.wait("conversation-opened", lambda entries: self.element(entries, conversation_name(1), "Heading"))
 
     def verify_conversation_deletion(self):
         trash = "Delete Selected Conversations"
-        first, second = "Sample Chat 5", "Sample Chat 6"
+        first, second = conversation_name(5), conversation_name(6)
         self.tap(self.wait("select-conversations", lambda entries: self.element(entries, "Select", "Button")))
         for title in (first, second):
             self.tap(self.wait(f"check-{title}", lambda entries: self.element(entries, title, "StaticText")))
@@ -366,8 +382,8 @@ class Journey:
         def deleted(entries):
             require(not any(item.get("label") in (first, second) for item in entries),
                     "Remove both checked conversations and close the deleted detail")
-            self.element(entries, "Sample Chat 4", "StaticText")
-            self.element(entries, "Sample Chat 7", "StaticText")
+            self.element(entries, conversation_name(4), "StaticText")
+            self.element(entries, conversation_name(7), "StaticText")
             self.element(entries, "Select", "Button")
             self.conversation_search_field(entries)
 
@@ -388,16 +404,16 @@ class Journey:
         restore = "Show Conversations"
 
         def folded(entries, expanded):
-            title = self.element(entries, "Sample Chat 5", "Heading")
+            title = self.element(entries, conversation_name(5), "Heading")
             composer = self.element(entries, "Message", "TextField")
             button = self.element(entries, restore if expanded else expand, "Button")
             if expanded:
-                require(not any(item.get("label") in ("Conversations", "Sample Chat 7") for item in entries),
+                require(not any(item.get("label") in ("Conversations", conversation_name(7)) for item in entries),
                         "Folding an expanded conversation must keep the list hidden")
                 require(0 <= title["x"] <= composer["x"] <= 60,
                         "The expanded detail title and composer must start inside the display")
             else:
-                row = self.element(entries, "Sample Chat 7", "StaticText")
+                row = self.element(entries, conversation_name(7), "StaticText")
                 hinge = 951 / 2
                 require(abs(row["x"] + row["width"] - hinge) <= 2,
                         "The folded list must end at the center hinge")
@@ -445,10 +461,10 @@ class Journey:
 
     def verify_sidebar_resume(self):
         def split(entries):
-            self.element(entries, "Sample Chat 6", "Heading")
+            self.element(entries, conversation_name(6), "Heading")
             require(not any(item.get("label") == "Hide Sidebar" for item in entries),
                     "The sidebar must stay closed when returning to the conversation")
-            return self.element(entries, "Sample Chat 7", "StaticText")["width"]
+            return self.element(entries, conversation_name(7), "StaticText")["width"]
 
         width = self.wait("before-resume", split)
         self.run("screenshot", "--output", str(self.output / "before-resume.png"))
@@ -465,10 +481,10 @@ class Journey:
                 self.run("screenshot", "--output", str(self.output / f"resume-{attempt}.png"))
 
     def verify_scrolled_rows(self):
-        chat = "Sample Chat 14"
+        chat = conversation_name(14)
 
         def layout(entries, selected):
-            rows = [self.element(entries, f"Sample Chat {number}", "StaticText")
+            rows = [self.element(entries, conversation_name(number), "StaticText")
                     for number in range(12, 19)]
             headings = {item.get("label") for item in entries if item["role"] == "Heading"}
             require((chat in headings) == selected, "Expected the conversation selection to change")
@@ -542,8 +558,8 @@ class Journey:
 
     def verify_chat_inputs(self):
         message = "50391"
-        chat = "Sample Chat 5"
-        other = "Sample Chat 1"
+        chat = conversation_name(5)
+        other = conversation_name(1)
         def empty_search(entries):
             field = self.conversation_search_field(entries)
             require(field.get("value") in ("Search", "", None)
@@ -556,7 +572,7 @@ class Journey:
         def top_search_underlap(entries):
             field = empty_search(entries)
             center = field["y"] + field["height"] / 2
-            require(any((item.get("label") or "").startswith("Sample Chat ")
+            require(any(item.get("label") in CONVERSATION_NAMES
                         and item["role"] == "StaticText"
                         and item["frame"]["y"] <= center < item["frame"]["y"] + item["frame"]["height"]
                         for item in entries),
@@ -566,7 +582,7 @@ class Journey:
         self.run("screenshot", "--output", str(self.output / "portrait-search-underlap.png"))
         self.run("swipe", "180,210", "180,805", "--duration", "0.4")
         self.tap(self.wait("search-field", empty_search))
-        self.run("type", "5")
+        self.run("type", chat.split()[0])
 
         def filtered(entries, *, search_at_top):
             row = self.element(entries, chat, "StaticText")
@@ -682,7 +698,7 @@ class Journey:
         def search_underlap(entries):
             search_field = empty_search(entries)
             center = search_field["y"] + search_field["height"] / 2
-            require(any((item.get("label") or "").startswith("Sample Chat ")
+            require(any(item.get("label") in CONVERSATION_NAMES
                         and item["role"] == "StaticText"
                         and item["frame"]["y"] <= center < item["frame"]["y"] + item["frame"]["height"]
                         for item in entries),
@@ -696,7 +712,7 @@ class Journey:
             self.run("swipe", f"180,{start_y}", "180,135", "--duration", "0.4")
 
         def last_search_row(entries):
-            last = self.element(entries, "Sample Chat 40", "StaticText")
+            last = self.element(entries, conversation_name(40), "StaticText")
             require(last["y"] + last["height"] <= search_field["y"] + 1,
                     "The last conversation must scroll completely above the search bar")
 
@@ -727,7 +743,7 @@ class Journey:
             self.run("screenshot", "--output", str(self.output / f"keyboard-focus-{name}.png"))
             if name == "search":
                 self.tap(self.wait("keyboard-focus-other-conversation", lambda entries:
-                                   self.element(entries, "Sample Chat 6", "StaticText")))
+                                   self.element(entries, conversation_name(6), "StaticText")))
                 self.wait("keyboard-focus-restored", lambda entries: require(fields(entries) == resting,
                           "Both bars must return to their resting positions after dismissing search"))
 
@@ -737,7 +753,7 @@ class Journey:
             rows = [
                 item for item in entries
                 if item["role"] == "StaticText"
-                and (item.get("label") or "").startswith("Sample Chat ")
+                and item.get("label") in CONVERSATION_NAMES
                 and 80 <= item["frame"]["y"] <= 600
             ]
             require(len(rows) >= 3, "The conversation list must have visible rows after rotation")
@@ -769,8 +785,32 @@ class Journey:
                         for item in entries), "Show only the pushed conversation in compact detail")
         return self.element(entries, "Back")
 
+    def verify_conversation_preview(self):
+        name = conversation_name(5)
+        message = "I will meet you at the station entrance after work and bring the tickets for everyone."
+
+        def row_with_preview(entries, expected):
+            row = next((entry for entry in entries if entry.get("label") == name
+                        and entry["role"] == "StaticText"), {})
+            require(row.get("value") == expected, f"Expected {name}'s latest message in the conversation list")
+            return row["frame"]
+
+        initial_row = self.wait("preview-initial", lambda entries: row_with_preview(entries, LATEST_MESSAGE))
+        self.tap(initial_row)
+        self.tap(self.wait("preview-composer", lambda entries: self.element(entries, "Message", "TextField")))
+        self.run("type", message)
+        self.tap(self.wait("preview-send", lambda entries: self.element(entries, "Send", "Button")))
+        updated_row = self.wait("preview-after-send", lambda entries: row_with_preview(entries, message))
+        require(updated_row["height"] == initial_row["height"], "Keep the row height when a preview wraps")
+        self.run("ios", "key", "42")
+        self.run("ios", "key", "40")
+        self.run("screenshot", "--output", str(self.output / "conversation-previews.png"))
+        self.run("ios", "rotate", "portrait")
+        self.tap(self.wait("preview-portrait-detail", lambda entries: self.element(entries, "Back", "Button")))
+        self.wait("preview-portrait-list", lambda entries: row_with_preview(entries, message))
+
     def verify_split_minimum_width(self):
-        chat = "Sample Chat 9"
+        chat = conversation_name(5)
         sidebar_row = self.wait("native-sidebar", lambda entries: self.element(entries, "Chat", "StaticText"))
         sidebar_width = self.wait("home-beside-sidebar", lambda entries: self.element(entries, "Item 1", "StaticText"))["x"]
         self.tap(sidebar_row)
@@ -799,7 +839,7 @@ class Journey:
         self.wait("split-after-drag", minimum_width)
 
     def verify_portrait_quick_switch(self):
-        first_chat, next_chat = "Sample Chat 6", "Sample Chat 7"
+        first_chat, next_chat = conversation_name(6), conversation_name(7)
         self.tap(self.wait("portrait-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
         next_row = self.wait("portrait-next-conversation-row",
                              lambda entries: self.element(entries, next_chat, "StaticText"))
@@ -819,14 +859,14 @@ class Journey:
             self.element(entries, "Conversations", "Heading")
             tab = self.element(entries, "Chat")
             home = self.element(entries, "Home")
-            row = self.element(entries, "Sample Chat 12", "StaticText")
+            row = self.element(entries, conversation_name(9), "StaticText")
             require(home["x"] < tab["x"], "Home must precede Chat")
             require(abs(home["y"] - tab["y"]) <= 2, "Home and Chat must share the bottom tab bar")
             require(tab["y"] >= row["y"] + row["height"], "The chat tab must be at the bottom")
-            row_centers = [item["frame"]["y"] + item["frame"]["height"] / 2
-                           for item in entries if item["role"] == "StaticText"
-                           and (item.get("label") or "").startswith("Sample Chat ")]
-            require(any(tab["y"] <= center <= tab["y"] + tab["height"] for center in row_centers),
+            rows = [item["frame"] for item in entries if item["role"] == "StaticText"
+                    and item.get("label") in CONVERSATION_NAMES]
+            require(any(frame["y"] < tab["y"] + tab["height"] and frame["y"] + frame["height"] > tab["y"]
+                        for frame in rows),
                     "A conversation row must extend behind the bottom tab bar")
             require(not any(item.get("label") in ("Toggle sidebar", "Hide Sidebar")
                             for item in entries), "Portrait must omit the sidebar button")
@@ -928,7 +968,7 @@ class Journey:
             self.run("swipe", "180,775", "180,190", "--duration", "0.4")
 
         def chat_last_row(entries):
-            last = self.element(entries, "Sample Chat 40", "StaticText")
+            last = self.element(entries, conversation_name(40), "StaticText")
             require(last["y"] + last["height"] <= expanded_tab["y"] + 2,
                     "The final Chat row must scroll above the bottom tab bar")
 
@@ -1073,7 +1113,7 @@ class Journey:
                 "Restore the message to its original position and size")
 
     def verify_detail_push(self):
-        conversation = "Sample Chat 5"
+        conversation = conversation_name(5)
         action = "Open Meeting Place"
 
         def messages(entries):
@@ -1099,7 +1139,7 @@ class Journey:
         self.tap(self.wait("push-destination", destination))
         self.tap(self.wait("push-back-to-messages", messages))
         self.wait("push-destination-again", destination)
-        other = "Sample Chat 6"
+        other = conversation_name(6)
         self.tap(self.wait("push-other-conversation", lambda entries: self.element(entries, other, "StaticText")))
 
         def new_conversation(entries):
@@ -1154,12 +1194,13 @@ def main():
     mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
     mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
+    mode.add_argument("--conversation-preview", action="store_true", help="Check the latest-message preview across layouts")
     mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
-    mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Sample Chat 6")
-    mode.add_argument("--folded-detail", action="store_true", help="Check Sample Chat 5 across Duo hinge changes")
+    mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Taylor Reed")
+    mode.add_argument("--folded-detail", action="store_true", help="Check Avery Brooks across Duo hinge changes")
     mode.add_argument("--conversation-deletion", action="store_true", help="Delete sample chats 5 and 6 from the simulator")
     mode.add_argument("--two-finger-selection", action="store_true", help="Check two-finger conversation selection")
     mode.add_argument("--checkmark-drag", action="store_true", help="Check one-finger selection across checkmarks")
@@ -1195,6 +1236,8 @@ def main():
                 journey.verify_chat_keyboard_focus()
             elif args.chat_rotation:
                 journey.verify_chat_rotation()
+            elif args.conversation_preview:
+                journey.verify_conversation_preview()
             elif args.split_minimum_width:
                 journey.verify_split_minimum_width()
             elif args.portrait_quick_switch:
