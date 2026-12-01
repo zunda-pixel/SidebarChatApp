@@ -5,19 +5,73 @@ struct Conversation: Identifiable, Sendable {
     var title: String
 }
 
+struct ChatMessage: Identifiable, Sendable {
+    let id = UUID()
+    let text: String
+    let isOutgoing: Bool
+    var opensMeetingPlace = false
+}
+
 final class ChatMessageSession {
     private(set) var conversations = (1...40).map { Conversation(title: "Sample Chat \($0)") }
-    var messages: [Conversation.ID: [String]] = [:]
+    private var histories: [Conversation.ID: [ChatMessage]] = [:]
     var drafts: [Conversation.ID: String] = [:]
 
     func conversation(withID id: Conversation.ID) -> Conversation? {
         conversations.first { $0.id == id }
     }
 
+    func history(for conversation: Conversation) -> [ChatMessage] {
+        if let history = histories[conversation.id] { return history }
+        let history = sampleMessages(for: conversation.title)
+        histories[conversation.id] = history
+        return history
+    }
+
+    func send(_ text: String, in id: Conversation.ID) -> ChatMessage? {
+        guard histories[id] != nil else { return nil }
+        let message = ChatMessage(text: text, isOutgoing: true)
+        histories[id]?.append(message)
+        return message
+    }
+
+    private func sampleMessages(for title: String) -> [ChatMessage] {
+        [
+            .init(text: "Welcome to \(title).", isOutgoing: false),
+            .init(text: "Hi! What are your plans for the weekend?", isOutgoing: true),
+            .init(text: "I'm free on Saturday. A new cafe opened near the station. Want to try it?", isOutgoing: false),
+            .init(text: "Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
+            .init(text: "Sure. I'll send you the cafe's location.", isOutgoing: false),
+            .init(text: "Thanks! I'm looking forward to it.", isOutgoing: true),
+            .init(text: "Open Meeting Place", isOutgoing: false, opensMeetingPlace: true),
+            .init(text: "Got it. Is that the north entrance?", isOutgoing: true),
+            .init(text: "Yes, by the ticket machines.", isOutgoing: false),
+            .init(text: "Perfect. I'll be coming by train.", isOutgoing: true),
+            .init(text: "Which line are you taking?", isOutgoing: false),
+            .init(text: "The express. It gets in at 1:52.", isOutgoing: true),
+            .init(text: "That's plenty of time. The cafe is a five-minute walk.", isOutgoing: false),
+            .init(text: "Do we need a reservation?", isOutgoing: true),
+            .init(text: "They don't take reservations, but there are usually seats after lunch.", isOutgoing: false),
+            .init(text: "Have you tried anything there yet?", isOutgoing: true),
+            .init(text: "I had the lemon cake last week.", isOutgoing: false),
+            .init(text: "That sounds good. I'll try a slice.", isOutgoing: true),
+            .init(text: "They make their own iced tea, too.", isOutgoing: false),
+            .init(text: "Let's grab a table outside if it's sunny.", isOutgoing: true),
+            .init(text: "Good idea. There's a covered patio if it rains.", isOutgoing: false),
+            .init(text: "Want to stop by the bookstore afterward?", isOutgoing: true),
+            .init(text: "Sure. I have a book to pick up there.", isOutgoing: false),
+            .init(text: "What did you order?", isOutgoing: true),
+            .init(text: "A guide to walking trails around the city.", isOutgoing: false),
+            .init(text: "Bring it along. We can pick a trail for next time.", isOutgoing: true),
+            .init(text: "Will do. See you Saturday!", isOutgoing: false),
+            .init(text: "See you at two!", isOutgoing: true)
+        ]
+    }
+
     func deleteConversations(_ ids: Set<Conversation.ID>) {
         conversations.removeAll { ids.contains($0.id) }
         for id in ids {
-            messages.removeValue(forKey: id)
+            histories.removeValue(forKey: id)
             drafts.removeValue(forKey: id)
         }
     }

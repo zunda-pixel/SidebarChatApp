@@ -4,21 +4,15 @@ import UIKitCorePrivate
 final class ChatMessagesViewController: UICollectionViewController {
     static let horizontalInset: CGFloat = 20
 
-    private struct Message {
-        let text: String
-        let isOutgoing: Bool
-        var opensMeetingPlace = false
-    }
-
     enum ScrollPosition {
         case latest
-        case message(row: IndexPath, distance: CGFloat)
+        case message(id: ChatMessage.ID, distance: CGFloat)
     }
 
     private var pendingScrollPosition: ScrollPosition?
     private var scrollingToLatest = false
     private(set) var conversationID: Conversation.ID?
-    private var messages: [Message] = []
+    private var messages: [ChatMessage] = []
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
@@ -59,9 +53,8 @@ final class ChatMessagesViewController: UICollectionViewController {
     private func sendMessage() {
         guard let conversationID else { return }
         let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        messageSession.messages[conversationID, default: []].append(text)
-        messages.append(.init(text: text, isOutgoing: true))
+        guard !text.isEmpty, let message = messageSession.send(text, in: conversationID) else { return }
+        messages.append(message)
         composer.text = ""
         updateDraft()
         let row = IndexPath(item: 0, section: 0)
@@ -80,7 +73,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         )
     }
 
-    private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { [weak self] cell, _, message in
+    private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, ChatMessage> { [weak self] cell, _, message in
         cell.configure(
             text: message.text,
             isOutgoing: message.isOutgoing,
@@ -140,7 +133,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         guard let anchor = rows.filter({ $0.frame.maxY > edge }).min(by: { $0.frame.minY < $1.frame.minY }) else {
             return nil
         }
-        return .message(row: anchor.indexPath, distance: anchor.frame.minY - edge)
+        return .message(id: message(at: anchor.indexPath).id, distance: anchor.frame.minY - edge)
     }
 
     func restoreScrollPosition(_ position: ScrollPosition?) {
@@ -158,7 +151,9 @@ final class ChatMessagesViewController: UICollectionViewController {
         switch position {
         case .latest:
             target = minimum
-        case let .message(row, distance):
+        case let .message(id, distance):
+            guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
+            let row = IndexPath(item: messages.count - 1 - index, section: 0)
             guard let frame = collectionView.layoutAttributesForItem(at: row)?.frame else { return }
             target = frame.minY - distance - inset.top
         }
@@ -301,38 +296,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         composer.isHidden = conversation == nil
         if conversation == nil { composer.endEditing(false) }
         composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
-        messages = conversation.map { conversation in
-            [
-                .init(text: "Welcome to \(conversation.title).", isOutgoing: false),
-                .init(text: "Hi! What are your plans for the weekend?", isOutgoing: true),
-                .init(text: "I'm free on Saturday. A new cafe opened near the station. Want to try it?", isOutgoing: false),
-                .init(text: "Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
-                .init(text: "Sure. I'll send you the cafe's location.", isOutgoing: false),
-                .init(text: "Thanks! I'm looking forward to it.", isOutgoing: true),
-                .init(text: "Open Meeting Place", isOutgoing: false, opensMeetingPlace: true),
-                .init(text: "Got it. Is that the north entrance?", isOutgoing: true),
-                .init(text: "Yes, by the ticket machines.", isOutgoing: false),
-                .init(text: "Perfect. I'll be coming by train.", isOutgoing: true),
-                .init(text: "Which line are you taking?", isOutgoing: false),
-                .init(text: "The express. It gets in at 1:52.", isOutgoing: true),
-                .init(text: "That's plenty of time. The cafe is a five-minute walk.", isOutgoing: false),
-                .init(text: "Do we need a reservation?", isOutgoing: true),
-                .init(text: "They don't take reservations, but there are usually seats after lunch.", isOutgoing: false),
-                .init(text: "Have you tried anything there yet?", isOutgoing: true),
-                .init(text: "I had the lemon cake last week.", isOutgoing: false),
-                .init(text: "That sounds good. I'll try a slice.", isOutgoing: true),
-                .init(text: "They make their own iced tea, too.", isOutgoing: false),
-                .init(text: "Let's grab a table outside if it's sunny.", isOutgoing: true),
-                .init(text: "Good idea. There's a covered patio if it rains.", isOutgoing: false),
-                .init(text: "Want to stop by the bookstore afterward?", isOutgoing: true),
-                .init(text: "Sure. I have a book to pick up there.", isOutgoing: false),
-                .init(text: "What did you order?", isOutgoing: true),
-                .init(text: "A guide to walking trails around the city.", isOutgoing: false),
-                .init(text: "Bring it along. We can pick a trail for next time.", isOutgoing: true),
-                .init(text: "Will do. See you Saturday!", isOutgoing: false),
-                .init(text: "See you at two!", isOutgoing: true)
-            ] + (messageSession.messages[conversation.id] ?? []).map { .init(text: $0, isOutgoing: true) }
-        } ?? []
+        messages = conversation.map { messageSession.history(for: $0) } ?? []
         if isViewLoaded {
             collectionView.reloadData()
             collectionView.setContentOffset(
@@ -346,9 +310,13 @@ final class ChatMessagesViewController: UICollectionViewController {
         messages.count
     }
 
-    override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+    private func message(at indexPath: IndexPath) -> ChatMessage {
         // Index zero is the latest message in the flipped collection.
-        let message = messages[messages.count - 1 - indexPath.item]
+        messages[messages.count - 1 - indexPath.item]
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        let message = message(at: indexPath)
         let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: message)
         cell.contentView.transform = Self.verticalFlip
         cell.setMaximumBubbleWidth(maximumBubbleWidth)
