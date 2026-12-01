@@ -3,7 +3,7 @@ import UIKit
 final class ChatMessageCell: UICollectionViewCell {
     private static let textInset: CGFloat = 14
     private let bubble = UIView()
-    private let bubbleBackground = UIView()
+    let bubbleBackground = UIView()
     private let messageLabel = UILabel()
     private let actionButton = UIButton(type: .custom)
     private var action: (() -> Void)?

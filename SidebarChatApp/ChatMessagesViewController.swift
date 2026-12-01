@@ -80,6 +80,14 @@ final class ChatMessagesViewController: UICollectionViewController {
         )
     }
 
+    func configureMeetingPlaceTransition(for destination: UIViewController) {
+        destination.preferredTransition = .zoom { [weak self] _ in
+            guard let self, let index = messages.firstIndex(where: \.opensMeetingPlace) else { return nil }
+            let row = IndexPath(item: messages.count - 1 - index, section: 0)
+            return (collectionView.cellForItem(at: row) as? ChatMessageCell)?.bubbleBackground
+        }
+    }
+
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, Message> { [weak self] cell, _, message in
         cell.configure(text: message.text, isOutgoing: message.isOutgoing,
                        action: message.opensMeetingPlace ? self?.onOpenMeetingPlace : nil)
@@ -359,8 +367,10 @@ final class ChatMessagesViewController: UICollectionViewController {
     messages.showConversation(title)
     let pane = ChatInputPane(content: messages, inputBar: messages.composer)
     pane.title = title
-    messages.onOpenMeetingPlace = { [weak pane] in
-        pane?.navigationController?.pushViewController(MeetingPlaceViewController(), animated: true)
+    messages.onOpenMeetingPlace = { [weak pane, weak messages] in
+        let destination = MeetingPlaceViewController()
+        messages?.configureMeetingPlaceTransition(for: destination)
+        pane?.navigationController?.pushViewController(destination, animated: true)
     }
     return UINavigationController(rootViewController: pane)
 }

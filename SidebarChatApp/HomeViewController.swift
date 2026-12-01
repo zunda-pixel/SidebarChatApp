@@ -69,6 +69,10 @@ final class HomeViewController: UICollectionViewController {
 
         let detail = UIViewController()
         detail.navigationItem.title = item.label
+        detail.preferredTransition = .zoom { [weak self] _ in
+            guard let self, let row = dataSource.indexPath(for: item) else { return nil }
+            return self.collectionView.cellForItem(at: row)
+        }
         navigationController.pushViewController(detail, animated: true)
     }
 }

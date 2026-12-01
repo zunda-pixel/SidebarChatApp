@@ -123,3 +123,9 @@ On the unfolded iPhone Duo in light appearance and landscape-left at default tex
 ### Rotation with an open conversation
 
 On the open iPhone Duo inner display in portrait, select Chat, open Sample Chat 2, and swipe from `330,260` to `330,460` over 0.55 s. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output detail-rotation.mp4`. Rotate with `sim-use ios rotate --device "$SIM_USE_DEVICE" landscape-left`, wait for the split view to settle, then rotate back with `sim-use ios rotate --device "$SIM_USE_DEVICE" portrait`. At the default blue tint, run `python3 tests/verify.py --detail-rotation-video detail-rotation.mp4` to check for frames without outgoing bubbles. Inspect the frames around both rotations. The bubbles must remain visible as the layout changes, with no empty pane or delayed second transition. Landscape must show the selected conversation and its Expand Conversation button. Portrait must show the same conversation with Back and no conversation list. Retain the recording and accessibility outlines from both settled orientations.
+
+### Zoom on push and pop
+
+On the open iPhone Duo inner display in portrait at default text size, start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output portrait-push-zoom.mp4` while Home is open. Tap Item 1, then Back. Tap Chat and open Sample Chat 5. Swipe from `330,250` to `330,720` over 0.32 s, tap Open Meeting Place, then tap Back twice. Review each push and pop frame by frame. The destination must grow from the tapped row or bubble and shrink back to that same item. The original list position must be restored.
+
+Rotate to landscape-left, close the sidebar if visible, and open Sample Chat 5. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --detail-push --record --settle 2`. In the recording, the Meeting Place zoom must stay within the detail pane and the conversation list must remain visible. Retain both recordings.

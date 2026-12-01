@@ -307,6 +307,11 @@ final class ChatListViewController: UICollectionViewController {
         setSelectingConversations(true)
     }
 
+    func visibleCell(for title: String) -> UICollectionViewCell? {
+        guard let row = filteredChats.firstIndex(of: title) else { return nil }
+        return collectionView.cellForItem(at: IndexPath(item: row, section: 0))
+    }
+
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         if selectingConversations {
             setChecked(true, at: indexPath)
