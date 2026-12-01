@@ -342,7 +342,9 @@ final class ChatMessagesViewController: UICollectionViewController {
         } ?? []
         if isViewLoaded {
             collectionView.reloadData()
-            collectionView.contentOffset.y = -collectionView.contentInset.top
+            collectionView.setContentOffset(
+                CGPoint(x: collectionView.contentOffset.x, y: -collectionView.contentInset.top), animated: false
+            )
             view.setNeedsLayout()
         }
     }

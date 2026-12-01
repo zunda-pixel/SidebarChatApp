@@ -21,6 +21,9 @@ def require(condition, message):
 
 def source_rules(root):
     rules = {
+        r"\.(?:leftBarButtonItems?|rightBarButtonItems?|toolbarItems|tabs|viewControllers|isToolbarHidden|isNavigationBarHidden|contentOffset(?:\.[xy])?)\s*=(?!=)": (
+            "Use UIKit's explicit setter with an animation argument where available."
+        ),
         r"\bperformWithoutAnimation\b": "Keep Simulator Slow Animations effective.",
         r"\bUIPlatformGlassInteractionView\b": "Use the UIKitCorePrivate sidebar button accessor.",
         r"\b(?:snapshotView|resizableSnapshotView|drawHierarchy)\b": "Animate the live conversation panes.",

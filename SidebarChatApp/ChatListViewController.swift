@@ -98,7 +98,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     func installSelectionControls(in host: UIViewController) {
         selectionHost = host
         host.definesPresentationContext = true
-        host.navigationItem.rightBarButtonItem = selectItem
+        host.navigationItem.setRightBarButton(selectItem, animated: false)
         host.navigationItem.preferredSearchBarPlacement = searchAtTop ? .stacked : .integrated
         host.navigationItem.hidesSearchBarWhenScrolling = false
         updateSearchPlacement(animated: false)
@@ -265,7 +265,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         if collectionView.contentInset.top != topInset {
             let offset = collectionView.contentOffset.y + collectionView.contentInset.top
             collectionView.contentInset.top = topInset
-            collectionView.contentOffset.y = offset - topInset
+            collectionView.setContentOffset(
+                CGPoint(x: collectionView.contentOffset.x, y: offset - topInset), animated: false
+            )
             collectionView.verticalScrollIndicatorInsets.top = topInset
         }
     }

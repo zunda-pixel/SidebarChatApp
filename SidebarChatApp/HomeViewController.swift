@@ -29,7 +29,7 @@ final class HomeViewController: UICollectionViewController {
             self?.addItem()
         })
         addButton.accessibilityLabel = "Add Item"
-        navigationItem.rightBarButtonItem = addButton
+        navigationItem.setRightBarButton(addButton, animated: false)
     }
 
     @available(*, unavailable)

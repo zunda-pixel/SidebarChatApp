@@ -30,7 +30,7 @@ final class ConversationTabBarController: UITabBarController {
         let tabs = ConversationTabBarController()
         tabs.mode = .tabSidebar
         tabs.tabBarMinimizeBehavior = .onScrollDown
-        tabs.tabs = [
+        let items = [
             UITab(
                 title: "Home",
                 image: UIImage(systemName: "house"),
@@ -46,6 +46,7 @@ final class ConversationTabBarController: UITabBarController {
                 ChatTabViewController()
             }
         ]
+        tabs.setTabs(items, animated: false)
         tabs.sidebar.preferredLayout = .tile
         return tabs
     }

@@ -463,7 +463,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         separator.isHidden = false
         separator.alpha = 1
         if detailNavigation?.transitionCoordinator == nil {
-            navigationItem.rightBarButtonItem = detailSizeButton
+            navigationItem.setRightBarButton(detailSizeButton, animated: false)
         }
         updateColumnGeometry()
         alignSeparator()
@@ -549,7 +549,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         messages.finishBubbleResize()
         updateScrollIndicator()
         separator.alpha = 0
-        navigationItem.rightBarButtonItem = nil
+        navigationItem.setRightBarButton(nil, animated: false)
         setDetailExpanded(false)
         updateColumnGeometry()
     }
@@ -571,15 +571,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             detail.navigationItem.title = title
             showConversation(title)
             messages.restoreScrollPosition(scrollPosition)
-            navigationItem.rightBarButtonItem = detailSizeButton
+            navigationItem.setRightBarButton(detailSizeButton, animated: false)
         }
     }
 
     func refreshRestoredDetailToolbar() {
         DispatchQueue.main.async { [weak self] in
             guard let self, conversationIsSelected, detailNavigation?.topViewController === detail else { return }
-            navigationItem.rightBarButtonItem = nil
-            navigationItem.rightBarButtonItem = detailSizeButton
+            navigationItem.setRightBarButton(nil, animated: false)
+            navigationItem.setRightBarButton(detailSizeButton, animated: false)
             navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         }
     }
@@ -600,7 +600,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
         let destination = MeetingPlaceViewController()
         messages.configureMeetingPlaceTransition(for: destination)
-        navigationItem.rightBarButtonItem = nil
+        navigationItem.setRightBarButton(nil, animated: false)
         detailNavigation.pushViewController(destination, animated: true)
     }
 
@@ -608,7 +608,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
     ) {
         guard navigationController === detailNavigation, viewController === detail, conversationIsSelected else { return }
-        navigationItem.rightBarButtonItem = detailSizeButton
+        navigationItem.setRightBarButton(detailSizeButton, animated: false)
         self.navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
     }
 
