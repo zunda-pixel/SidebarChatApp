@@ -24,7 +24,7 @@ The test scrolls to the lower rows, selects chat 14 and clears it. It compares t
 
 ### Home and Chat separator length
 
-On the iPhone Duo inner display in landscape-left, use light appearance and default text size. With the sidebar tiled, capture Home at the top using `sim-use screenshot`. Switch to Chat, clear any selected conversation, reopen the tiled sidebar if needed, and capture the unscrolled list after it settles. Run `python3 tests/verify.py --separator-screenshots home.png chat.png`. Keep both screenshots. The top separator and the first row separator must match Home at both ends.
+On the iPhone Duo inner display in landscape-left, use light appearance and default text size. Start at the unselected Chat list with the tiled sidebar visible and run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --chat-separators`. Keep `tiled-chat-separators.png`, `list-only-chat-separators.png`, and `chat-separators.png`. The separator starts under the name in all three screenshots. It ends at the list edge beside the toolbar with the sidebar visible or hidden, then stops 36 pt before the divider when a conversation is open.
 
 ### Soft top scroll edge
 

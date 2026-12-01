@@ -1,14 +1,15 @@
 import UIKit
 
 final class ChatListViewController: UICollectionViewController, UISearchBarDelegate, UISearchControllerDelegate {
-    var separatorsReachTrailingEdge = false {
+    var separatorsExtendToTrailingEdge = false {
         didSet {
-            guard separatorsReachTrailingEdge != oldValue else { return }
+            guard isViewLoaded, oldValue != separatorsExtendToTrailingEdge else { return }
             for case let cell as ConversationTitleCell in collectionView.visibleCells {
-                cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
+                cell.setSeparatorExtendsToTrailingEdge(separatorsExtendToTrailingEdge)
             }
         }
     }
+
     private let messageSession: ChatMessageSession
     private(set) var selectedConversationID: Conversation.ID?
     private enum EditingMode {
@@ -245,7 +246,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     ) { [weak self] collectionView, indexPath, id in
         guard let self else { return nil }
         let cell = collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: id)
-        cell.trailingSeparatorConstraint.isActive = separatorsReachTrailingEdge
+        cell.setSeparatorExtendsToTrailingEdge(separatorsExtendToTrailingEdge)
         updateSelection(of: cell, at: indexPath)
         return cell
     }

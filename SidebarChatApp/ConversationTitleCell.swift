@@ -7,7 +7,6 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private static let avatarSize: CGFloat = 44
     private static let verticalPadding: CGFloat = 14
     private static let selectionCornerRadius: CGFloat = 26
-    lazy var trailingSeparatorConstraint = separatorLayoutGuide.trailingAnchor.constraint(equalTo: trailingAnchor)
     private let titleLabel = UILabel()
     private let previewLabel = UILabel()
     private lazy var textStack = UIStackView(arrangedSubviews: [titleLabel, previewLabel])
@@ -16,6 +15,9 @@ final class ConversationTitleCell: UICollectionViewListCell {
         systemName: "person.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 23)
     ))
     private let selectionBackground = UIView()
+    private lazy var separatorTrailing = separatorLayoutGuide.trailingAnchor.constraint(
+        equalTo: trailingAnchor, constant: -(Self.selectionMargin + Self.titlePadding)
+    )
     private lazy var selectionBackgroundLeading = selectionBackground.leadingAnchor.constraint(
         equalTo: leadingAnchor, constant: Self.selectionMargin
     )
@@ -70,7 +72,9 @@ final class ConversationTitleCell: UICollectionViewListCell {
             textStack.trailingAnchor.constraint(
                 equalTo: contentView.layoutMarginsGuide.trailingAnchor, constant: -Self.titlePadding
             ),
-            textStack.topAnchor.constraint(equalTo: avatar.topAnchor)
+            textStack.topAnchor.constraint(equalTo: avatar.topAnchor),
+            separatorLayoutGuide.leadingAnchor.constraint(equalTo: textStack.leadingAnchor),
+            separatorTrailing
         ])
         isAccessibilityElement = true
         accessibilityTraits = .staticText
@@ -92,6 +96,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
     func updatePreview(_ preview: String) {
         previewLabel.text = preview
         accessibilityValue = preview
+    }
+
+    func setSeparatorExtendsToTrailingEdge(_ extends: Bool) {
+        separatorTrailing.constant = extends ? 0 : -(Self.selectionMargin + Self.titlePadding)
     }
 
     func applySelection(

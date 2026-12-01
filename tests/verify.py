@@ -69,28 +69,21 @@ def screenshot_pixels(path):
     return width, pixels
 
 
-def verify_separator_screenshots(home, chat):
-    def endpoints(path):
-        width, pixels = screenshot_pixels(path)
-        result = []
-        for top, bottom in ((79, 86), (125, 140)):
-            candidates = []
-            for y in range(top, bottom):
-                line = [x for x in range(285, 875)
-                        if pixels[(y - 2) * width + x] - pixels[y * width + x] >= 8]
-                if len(line) >= 450:
-                    candidates.append(line)
-            require(candidates, f"No list separator found in {path} between y={top} and y={bottom}")
-            line = max(candidates, key=len)
-            result.append((line[0], line[-1]))
-        return result
-
-    home_edges, chat_edges = endpoints(home), endpoints(chat)
-    require(all(abs(h - c) <= 1
-                for home_line, chat_line in zip(home_edges, chat_edges)
-                for h, c in zip(home_line, chat_line)),
-            f"Chat separator endpoints {chat_edges} differ from Home {home_edges}")
-    print(f"Chat separators match Home: {chat_edges}")
+def verify_chat_separator_screenshot(path, row, trailing_inset):
+    width, pixels = screenshot_pixels(path)
+    edge = round(row["x"] + row["width"])
+    expected_start = row["x"] + 102
+    expected_end = edge - trailing_inset
+    lines = []
+    for y in range(round(row["y"] + row["height"]) - 4, round(row["y"] + row["height"]) + 2):
+        dark = [x for x in range(round(row["x"]), min(edge, width))
+                if pixels[(y - 2) * width + x] - pixels[y * width + x] >= 8]
+        if dark:
+            lines.append(dark)
+    require(lines, "Expected a visible separator below the conversation row")
+    line = max(lines, key=len)
+    require(abs(line[0] - expected_start) <= 2 and abs(line[-1] - expected_end) <= 2,
+            f"Expected separator endpoints near ({expected_start}, {expected_end}), got ({line[0]}, {line[-1]})")
 
 
 def verify_soft_edge_screenshot(path, home=False):
@@ -809,6 +802,41 @@ class Journey:
         self.tap(self.wait("preview-portrait-detail", lambda entries: self.element(entries, "Back", "Button")))
         self.wait("preview-portrait-list", lambda entries: row_with_preview(entries, message))
 
+    def verify_chat_separators(self):
+        def tiled_row(entries):
+            self.element(entries, "Hide Sidebar", "Button")
+            return self.element(entries, conversation_name(2), "StaticText")
+
+        row = self.wait("tiled-separator-row", tiled_row)
+        screenshot = self.output / "tiled-chat-separators.png"
+        self.run("screenshot", "--output", str(screenshot))
+        verify_chat_separator_screenshot(screenshot, row, trailing_inset=0)
+
+        self.tap(self.wait("hide-sidebar-for-separator-test", lambda e: self.element(e, "Hide Sidebar", "Button")))
+
+        def list_only_row(entries):
+            self.element(entries, "Toggle sidebar", "Button")
+            row = self.element(entries, conversation_name(2), "StaticText")
+            require(abs(row["x"]) <= 1, "The conversation list must occupy the space left by the sidebar")
+            return row
+
+        row = self.wait("list-only-separator-row", list_only_row)
+        screenshot = self.output / "list-only-chat-separators.png"
+        self.run("screenshot", "--output", str(screenshot))
+        verify_chat_separator_screenshot(screenshot, row, trailing_inset=0)
+
+        first = self.wait("first-row-before-separator-test", lambda e: self.element(e, CHAT, "StaticText"))
+        self.tap(first)
+
+        def split_row(entries):
+            self.element(entries, CHAT, "Heading")
+            return self.element(entries, conversation_name(2), "StaticText")
+
+        row = self.wait("separator-row", split_row)
+        screenshot = self.output / "chat-separators.png"
+        self.run("screenshot", "--output", str(screenshot))
+        verify_chat_separator_screenshot(screenshot, row, trailing_inset=36)
+
     def verify_split_minimum_width(self):
         chat = conversation_name(5)
         sidebar_row = self.wait("native-sidebar", lambda entries: self.element(entries, "Chat", "StaticText"))
@@ -894,7 +922,7 @@ class Journey:
         self.tap(self.wait("portrait-chat-from-home", lambda entries: self.element(entries, "Chat", "RadioButton")))
         chat_first_row = self.wait("portrait-bottom-tab", bottom_tab)
         require(abs(home_first_row["width"] - chat_first_row["width"]) <= 2,
-                "Use the full list width for Chat separators when no conversation is selected")
+                "Use the full list width for Chat rows when no conversation is selected")
         chat_title = self.wait("portrait-chat-title", lambda entries: self.element(entries, "Conversations", "Heading"))
         home_center = home_title["x"] + home_title["width"] / 2
         list_center = home_first_row["x"] + home_first_row["width"] / 2
@@ -1188,13 +1216,12 @@ def main():
     parser.add_argument("--bubble-toolbar-screenshots", nargs="+", type=Path, help="Check the light-mode gap beside the toolbar")
     parser.add_argument("--detail-rotation-video", type=Path, help="Check for blank frames in an open conversation rotation")
     parser.add_argument("--detail-soft-edge-video", type=Path, help="Check the light-mode detail title during scrolling")
-    parser.add_argument("--separator-screenshots", nargs=2, type=Path, metavar=("HOME", "CHAT"),
-                        help="Compare landscape list separators with the tiled sidebar open")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
     mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
     mode.add_argument("--conversation-preview", action="store_true", help="Check the latest-message preview across layouts")
+    mode.add_argument("--chat-separators", action="store_true", help="Check Chat separator endpoints with or without the sidebar and in split detail")
     mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
@@ -1219,8 +1246,6 @@ def main():
         verify_detail_rotation_video(args.detail_rotation_video)
     if args.detail_soft_edge_video:
         verify_detail_soft_edge_video(args.detail_soft_edge_video)
-    if args.separator_screenshots:
-        verify_separator_screenshots(*args.separator_screenshots)
     if args.device:
         require(args.settle >= 0, "--settle must be non-negative")
         journey = Journey(args.device, args.output.resolve(), args.settle)
@@ -1238,6 +1263,8 @@ def main():
                 journey.verify_chat_rotation()
             elif args.conversation_preview:
                 journey.verify_conversation_preview()
+            elif args.chat_separators:
+                journey.verify_chat_separators()
             elif args.split_minimum_width:
                 journey.verify_split_minimum_width()
             elif args.portrait_quick_switch:
