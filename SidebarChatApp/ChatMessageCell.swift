@@ -71,6 +71,10 @@ final class ChatMessageCell: UICollectionViewCell {
         outgoingAlignment.constant = -inset
     }
 
+    func updateSizingFont(compatibleWith traits: UITraitCollection) {
+        messageLabel.font = .preferredFont(forTextStyle: .body, compatibleWith: traits)
+    }
+
     func setMaximumBubbleWidth(_ width: CGFloat) {
         finishAnimatedText()
         maximumWidth.constant = width

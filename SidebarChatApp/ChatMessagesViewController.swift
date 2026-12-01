@@ -1,7 +1,21 @@
 import UIKit
 import UIKitCorePrivate
 
-final class ChatMessagesViewController: UICollectionViewController {
+private final class ChatMessageLayout: UICollectionViewFlowLayout {
+    override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
+        newBounds.width != collectionView?.bounds.width || super.shouldInvalidateLayout(forBoundsChange: newBounds)
+    }
+
+    override func invalidationContext(forBoundsChange newBounds: CGRect) -> UICollectionViewLayoutInvalidationContext {
+        let context = super.invalidationContext(forBoundsChange: newBounds)
+        if newBounds.width != collectionView?.bounds.width {
+            (context as? UICollectionViewFlowLayoutInvalidationContext)?.invalidateFlowLayoutDelegateMetrics = true
+        }
+        return context
+    }
+}
+
+final class ChatMessagesViewController: UICollectionViewController, UICollectionViewDelegateFlowLayout {
     static let horizontalInset: CGFloat = 20
 
     enum ScrollPosition {
@@ -16,6 +30,7 @@ final class ChatMessagesViewController: UICollectionViewController {
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
+    private lazy var sizingCell = ChatMessageCell()
     private var bubbleDisplayLink: CADisplayLink?
     private var composerTrailingConstraint: NSLayoutConstraint?
     private let titleFade = ChatTitleFadeView()
@@ -74,21 +89,24 @@ final class ChatMessagesViewController: UICollectionViewController {
     }
 
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, ChatMessage> { [weak self] cell, _, message in
+        self?.configure(cell, for: message)
+    }
+
+    private func configure(_ cell: ChatMessageCell, for message: ChatMessage) {
         cell.configure(
             text: message.text,
             isOutgoing: message.isOutgoing,
-            action: message.opensMeetingPlace ? self?.onOpenMeetingPlace : nil
+            action: message.opensMeetingPlace ? onOpenMeetingPlace : nil
         )
+        cell.setMaximumBubbleWidth(maximumBubbleWidth)
+        cell.setTrailingBubbleInset(trailingBubbleInset)
     }
 
     init() {
-        let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: .estimated(48))
-        let item = NSCollectionLayoutItem(layoutSize: size)
-        let group = NSCollectionLayoutGroup.vertical(layoutSize: size, subitems: [item])
-        let section = NSCollectionLayoutSection(group: group)
-        section.interGroupSpacing = 8
-        section.contentInsets = .init(top: 16, leading: Self.horizontalInset, bottom: 16, trailing: 0)
-        super.init(collectionViewLayout: UICollectionViewCompositionalLayout(section: section))
+        let layout = ChatMessageLayout()
+        layout.minimumLineSpacing = 8
+        layout.sectionInset = .init(top: 16, left: Self.horizontalInset, bottom: 16, right: 0)
+        super.init(collectionViewLayout: layout)
     }
 
     func alignComposerTrailing(_ constraint: NSLayoutConstraint) {
@@ -105,6 +123,7 @@ final class ChatMessagesViewController: UICollectionViewController {
         for case let cell as ChatMessageCell in collectionView.visibleCells {
             cell.setTrailingBubbleInset(inset)
         }
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 
     private func bubbleWidthLimit(for paneWidth: CGFloat) -> CGFloat {
@@ -233,6 +252,9 @@ final class ChatMessagesViewController: UICollectionViewController {
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsSelection = false
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
+            self.collectionView.collectionViewLayout.invalidateLayout()
+        }
         _ = messageCell
     }
 
@@ -315,12 +337,28 @@ final class ChatMessagesViewController: UICollectionViewController {
         messages[messages.count - 1 - indexPath.item]
     }
 
+    func collectionView(
+        _ collectionView: UICollectionView, layout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath
+    ) -> CGSize {
+        // Measure before scrolling so the flipped content extent stays fixed as cells appear.
+        let width = max(1, collectionView.bounds.width - Self.horizontalInset)
+        traitCollection.performAsCurrent {
+            sizingCell.updateSizingFont(compatibleWith: traitCollection)
+            configure(sizingCell, for: message(at: indexPath))
+        }
+        let size = sizingCell.contentView.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        let scale = traitCollection.displayScale
+        return CGSize(width: width, height: ceil(size.height * scale) / scale)
+    }
+
     override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let message = message(at: indexPath)
         let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: message)
         cell.contentView.transform = Self.verticalFlip
-        cell.setMaximumBubbleWidth(maximumBubbleWidth)
-        cell.setTrailingBubbleInset(trailingBubbleInset)
         return cell
     }
 }

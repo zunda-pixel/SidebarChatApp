@@ -137,3 +137,20 @@ On the open iPhone Duo inner display in landscape-left with Home visible, record
 ### Conversation title fade color
 
 With the detail background temporarily set to green, open Sample Chat 7 on the iPhone Duo inner display in landscape-left. Tap Expand Conversation and capture `sim-use screenshot --device "$SIM_USE_DEVICE" --output detail-title-tint.png`. In the expanded screenshot the blank area around `400,30` pt must match the green background farther down the pane, while bubbles behind the title fade into that green. Retain the screenshot.
+
+## Continuous detail scrolling
+
+Open the iPhone Duo inner display in landscape-left. Open Chat and select Sample Chat 8. Wait until the most recent message is visible and keep the divider still. Use a settled split width between 280 and 400 pt.
+
+Start a 60 fps recording in another terminal with `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output detail-scroll.mp4`. Then drive the detail pane with the following batch and stop the recording with Control-C.
+
+```sh
+sim-use ios batch --device "$SIM_USE_DEVICE" \
+  --step 'swipe 650,190 650,540 --duration 0.75' \
+  --step 'sleep 0.45' \
+  --step 'swipe 650,190 650,540 --duration 0.75' \
+  --step 'sleep 0.45' \
+  --step 'swipe 650,540 650,190 --duration 0.75'
+```
+
+Review consecutive frames as older messages first appear and as the scroll direction reverses. Pass if visible bubbles move together with the gesture, retain their spacing as new bubbles enter, and the title and composer remain stationary. Normal overscroll at the ends is expected. Keep the recording showing both directions.
