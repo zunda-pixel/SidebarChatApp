@@ -39,7 +39,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }()
     private lazy var trashItem: UIBarButtonItem = {
         let item = UIBarButtonItem(
-            image: UIImage(systemName: "trash"),
+            systemItem: .trash,
             primaryAction: UIAction { [weak self] _ in
                 self?.confirmDeletion()
             }
@@ -106,24 +106,26 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     func installSelectionControls(in host: UIViewController) {
         selectionHost = host
         host.definesPresentationContext = true
-        host.navigationItem.setRightBarButton(selectItem, animated: false)
         host.navigationItem.preferredSearchBarPlacement = searchAtTop ? .stacked : .integrated
         host.navigationItem.hidesSearchBarWhenScrolling = false
-        updateSearchPlacement(animated: false)
+        updateNavigationItems(animated: false)
     }
 
-    private func updateSearchPlacement(animated: Bool) {
+    private func updateNavigationItems(animated: Bool) {
         guard let host = selectionHost else { return }
         let item = host.navigationItem
         item.searchBarPlacementAllowsToolbarIntegration = !searchAtTop && !selectingConversations
         item.searchController = selectingConversations ? nil : searchController
         if !selectingConversations { searchController.searchBar.text = searchText }
-        guard !searchAtTop else { return }
-        host.setToolbarItems(
-            selectingConversations ? [.flexibleSpace(), trashItem] : [item.searchBarPlacementBarButtonItem],
-            animated: animated
-        )
-        host.navigationController?.setToolbarHidden(false, animated: animated)
+        item.setRightBarButtonItems(selectingConversations ? [doneItem] : [selectItem], animated: animated)
+        var toolbarItems: [UIBarButtonItem] = []
+        if selectingConversations {
+            toolbarItems = [.flexibleSpace(), trashItem]
+        } else if !searchAtTop {
+            toolbarItems = [item.searchBarPlacementBarButtonItem]
+        }
+        host.setToolbarItems(toolbarItems, animated: animated)
+        host.navigationController?.setToolbarHidden(toolbarItems.isEmpty, animated: animated)
     }
 
     private func setSelectingConversations(_ selecting: Bool) {
@@ -136,9 +138,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
         collectionView.isEditing = selecting
         if selecting { searchController.isActive = false }
-        updateSearchPlacement(animated: true)
-        let items = selecting ? (searchAtTop ? [doneItem, trashItem] : [doneItem]) : [selectItem]
-        selectionHost?.navigationItem.setRightBarButtonItems(items, animated: true)
+        updateNavigationItems(animated: true)
         updateTrashItem()
         for row in collectionView.indexPathsForVisibleItems {
             if let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell {

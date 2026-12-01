@@ -842,8 +842,8 @@ class Journey:
                     "Hide search during conversation selection")
             require(before_selection["y"] - row["y"] >= 40,
                     "Remove the space reserved for the hidden search bar")
-            require(abs(trash["y"] - done["y"]) <= 2,
-                    "Place the trash action beside Done in the tab layout's navigation bar")
+            require(trash["y"] > 700 and done["y"] < 100,
+                    "Place trash in the bottom toolbar and Done in the navigation bar")
             return done
 
         self.tap(self.wait("portrait-navigation-trash", portrait_trash))
