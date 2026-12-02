@@ -22,7 +22,8 @@ enum AnimationTestingSupport {
         guard let tabs = window.rootViewController as? UITabBarController else { return }
         tabs.selectedTab = tabs.tabs.first { $0.identifier == "chat" }
         // Let the launch and tab change settle before the scenario starts.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
             guard let chatTab = tabs.selectedViewController as? ChatTabViewController else { return }
             run(scenario, chatTab: chatTab, window: window, folder: folder, performance: performance)
         }
@@ -391,19 +392,25 @@ enum ExperimentalDefects {
         switch active {
         case "message-jump":
             // Shift the message layers 24 pt down for 50 ms in the middle of the slide.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            Task {
+                try? await Task.sleep(for: .seconds(0.12))
                 messages.view.layer.sublayerTransform = CATransform3DMakeTranslation(0, 24, 0)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    messages.view.layer.sublayerTransform = CATransform3DIdentity
-                }
+                try? await Task.sleep(for: .seconds(0.05))
+                messages.view.layer.sublayerTransform = CATransform3DIdentity
             }
         case "main-thread-delay":
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                Thread.sleep(forTimeInterval: 0.12)
+            Task {
+                try? await Task.sleep(for: .seconds(0.1))
+                blockMainThread(for: 0.12)
             }
         default:
             break
         }
+    }
+
+    /// Blocks the main thread on purpose, outside any asynchronous context.
+    private static func blockMainThread(for seconds: TimeInterval) {
+        Thread.sleep(forTimeInterval: seconds)
     }
 
     static func didFinishOpening(messages: ChatMessagesViewController, reselect: () -> Void) {
