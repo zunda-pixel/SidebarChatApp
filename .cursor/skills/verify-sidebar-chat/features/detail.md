@@ -65,6 +65,24 @@ On the inner iPhone Duo display in landscape-left, use light appearance and defa
 
 Use light appearance, default text size and Slow Animations on the inner iPhone Duo display in landscape-left. Close the sidebar, select Avery Brooks and wait until all six messages are visible. Record with `sim-use record-video --fps 60 --scale 1`. Tap the size button at `903,148`, wait six seconds, tap the same point to restore and wait six seconds before stopping. Run `python3 -B tests/verify_message_resize_video.py resize.mp4` on the raw capture. Long messages and their backgrounds should widen progressively during expansion, with the text reflowing before the pane settles. During restoration, the backgrounds should contract progressively and the text should reflow while the pane is still moving. Keep the recording and note the first failing timestamp if the check reports clipping.
 
+### Title settle after opening
+
+Use the inner iPhone Duo display in landscape-left with light appearance and default text size. Launch the app, select the Chat tab and leave the sidebar closed so the conversation list fills the width. Record one selection from the full-width list and keep at least two seconds of the settled split view.
+
+```sh
+output="$(mktemp -d /tmp/sidebar-title-settle.XXXXXX)"
+sim-use record-video --fps 60 --scale 0.5 --output "$output/settle.mp4" &
+recording=$!
+sleep 1.5
+sim-use tap --label 'Avery Brooks'
+sleep 3
+kill -INT "$recording"
+wait "$recording"
+python3 tests/verify_selection_video.py --settle "$output/settle.mp4"
+```
+
+The check requires FFmpeg. It takes the title position from the last frame and follows every frame that shows the whole title near that position. The title must not pass its settled position by more than 3 px and must not leave it after arriving. Before the fix, the title passed its settled position by about 11 px and drifted back over about a quarter of a second after the panes stopped. Review the frames after the panes stop and keep the recording and the reported timestamps.
+
 ### Selection slide regression
 
 Use a light-mode iPhone Duo simulator with the inner display open in landscape-left, default text size and Slow Animations enabled. Scroll to the top and open the sidebar with no conversation selected. The fifth row must be visible. Record this single selection and keep the settled result at the end.

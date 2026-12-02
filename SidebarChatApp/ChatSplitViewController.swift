@@ -25,6 +25,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private weak var titleAlignmentControl: UIView?
     private var alignsOutgoingTitle = false
     private var titleAlignmentTransform = CATransform3DIdentity
+    private var titleAlignmentSample: (paneX: CGFloat, titleX: CGFloat)?
+    private var titleAlignmentFinishing: (since: CFTimeInterval, settledFrames: Int)?
     private var detailIsExpanded = false
     private var detailSizeTransition: UUID?
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
@@ -426,13 +428,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             self.view.layoutIfNeeded()
             self.detailNavigation?.layoutTitle()
         } completion: { [weak self] _ in
-            self?.stopTitleAlignment()
+            self?.finishTitleAlignment()
             self?.updateScrollIndicator()
         }
     }
 
     private func startTitleAlignment(outgoing: Bool = false) {
         alignsOutgoingTitle = outgoing
+        // A new transition takes over a correction that was waiting for the title to settle.
+        titleAlignmentFinishing = nil
         guard titleAlignmentLink == nil else { return }
         let link = CADisplayLink(target: self, selector: #selector(correctNativeTitle(_:)))
         titleAlignmentLink = link
@@ -440,7 +444,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         link.add(to: .main, forMode: .common)
     }
 
+    /// UIKit's own title animation can outlast the panes. Keep correcting until it settles,
+    /// so the title does not fall back to an intermediate position when the panes stop.
+    private func finishTitleAlignment() {
+        guard titleAlignmentLink != nil else { return }
+        titleAlignmentFinishing = (CACurrentMediaTime(), 0)
+    }
+
     private func stopTitleAlignment() {
+        titleAlignmentSample = nil
+        titleAlignmentFinishing = nil
         titleAlignmentLink?.invalidate()
         titleAlignmentLink = nil
         if let control = titleAlignmentControl {
@@ -467,6 +480,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
               let windowLayer = window.layer.presentation() else { return }
         let titleX = titleLayer.convert(titleLayer.bounds.origin, to: windowLayer).x
         let paneX = paneLayer.convert(CGPoint(x: paneLayer.bounds.maxX, y: paneLayer.bounds.minY), to: windowLayer).x
+        if let finishing = titleAlignmentFinishing, let previous = titleAlignmentSample {
+            let settled = abs(paneX - previous.paneX) < 0.25 && abs(titleX - previous.titleX) < 0.25
+            let settledFrames = settled ? finishing.settledFrames + 1 : 0
+            titleAlignmentFinishing = (finishing.since, settledFrames)
+            if settledFrames >= 3 || CACurrentMediaTime() - finishing.since > 1 {
+                stopTitleAlignment()
+                updateScrollIndicator()
+                return
+            }
+        }
+        titleAlignmentSample = (paneX, titleX)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         control.layer.sublayerTransform = CATransform3DTranslate(titleAlignmentTransform, paneX + 20 - titleX, 0, 0)
