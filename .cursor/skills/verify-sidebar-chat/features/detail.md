@@ -148,6 +148,21 @@ python3 tests/verify.py --device "$SIM_USE_DEVICE" --scrolled-reselection --reco
 
 The second tap must reopen Sam Rivera, not the row above it. Review the recording: the highlighted row must stay below the navigation bar.
 
+### Reversal with Select and the incoming title
+
+Use the inner display in landscape-left with light appearance and default text size. Start from the Chat list at the top with the sidebar closed and nothing selected. Drag the list slowly from `200,340` to `200,170` over three seconds so Jamie Chen sits under the navigation bar, then select Jordan Park at `150,225` and let it settle. Record at 60 fps, deselect Jordan Park and tap Sam Rivera while the tiled sidebar opens. Repeat with waits of 0.15, 0.35 and 0.5 seconds between the taps.
+
+```sh
+sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --scale 0.5 --output reversal.mp4 &
+sleep 1.5
+sim-use ios batch --device "$SIM_USE_DEVICE" --step 'tap --point 200,225' --step 'sleep 0.35' --step 'tap --point 200,140'
+sleep 3
+kill -INT %1
+python3 tests/verify_selection_video.py --reversal reversal.mp4
+```
+
+The outgoing title is longer than the incoming one, so the check treats any narrower title as covered. Select must keep its whole label and must not jump more than 12 pt in one frame. Before the fix, early reversals clipped Select at the column edge. Review the frames after the reversal starts: the selected row and Select must stay whole and the title must start right of the list.
+
 ## Gotchas
 
 Verify in the recording that incoming and outgoing message bubbles are visibly inside the detail pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.
