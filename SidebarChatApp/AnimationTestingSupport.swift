@@ -146,7 +146,7 @@ enum AnimationScenario: String, CaseIterable {
     var performanceSuite: CheckSuite {
         let device = Requirements(device: .physical, slowAnimations: .disabled, runKind: .performance)
         var instruments = device
-        instruments.precondition = EventSequence([.init("instruments.imported")])
+        instruments.precondition = EventSequence([.init(InstrumentsImport.marker)])
         let open = TimeWindow(from: .event("transition.open", .begin), to: .event("transition.open", .end))
         return CheckSuite(id: rawValue + "-performance", checks: [
             Check("open-duration", requirements: device, .intervalDuration(IntervalDuration(
@@ -163,7 +163,7 @@ enum AnimationScenario: String, CaseIterable {
                 name: "instruments.hitches", window: open, maximumTotalDuration: AnimationThresholds.hitchTimeDuringOpen
             ))),
             Check("hangs-during-open", requirements: instruments, .eventBudget(EventBudget(
-                name: "instruments.potential-hangs", window: open, maximumCount: 0
+                name: "instruments.potential-hangs", window: open, maximumTotalDuration: AnimationThresholds.hangTimeDuringOpen
             ))),
         ])
     }
@@ -364,6 +364,10 @@ enum AnimationThresholds {
     static let leadingSampleDelay = 0.1
     /// Total hitch time Instruments may report inside the open on device.
     static let hitchTimeDuringOpen = 0.0
+    /// Hang time inside the open on device. The selection hang starts about 45 ms before the
+    /// open and overlaps its first 30–33 ms in normal runs; the main-thread-delay defect adds a
+    /// 121 ms hang, for 152–156 ms in total.
+    static let hangTimeDuringOpen = 0.08
 }
 
 #if ANIMATION_TESTING_DEFECTS
