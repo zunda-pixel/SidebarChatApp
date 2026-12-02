@@ -227,9 +227,11 @@ enum AnimationScenario: String, CaseIterable {
                     at: .traceEnd,
                     state: [
                         "listSelection": "none", "detailConversation": "none", "conversationSelected": "false",
-                        "pendingConversation": "none", "sidebar": "visible",
+                        "pendingConversation": "none", "sidebar": "visible", "detailTitle": "none",
                     ],
-                    elements: [ElementExpectation(id: "title.detail", visible: false), ElementExpectation(id: "list", visible: true)],
+                    // A title that cannot be found is not evidence that it is gone, so the
+                    // closed title is judged from app state above.
+                    elements: [ElementExpectation(id: "list", visible: true)],
                     stableFor: 0.8
                 ))),
                 Check("no-work-after-close", .quiescence(Quiescence(
