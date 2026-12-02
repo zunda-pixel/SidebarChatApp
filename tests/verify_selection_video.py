@@ -186,6 +186,39 @@ def verify(path, row=None, interrupted=False):
     print(f"Selection slide passed ({title_checks} title, {divider_checks} divider and {message_checks} message frames).")
 
 
+def verify_title_settle(path):
+    # Open a conversation from the full-width list. The detail title must arrive at its
+    # settled position without passing it and drifting back once the panes stop.
+    positions = []
+    final = None
+    for index, frame in enumerate(frames(path)):
+        # Right of the settled Select button and left of the clock.
+        bounds = ink_bounds(frame, round(WIDTH * 0.42), CONTENT_RIGHT, 27, 50, 170)
+        positions.append(bounds)
+        final = bounds
+    if not final or final[0] > WIDTH // 2:
+        raise ValueError("End with the opened conversation's title settled in split view.")
+    width = final[1] - final[0]
+    # Frames that show the whole title by itself, from its first arrival near the end position.
+    arrived = [(index, bounds[0]) for index, bounds in enumerate(positions)
+               if bounds and abs((bounds[1] - bounds[0]) - width) <= 3 and bounds[0] < final[0] + 40]
+    if len(arrived) < FPS // 2:
+        raise ValueError("Record from the full-width list through at least half a second after the open.")
+    errors = []
+    reached = False
+    for index, x in arrived:
+        timestamp = f"{index / FPS:.2f}s"
+        if x < final[0] - 3:
+            errors.append(f"{timestamp}: the title passes its settled position by {final[0] - x} px")
+        if abs(x - final[0]) <= 3:
+            reached = True
+        elif reached:
+            errors.append(f"{timestamp}: the title leaves its settled position after arriving")
+    if errors:
+        raise ValueError("\n".join(errors))
+    print(f"Title settle passed ({len(arrived)} frames at the settled title width).")
+
+
 def verify_deselection(path):
     visible = []
     cleared_frames = 0
@@ -251,6 +284,8 @@ if __name__ == "__main__":
     parser.add_argument("video", help="MP4 recording from before the tap through the settled state")
     parser.add_argument("--deselection", action="store_true", help="check the outgoing detail title")
     parser.add_argument("--select-button", action="store_true", help="check Select during tiled sidebar opening")
+    parser.add_argument("--settle", action="store_true",
+                        help="check that the title settles without overshoot when opening from the full-width list")
     parser.add_argument("--row", type=int, choices=range(1, 11), metavar="1–10",
                         help="selected row to track in the opening recording")
     parser.add_argument("--interrupted", action="store_true", help="require the tiled sidebar to reverse in flight")
@@ -258,6 +293,8 @@ if __name__ == "__main__":
     try:
         if args.select_button:
             verify_select_button(args.video)
+        elif args.settle:
+            verify_title_settle(args.video)
         elif args.deselection:
             verify_deselection(args.video)
         else:
