@@ -96,7 +96,7 @@ measurements with no repeats; title motion after the open 9.1–10.2 pt.
 | `title-lag` | 5 of 5 | `title-within-baseline-envelope` (up to 108 pt from the divider) |
 | `message-jump` | 5 of 5 | `messages-no-vertical-jump` (24 pt steps) |
 | `duplicate-sizing` | 5 of 5 | `sizing-no-repeats` (28 repeated inputs) |
-| `main-thread-delay` | 5 of 5 | `main-thread-during-open` (about 150 ms interval); the geometry checks report inconclusive because the stall left 125–153 ms unsampled |
+| `main-thread-delay` | 5 of 5 | `main-thread-during-open` (about 150 ms interval). The stall leaves 125–153 ms unsampled; geometry checks fail when the sampled frames already break their limits (the title envelope in 3 of 5 runs) and are otherwise inconclusive |
 | `stale-completion` | 5 of 5 | `closed-state` (conversation reselected after closing) |
 
 Re-run on 2026-12-02 after geometry checks started treating unsampled intervals as missing
