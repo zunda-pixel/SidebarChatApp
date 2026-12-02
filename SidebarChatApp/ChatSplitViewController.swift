@@ -28,6 +28,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var titleAlignmentSample: (paneX: CGFloat, titleX: CGFloat)?
     private var titleAlignmentFinishing: (since: CFTimeInterval, settledFrames: Int)?
     private var detailIsExpanded = false
+    private lazy var messagesMinimumWidth = messages.view.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
     private var detailSizeTransition: UUID?
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
@@ -214,6 +215,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let transition = UUID()
         sidebarTransition = transition
         updateScrollIndicator()
+        // While the sidebar hides, UIKit can briefly apply a wider leading safe-area inset to the
+        // detail. Keep the messages at their settled width so the flipped list is not resized
+        // inside the animation, which would shift its scroll position and edge effect.
+        messagesMinimumWidth.isActive = false
+        if sidebar.isHidden, detailConversationID != nil {
+            messages.view.layoutIfNeeded()
+            messagesMinimumWidth.constant = messages.view.bounds.width
+            messagesMinimumWidth.isActive = true
+        }
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
             if sidebar.isHidden {
@@ -230,6 +240,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         animator.addCompletion { [weak self] in
             guard let self, sidebarTransition == transition else { return }
             sidebarTransition = nil
+            messagesMinimumWidth.isActive = false
             if sidebar.isHidden {
                 showPendingConversation()
                 sidebar.preferredLayout = conversationIsSelected ? .overlap : .tile
@@ -608,6 +619,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     func restoreConversation(_ id: Conversation.ID?, scrollPosition: ChatMessagesViewController.ScrollPosition? = nil) {
         loadViewIfNeeded()
         sidebarTransition = nil
+        messagesMinimumWidth.isActive = false
         pendingConversation = nil
         clearConversation()
         hideDetail()
@@ -656,6 +668,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         self.navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
     }
 
+    /// Yields to `messagesMinimumWidth` during sidebar transitions.
+    private func messagesLeading(to content: UILayoutGuide) -> NSLayoutConstraint {
+        let leading = messages.view.leadingAnchor.constraint(equalTo: content.leadingAnchor)
+        leading.priority = .required - 1
+        return leading
+    }
+
     private func configureDetail() {
         messages.onOpenMeetingPlace = { [weak self] in self?.openMeetingPlace() }
         detail.navigationItem.backButtonDisplayMode = .minimal
@@ -667,7 +686,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detail.view.addSubview(messages.view)
         let content = detail.view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            messages.view.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            messagesLeading(to: content),
             messages.view.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             messages.view.topAnchor.constraint(equalTo: detail.view.topAnchor)
         ])

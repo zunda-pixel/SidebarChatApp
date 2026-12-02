@@ -10,11 +10,11 @@ FPS = 30
 CONTENT_RIGHT = round(WIDTH * 867 / 951)
 
 
-def frames(path):
+def frames(path, fps=FPS):
     # Rotate raw sim-use captures and preserve recordings already oriented as landscape.
     command = [
         "ffmpeg", "-v", "error", "-i", path, "-vf",
-        f"transpose=clock:passthrough=landscape,scale={WIDTH}:{HEIGHT},fps={FPS}",
+        f"transpose=clock:passthrough=landscape,scale={WIDTH}:{HEIGHT},fps={fps}",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
     ]
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
@@ -219,6 +219,43 @@ def verify_title_settle(path):
     print(f"Title settle passed ({len(arrived)} frames at the settled title width).")
 
 
+def verify_sidebar_entry(path):
+    # Open a conversation while the tiled sidebar is visible. As the detail enters under the
+    # vertical toolbar, each incoming bubble must appear once. A second copy of the bubble,
+    # drawn offset vertically, shows up as a gray run taller than one bubble.
+    def gray(frame, x, y):
+        index = (y * WIDTH + x) * 3
+        red, green, blue = frame[index:index + 3]
+        return 205 <= red <= 240 and abs(red - green) < 6 and abs(green - blue) < 8
+
+    # Left of the toolbar buttons, from below the status bar to the third message row.
+    columns = range(round(WIDTH * 870 / 951), round(WIDTH * 906 / 951), 2)
+    rows = range(round(HEIGHT * 45 / 669), round(HEIGHT * 200 / 669))
+    bubble_height = round(HEIGHT * 38 / 669)
+    limit = round(HEIGHT * 50 / 669)
+    # The copy lasts only a few frames, so keep every frame of a 60 fps recording.
+    fps = 60
+    seen = 0
+    errors = []
+    for index, frame in enumerate(frames(path, fps)):
+        tallest = 0
+        for x in columns:
+            run = 0
+            for y in rows:
+                run = run + 1 if gray(frame, x, y) else 0
+                tallest = max(tallest, run)
+        if tallest >= bubble_height - 4:
+            seen += 1
+        if tallest > limit:
+            errors.append(f"{index / fps:.2f}s: a bubble is drawn twice ({tallest} px of bubble fill)")
+    if errors:
+        raise ValueError("\n".join(errors))
+    # The pane crosses the toolbar in a few frames.
+    if seen < 2:
+        raise ValueError("Record the detail entering with the tiled sidebar visible and keep the settled view.")
+    print(f"Sidebar entry passed ({seen} frames with an incoming bubble under the toolbar).")
+
+
 def verify_deselection(path):
     visible = []
     cleared_frames = 0
@@ -284,6 +321,8 @@ if __name__ == "__main__":
     parser.add_argument("video", help="MP4 recording from before the tap through the settled state")
     parser.add_argument("--deselection", action="store_true", help="check the outgoing detail title")
     parser.add_argument("--select-button", action="store_true", help="check Select during tiled sidebar opening")
+    parser.add_argument("--sidebar-entry", action="store_true",
+                        help="check that bubbles are not drawn twice when opening with the tiled sidebar visible")
     parser.add_argument("--settle", action="store_true",
                         help="check that the title settles without overshoot when opening from the full-width list")
     parser.add_argument("--row", type=int, choices=range(1, 11), metavar="1–10",
@@ -295,6 +334,8 @@ if __name__ == "__main__":
             verify_select_button(args.video)
         elif args.settle:
             verify_title_settle(args.video)
+        elif args.sidebar_entry:
+            verify_sidebar_entry(args.video)
         elif args.deselection:
             verify_deselection(args.video)
         else:
