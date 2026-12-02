@@ -154,8 +154,10 @@ What the device recordings showed:
   unresponsive main thread rather than as dropped frames.
 - Every run, with or without defects, had a “Potential Interaction Delay” of 73–80 ms starting
   about 45 ms before the open begins: the selection work. The probe's optional
-  `main-thread-during-selection` check reported 72–79 ms callback intervals in 8 of 20
-  functional runs, the same work seen from inside the app.
+  `main-thread-during-selection` check reports 72.5–79 ms callback intervals in 10 of 20
+  functional runs, the same work seen from inside the app. Two of those stalls appear only
+  as recorded callback gaps whose first callback was not stored as a sample; the check has
+  counted them since the library began reading recorded gaps.
 - Budget windows count work that overlaps them, so that hang contributes 30–33 ms to
   `hangs-during-open`. `hangTimeDuringOpen` is 80 ms: above those normal runs and below the
   152–156 ms that the `main-thread-delay` runs total. These numbers come from re-importing the
