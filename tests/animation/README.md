@@ -137,7 +137,7 @@ display-link callbacks are not displayed frames.
 | --- | --- | --- |
 | Performance, events only, after 3 warm-up runs | 20 | 20 pass. Open 331–353 ms (median 348 ms); longest callback interval inside the open 17–29 ms; 28 measurements, 10–15 ms total |
 | Functional, geometry sampling | 20 | 20 pass for required checks. Title minus divider −8.8 to +38.6 pt, within the simulator-derived envelope by about 5 pt |
-| Performance with Animation Hitches, after 1 warm-up run | 5 | 5 pass. No hitches or hangs inside the open |
+| Performance with Animation Hitches, after 1 warm-up run | 5 | 5 pass. No hitches inside the open; the selection hang overlaps its first 30–33 ms |
 | Same with `main-thread-delay` (Release build with defects) | 5 | 5 detected by `main-thread-during-open` and `hangs-during-open` |
 
 The Animation Hitches runs use `run.py --physical --xctrace --performance`. The script records
@@ -156,6 +156,10 @@ What the device recordings showed:
   about 45 ms before the open begins: the selection work. The probe's optional
   `main-thread-during-selection` check reported 72–79 ms callback intervals in 8 of 20
   functional runs, the same work seen from inside the app.
+- Budget windows count work that overlaps them, so that hang contributes 30–33 ms to
+  `hangs-during-open`. `hangTimeDuringOpen` is 80 ms: above those normal runs and below the
+  152–156 ms that the `main-thread-delay` runs total. These numbers come from re-importing the
+  saved recordings above with the current library.
 - Hitches of 16.7–50 ms occurred 1.6–2.2 s before the open, during launch and the tab change.
   They are outside the checked window.
 - `hitchTimeDuringOpen` is 0 because no normal run had a hitch inside the open (5 runs). That
