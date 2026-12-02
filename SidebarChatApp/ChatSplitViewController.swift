@@ -197,7 +197,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         guard sidebarTransition != nil, let sidebar = tabBarController?.sidebar,
               sidebar.preferredLayout == .tile else { return nil }
 
-        let listLayer = list.view.layer.presentation() ?? list.view.layer
+        // The controller's view wraps the collection view. Convert into the collection view,
+        // whose bounds origin carries the scroll offset.
+        let listLayer = list.collectionView.layer.presentation() ?? list.collectionView.layer
         let windowLayer = window.layer.presentation() ?? window.layer
         let location = listLayer.convert(point, from: windowLayer)
         guard listLayer.bounds.contains(location), let row = list.collectionView.indexPathForItem(at: location),

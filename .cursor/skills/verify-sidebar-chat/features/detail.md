@@ -138,6 +138,16 @@ python3 tests/verify_selection_video.py --interrupted --row 7 reversal.mp4
 
 Keep recording for two seconds after the batch. Use the final heading to determine the selected row and substitute its number in the check. The tiled sidebar must reverse before reaching its fully open width, and the full title must be visible as soon as it fits left of the clock. Keep the complete recording and the timestamps of any clipped frames.
 
+### Reselection in a scrolled list
+
+Start from the landscape Chat list with nothing selected and the list at the top. The check selects Sam Rivera, scrolls Jamie Chen under the navigation bar, then taps Sam Rivera twice in one batch: once to deselect it and again 0.15 seconds later while the tiled sidebar opens.
+
+```sh
+python3 tests/verify.py --device "$SIM_USE_DEVICE" --scrolled-reselection --record
+```
+
+The second tap must reopen Sam Rivera, not the row above it. Review the recording: the highlighted row must stay below the navigation bar.
+
 ## Gotchas
 
 Verify in the recording that incoming and outgoing message bubbles are visibly inside the detail pane. If the detail appears to enlarge during selection or the title disappears early during deselection, record the failing frame and its timestamp.

@@ -1209,6 +1209,46 @@ class Journey:
         self.wait("home-added-item-list", lambda entries: self.element(entries, "Item 23", "StaticText"))
 
 
+    def verify_scrolled_reselection(self):
+        # Start from the landscape Chat list with nothing selected and the list at the top.
+        # Select a row, scroll the row above it under the navigation bar, then tap the
+        # selected row twice: once to deselect, and again while the tiled sidebar opens.
+        target = conversation_name(3)
+        above = conversation_name(2)
+        self.tap(self.wait("reselect-row", lambda entries: self.element(entries, target, "StaticText")))
+        self.wait("reselect-opened", lambda entries: self.element(entries, target, "Heading"))
+        time.sleep(1.5)
+        row = self.wait("reselect-before-scroll", lambda entries: self.element(entries, target, "StaticText"))
+        x = row["x"] + row["width"] / 2
+        # A slow drag scrolls by its length without momentum.
+        self.run("swipe", f"{x},{row['y'] + 240}", f"{x},{row['y'] + 70}", "--duration", "3")
+        time.sleep(1)
+
+        def scrolled(entries):
+            row = self.element(entries, target, "StaticText")
+            previous = self.element(entries, above, "StaticText")
+            header = self.element(entries, "Conversations", "Heading")
+            bar_bottom = header["y"] + header["height"] + 20
+            require(previous["y"] < bar_bottom < row["y"] + row["height"] / 2,
+                    f"Scroll {above} under the navigation bar while {target} stays visible")
+            return row
+
+        row = self.wait("reselect-scrolled", scrolled)
+        point = f"{row['x'] + row['width'] / 2},{row['y'] + row['height'] / 2}"
+        self.run("ios", "batch", "--step", f"tap --point {point}", "--step", "sleep 0.15",
+                 "--step", f"tap --point {point}")
+        time.sleep(2)
+
+        def reselected(entries):
+            headings = [entry.get("label") for entry in entries
+                        if entry["role"] == "Heading" and entry.get("label") in CONVERSATION_NAMES]
+            require(headings == [target],
+                    f"Tapping {target} during deselection must reopen it (detail headings: {headings})")
+            self.element(entries, "Expand Conversation", "Button")
+
+        self.wait("reselected", reselected)
+        print(f"Scrolled reselection passed: {target} reopened.")
+
     def verify_chat_sidebar_titles(self, native_overlay=False):
         def closed_layout(entries, selected=True, expanded=False):
             leading_title = self.element(entries, CHAT if expanded else "Conversations", "Heading")
@@ -1364,6 +1404,8 @@ def main():
     mode.add_argument("--checkmark-drag", action="store_true", help="Check one-finger selection across checkmarks")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
+    mode.add_argument("--scrolled-reselection", action="store_true",
+                      help="Reselect a scrolled conversation while the tiled sidebar opens")
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
     args = parser.parse_args()
     source_rules(args.source_root)
@@ -1420,6 +1462,8 @@ def main():
                 journey.verify_detail_push()
             elif args.rows_only:
                 journey.verify_scrolled_rows()
+            elif args.scrolled_reselection:
+                journey.verify_scrolled_reselection()
             else:
                 journey.exercise(native_overlay=args.native_overlay)
         finally:
