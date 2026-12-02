@@ -37,6 +37,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private let selectTrailingMargin: CGFloat = 20
     private let listFraction: CGFloat = 0.42
     private let sidebarWidth: CGFloat = 280
+    /// UIKit moves the tiled sidebar with a critically damped spring of stiffness 341,
+    /// which is a 0.34 s perceptual duration.
+    private let sidebarSpringDuration: TimeInterval = 0.34
     private var hingePosition: CGFloat?
     private lazy var detailSizeButton = UIBarButtonItem(
         image: nil,
@@ -403,10 +406,14 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         guard let conversation = messageSession.conversation(withID: id) else { return }
         if let sidebar = tabBarController?.sidebar,
            sidebarTransition != nil, !sidebar.isHidden, sidebar.preferredLayout == .tile {
-            // Resolve the list-only geometry before UIKit reverses the sidebar.
+            // Resolve the list-only geometry before UIKit reverses the sidebar. Dropping the
+            // outgoing inset narrows the column but not the list. Animate it with UIKit's
+            // sidebar spring so the list stays inside its column instead of being clipped.
             detailConversationID = nil
-            updateColumnGeometry()
-            view.layoutIfNeeded()
+            UIView.animate(springDuration: sidebarSpringDuration, bounce: 0) {
+                self.updateColumnGeometry()
+                self.view.layoutIfNeeded()
+            }
         }
         let isNewConversation = detailConversationID != id
         detailConversationID = id
@@ -489,10 +496,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         guard let control = titleAlignmentControl,
               let titleLayer = control.layer.presentation(),
-              let paneLayer = (alignsOutgoingTitle ? listColumn.view : list.view).layer.presentation(),
+              let columnLayer = listColumn.view.layer.presentation(),
+              let listLayer = list.view.layer.presentation(),
               let windowLayer = window.layer.presentation() else { return }
         let titleX = titleLayer.convert(titleLayer.bounds.origin, to: windowLayer).x
-        let paneX = paneLayer.convert(CGPoint(x: paneLayer.bounds.maxX, y: paneLayer.bounds.minY), to: windowLayer).x
+        func trailing(_ layer: CALayer) -> CGFloat {
+            layer.convert(CGPoint(x: layer.bounds.maxX, y: layer.bounds.minY), to: windowLayer).x
+        }
+        // The list column covers the detail. When a reversal leaves the column wider than the
+        // list, start the incoming title after the column so the column does not cover it.
+        let paneX = alignsOutgoingTitle ? trailing(columnLayer) : max(trailing(listLayer), trailing(columnLayer))
         if let finishing = titleAlignmentFinishing, let previous = titleAlignmentSample {
             let settled = abs(paneX - previous.paneX) < 0.25 && abs(titleX - previous.titleX) < 0.25
             let settledFrames = settled ? finishing.settledFrames + 1 : 0

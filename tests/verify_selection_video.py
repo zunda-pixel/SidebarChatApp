@@ -75,21 +75,22 @@ def divider_x(frame, edge):
     return x if contrast(x) >= 57 else None
 
 
-def select_positions(path):
-    # Match the settled Select label against each frame, independently of the glass fill.
+def header_ink_rows(path, fps=FPS):
+    # One bitmask of dark header pixels per line, for every frame.
     rows = []
-    for frame in frames(path):
+    last = None
+    for frame in frames(path, fps):
         frame_rows = []
         for y in range(31, 46):
             pixels = frame[y * WIDTH * 3:(y + 1) * WIDTH * 3]
             frame_rows.append(sum(1 << x for x in range(WIDTH) if max(pixels[x * 3:x * 3 + 3]) < 130))
         rows.append(frame_rows)
-    if not rows:
-        raise ValueError("Record the tiled sidebar opening at 60 fps.")
-    settled = ink_bounds(frame, CONTENT_RIGHT - 85, CONTENT_RIGHT - 8, 31, 46, 130)
-    if not settled:
-        raise ValueError("End with Select visible and the tiled sidebar open.")
-    left, right, _, _ = settled
+        last = frame
+    return rows, last
+
+
+def template_positions(rows, left, right):
+    # Find the last frame's ink between `left` and `right` in each frame.
     width = right - left + 1
     mask = (1 << width) - 1
     template = [(row >> left) & mask for row in rows[-1]]
@@ -102,6 +103,23 @@ def select_positions(path):
         )
         positions.append((x, x + width - 1) if difference <= max_difference else None)
     return positions
+
+
+def select_positions(path, fps=FPS, settled_range=None, rows=None):
+    # Match the settled Select label against each frame, independently of the glass fill.
+    # `settled_range` is the horizontal span, in points, that holds Select in the last frame.
+    rows, frame = rows or header_ink_rows(path, fps)
+    if not rows:
+        raise ValueError("Record the tiled sidebar opening at 60 fps.")
+    left, right = (
+        (CONTENT_RIGHT - 85, CONTENT_RIGHT - 8) if settled_range is None
+        else (round(WIDTH * settled_range[0] / 951), round(WIDTH * settled_range[1] / 951))
+    )
+    settled = ink_bounds(frame, left, right, 31, 46, 130)
+    if not settled:
+        raise ValueError("End with Select visible and the tiled sidebar open.")
+    left, right, _, _ = settled
+    return template_positions(rows, left, right)
 
 
 def verify_select_button(path):
@@ -120,6 +138,59 @@ def verify_select_button(path):
     if len(moving_positions) < 4 or final_x - positions[0][0] < 100:
         raise ValueError("Record from settled split view through the tiled sidebar opening.")
     print(f"Select button slide passed ({len(positions)} frames).")
+
+
+def verify_reversal(path):
+    # Deselect a conversation and tap a row while the tiled sidebar opens, so UIKit reverses
+    # the sidebar in flight. Select must stay whole and glide with the list: no frame may
+    # lose the label or jump it sideways when the reversal starts. The incoming detail title
+    # must not be covered by the list column.
+    fps = 60
+    rows, last = header_ink_rows(path, fps)
+    positions = select_positions(path, fps, settled_range=(290, 390), rows=(rows, last))
+    # A spring step at 60 fps stays within a few points; the reversal snap moved Select ~30 pt.
+    limit = round(WIDTH * 12 / 951)
+    errors = []
+    # Deselect a conversation with a longer name than the one tapped during the transition, so
+    # any detail title narrower than the final one is a covered title.
+    def title_bounds(frame_rows, select):
+        ink = [x for x in range(select[1] + 8, CONTENT_RIGHT)
+               if any(row >> x & 1 for row in frame_rows[2:13])]
+        return (ink[0], ink[-1]) if ink else None
+
+    final_title = title_bounds(rows[-1], positions[-1])
+    if not final_title:
+        raise ValueError("End with the selected conversation's title settled in split view.")
+    final_width = final_title[1] - final_title[0]
+    clock_margin = round(WIDTH * 15 / 951)
+    titled = 0
+    for index, (frame_rows, select) in enumerate(zip(rows, positions)):
+        title = select and title_bounds(frame_rows, select)
+        if not title or title[1] >= CONTENT_RIGHT - clock_margin:
+            continue
+        titled += 1
+        if title[1] - title[0] < final_width - 3:
+            errors.append(f"{index / fps:.2f}s: the detail title is clipped "
+                          f"({title[1] - title[0]} of {final_width} px)")
+    if titled < 8:
+        raise ValueError("Record the detail title beside the list through the reversal.")
+    previous = None
+    moved = set()
+    for index, position in enumerate(positions):
+        if position is None:
+            errors.append(f"{index / fps:.2f}s: Select is clipped or hidden")
+            previous = None
+            continue
+        x = position[1]
+        moved.add(x)
+        if previous is not None and abs(x - previous) > limit:
+            errors.append(f"{index / fps:.2f}s: Select jumps {x - previous:+d} px in one frame")
+        previous = x
+    if len(moved) < 8:
+        raise ValueError("Record from the settled split view through the reversed sidebar settling.")
+    if errors:
+        raise ValueError("\n".join(errors))
+    print(f"Reversal passed ({len(positions)} frames, {len(moved)} Select positions).")
 
 
 def verify(path, row=None, interrupted=False):
@@ -328,10 +399,14 @@ if __name__ == "__main__":
     parser.add_argument("--row", type=int, choices=range(1, 11), metavar="1–10",
                         help="selected row to track in the opening recording")
     parser.add_argument("--interrupted", action="store_true", help="require the tiled sidebar to reverse in flight")
+    parser.add_argument("--reversal", action="store_true",
+                        help="check Select and the incoming title when a tap reverses the opening tiled sidebar")
     args = parser.parse_args()
     try:
         if args.select_button:
             verify_select_button(args.video)
+        elif args.reversal:
+            verify_reversal(args.video)
         elif args.settle:
             verify_title_settle(args.video)
         elif args.sidebar_entry:
