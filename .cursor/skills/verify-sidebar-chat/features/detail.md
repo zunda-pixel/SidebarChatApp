@@ -83,6 +83,24 @@ python3 tests/verify_selection_video.py --settle "$output/settle.mp4"
 
 The check requires FFmpeg. It takes the title position from the last frame and follows every frame that shows the whole title near that position. The title must not pass its settled position by more than 3 px and must not leave it after arriving. Before the fix, the title passed its settled position by about 11 px and drifted back over about a quarter of a second after the panes stopped. Review the frames after the panes stop and keep the recording and the reported timestamps.
 
+### Bubbles entering with the tiled sidebar
+
+Use the inner iPhone Duo display in landscape-left with light appearance and default text size. Launch the app, select the Chat tab and open the tiled sidebar with Toggle sidebar so Home and Chat show beside the list. Record one selection and keep the settled split view.
+
+```sh
+output="$(mktemp -d /tmp/sidebar-entry.XXXXXX)"
+sim-use record-video --fps 60 --scale 0.5 --output "$output/entry.mp4" &
+recording=$!
+sleep 1.5
+sim-use tap --point 520,300
+sleep 3
+kill -INT "$recording"
+wait "$recording"
+python3 tests/verify_selection_video.py --sidebar-entry "$output/entry.mp4"
+```
+
+The check requires FFmpeg and keeps every frame of the 60 fps recording. It looks at the strip left of the vertical toolbar buttons while the detail enters and fails when an incoming bubble's fill is taller than one bubble, which happens when a copy of the bubble is drawn offset vertically. Before the fix, UIKit sometimes applied a transient leading safe-area inset to the detail while the sidebar hid. The flipped message list was resized inside the animation, its scroll position jumped and returned, and a copy of “They make their own iced tea, too.” drifted up behind the title. The failure is intermittent, so relaunch and repeat the recording at least six times, alternating Sam Rivera and Jordan Park (`520,387`). Before the fix it failed in four of six runs. Review the frames where the pane first appears under the toolbar and keep the recordings.
+
 ### Selection slide regression
 
 Use a light-mode iPhone Duo simulator with the inner display open in landscape-left, default text size and Slow Animations enabled. Scroll to the top and open the sidebar with no conversation selected. The fifth row must be visible. Record this single selection and keep the settled result at the end.
