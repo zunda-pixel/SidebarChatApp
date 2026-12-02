@@ -73,7 +73,8 @@ def run_on_device(args, scenario, index, out, environment):
     if instruments and (out / "run.trace").exists():
         imported = subprocess.run(
             [str(args.cli), "import-instruments", "--trace", str(out / "trace.json"), "--xctrace", str(out / "run.trace"),
-             "--anchor", "transition.open", "--subsystem", "com.example.SidebarChatApp", "--process", "SidebarChatApp"],
+             "--anchor", "transition.open", "--subsystem", "com.example.SidebarChatApp",
+             "--category", "AnimationTesting", "--process", "SidebarChatApp"],
             capture_output=True, text=True)
         (out / "import.txt").write_text(imported.stdout + imported.stderr)
     return copied
