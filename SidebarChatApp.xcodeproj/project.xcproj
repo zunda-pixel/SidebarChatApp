@@ -19,8 +19,11 @@
       },
     },
     {
-      "kind": "local",
-      "path": "../swift-animation-testing",
+      "kind": "remote",
+      "repository": "https://github.com/zunda-pixel/swift-animation-testing",
+      "version": {
+        "version": "0.1.0",
+      },
     },
   ],
   "files": [
