@@ -99,6 +99,8 @@ def run_once(args, scenario, index, out):
         environment["SIMCTL_CHILD_ANIMATION_TESTING_DEFECT"] = args.defect
     if args.performance:
         environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance"
+    if args.time_scale != 1:
+        environment["SIMCTL_CHILD_ANIMATION_TESTING_TIME_SCALE"] = str(args.time_scale)
     recorder = None
     video = out / "recording.mp4"
     if args.record:
@@ -200,7 +202,10 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("/tmp/animation-testing"))
     parser.add_argument("--cli", type=Path, default=default_cli())
     parser.add_argument("--timeout", type=float, default=20)
+    parser.add_argument("--time-scale", type=float, default=1,
+                        help="Stretch step times, e.g. 10 with Simulator Slow Animations enabled (simulator only)")
     args = parser.parse_args()
+    args.timeout *= args.time_scale
     if not args.cli.exists():
         sys.exit(f"Build the CLI first: swift build --package-path {args.cli.parents[2]}")
 

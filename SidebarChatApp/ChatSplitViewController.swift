@@ -529,9 +529,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             setDetailExpanded(expanded)
             return
         }
-        if !expanded {
-            messages.prepareForNarrowerPane(splitDetailWidth)
-        }
+        messages.beginBubbleResize()
         let transition = UUID()
         detailSizeTransition = transition
         updateScrollIndicator()
@@ -542,7 +540,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         )
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.setDetailExpanded(expanded)
-            self.messages.resizeBubbleBackgrounds(expandingTo: expanded ? self.expandedDetailWidth : nil)
+            self.messages.resizeBubbles(toPaneWidth: expanded ? self.expandedDetailWidth : self.splitDetailWidth)
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
             AppInstrumentation.shared.end(interval)

@@ -12,6 +12,9 @@ enum AppInstrumentation {
 @MainActor
 enum AnimationTestingSupport {
     private static var runner: ScenarioRunner?
+    /// With Slow Animations, the host stretches the scenario's timeline by the same factor.
+    private static let timeScale =
+        ProcessInfo.processInfo.environment["ANIMATION_TESTING_TIME_SCALE"].flatMap(Double.init) ?? 1
 
     static func startIfRequested(in window: UIWindow) {
         let environment = ProcessInfo.processInfo.environment
@@ -23,7 +26,7 @@ enum AnimationTestingSupport {
         tabs.selectedTab = tabs.tabs.first { $0.identifier == "chat" }
         // Let the launch and tab change settle before the scenario starts.
         Task {
-            try? await Task.sleep(for: .seconds(1.5))
+            try? await Task.sleep(for: .seconds(1.5 * timeScale))
             guard let chatTab = tabs.selectedViewController as? ChatTabViewController else { return }
             run(scenario, chatTab: chatTab, window: window, folder: folder, performance: performance)
         }
@@ -53,9 +56,16 @@ enum AnimationTestingSupport {
             state["orientation"] = window.bounds.width > window.bounds.height ? "landscape" : "portrait"
             return state
         }
+        let steps = scenario.steps(chat: chat, window: window, probe: probe, folder: folder).map {
+            ScenarioRunner.Step($0.action, at: $0.at * timeScale, perform: $0.perform)
+        }
+        let end: ScenarioRunner.EndCondition = switch scenario.end {
+        case let .after(time): .after(time * timeScale)
+        case let .quietAfter(event, kind, quiet, timeout):
+            .quietAfter(event: event, kind: kind, quiet: quiet, timeout: timeout * timeScale)
+        }
         let runner = ScenarioRunner(
-            probe: probe, instrumentation: AppInstrumentation.shared,
-            steps: scenario.steps(chat: chat, window: window, probe: probe, folder: folder), end: scenario.end,
+            probe: probe, instrumentation: AppInstrumentation.shared, steps: steps, end: end,
             output: folder.appending(path: "\(scenario.rawValue).json")
         )
         self.runner = runner
@@ -416,22 +426,20 @@ enum AnimationScenario: String, CaseIterable {
                     elements: [ElementExpectation(id: "title.detail", visible: true), ElementExpectation(id: "list", visible: true)],
                     stableFor: 0.8
                 ))),
-                // Wider bubbles need fewer lines, so the rows close up by 22 pt in one step when the
-                // expansion ends. Reported, not required; the required check covers the motion before it.
-                Self.noVerticalJump("messages-no-vertical-jump-expanding", expanding, required: false),
+                // Wider bubbles need fewer lines. The rows close up and open again with the pane,
+                // without a step when the resize starts or ends.
                 Self.noVerticalJump(
-                    "messages-no-vertical-jump-before-reflow",
-                    TimeWindow(from: expanding.start, to: .event("transition.detailSize", .end, offset: -AnimationThresholds.expandReflowLead))
+                    "messages-no-vertical-jump-expanding", TimeWindow(from: expanding.start, to: Self.step(2, offset: -0.05)),
+                    speed: AnimationThresholds.resizeVerticalSpeed, interiorGap: AnimationThresholds.resizeSampleGap
                 ),
-                // Restoring first reloads the rows at their narrow heights. A sample taken during that
-                // reload reads recycled cells at the origin, so the motion is judged after it.
                 Self.noVerticalJump(
-                    "messages-no-vertical-jump-restoring",
-                    TimeWindow(
-                        from: .event("transition.detailSize", .begin, occurrence: 1, offset: AnimationThresholds.restoreReloadLag),
-                        to: restoring.end
-                    )
+                    "messages-no-vertical-jump-restoring", TimeWindow(from: Self.step(2, offset: -0.05), to: .traceEnd),
+                    speed: AnimationThresholds.resizeVerticalSpeed, interiorGap: AnimationThresholds.resizeSampleGap
                 ),
+                Check("rows-follow-the-resize", .continuity(Continuity(
+                    elements: "message.*", edge: .height, maximumSpeed: AnimationThresholds.resizeVerticalSpeed,
+                    allowance: AnimationThresholds.messageVerticalAllowance, window: resizing
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
                 Check("title-visible", .visibility(Visibility(elements: "title.detail", window: resizing)
                     .sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
                 Check("messages-visible", .visibility(Visibility(elements: "message.*", window: resizing)
@@ -439,9 +447,7 @@ enum AnimationScenario: String, CaseIterable {
                 Check("messages-inside-window", .visibility(Visibility(
                     elements: "message.*", window: resizing, container: "window", containerAxes: .horizontal
                 ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
-                // One sample at the end of the expansion has a bubble over its neighbours. Reported, not
-                // required. See the README.
-                Check("bubbles-no-overlap", required: false, .noOverlap(NoOverlap(elements: "message.*", window: resizing)
+                Check("bubbles-no-overlap", .noOverlap(NoOverlap(elements: "message.*", window: resizing)
                     .sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
                 Check("bubbles-no-overlap-expanded", .noOverlap(NoOverlap(
                     elements: "message.*",
@@ -464,9 +470,10 @@ enum AnimationScenario: String, CaseIterable {
                 ))),
                 Self.noVerticalJump(
                     "messages-no-vertical-jump", TimeWindow(from: Self.step(1), to: .traceEnd),
-                    interiorGap: AnimationThresholds.resizeSampleGap
+                    speed: AnimationThresholds.resizeVerticalSpeed, interiorGap: AnimationThresholds.resizeSampleGap
                 ),
-                Self.sizingBudget(112),
+                // The rows take their new heights when a resize starts, so the reversal measures them again.
+                Self.sizingBudget(168),
                 Check("messages-inside-window", .visibility(Visibility(
                     elements: "message.*", window: TimeWindow(from: Self.step(1), to: .traceEnd),
                     container: "window", containerAxes: .horizontal
@@ -528,12 +535,12 @@ extension AnimationScenario {
 
     fileprivate static func noVerticalJump(
         _ id: String, _ window: TimeWindow, required: Bool = true,
+        speed: Double = AnimationThresholds.messageVerticalSpeed,
         allowance: Double = AnimationThresholds.messageVerticalAllowance,
         leadingGap: Double = AnimationThresholds.leadingSampleDelay, interiorGap: Double? = nil
     ) -> Check {
         Check(id, required: required, .continuity(Continuity(
-            elements: "message.*", edge: .minY, maximumSpeed: AnimationThresholds.messageVerticalSpeed,
-            allowance: allowance, window: window
+            elements: "message.*", edge: .minY, maximumSpeed: speed, allowance: allowance, window: window
         ).sampling(leadingGap: leadingGap, interiorGap: interiorGap)))
     }
 
@@ -588,10 +595,9 @@ enum AnimationThresholds {
     static let sidebarLeadingSampleDelay = 0.25
     /// Resizing the detail leaves up to 85 ms without a sample as each resize starts.
     static let resizeSampleGap = 0.12
-    /// The rows reflow in the last two samples before the expansion's end event.
-    static let expandReflowLead = 0.04
-    /// The reload that starts a restore can reach the first sample, up to 40 ms after the begin event.
-    static let restoreReloadLag = 0.08
+    /// Rows move 22 pt with the 0.3 s resize, about 140 pt/s at its fastest. A 22 pt step in one
+    /// sample still exceeds this.
+    static let resizeVerticalSpeed = 400.0
     /// Messages in the sample Alex Morgan conversation.
     static let sampleMessageCount = 28
     /// Bubbles rise by one row during the 0.5 s send spring, at up to 390 pt/s in normal runs. A late

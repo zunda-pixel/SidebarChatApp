@@ -22,12 +22,14 @@ final class ChatMessageCell: UICollectionViewCell {
 
     private lazy var backgroundLeading = bubbleBackground.leadingAnchor.constraint(equalTo: bubble.leadingAnchor)
     private lazy var backgroundTrailing = bubbleBackground.trailingAnchor.constraint(equalTo: bubble.trailingAnchor)
-    private lazy var backgroundWidth = bubbleBackground.widthAnchor.constraint(equalToConstant: 0)
+    private var isResizing = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         bubbleBackground.layer.cornerRadius = 16
         bubbleBackground.layer.cornerCurve = .continuous
+        // The reflowing text can need more height than the bubble has reached.
+        bubbleBackground.clipsToBounds = true
         bubbleBackground.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(bubbleBackground)
         bubble.translatesAutoresizingMaskIntoConstraints = false
@@ -80,60 +82,40 @@ final class ChatMessageCell: UICollectionViewCell {
 
     func setMaximumBubbleWidth(_ width: CGFloat) {
         finishAnimatedText()
+        resizeBubble(toMaximumWidth: width)
+    }
+
+    /// Changes the width limit while the resizing text stays in place.
+    func resizeBubble(toMaximumWidth width: CGFloat) {
         maximumWidth.constant = width
         maximumWidth.isActive = width > 0
     }
 
-    func setBackgroundWidthLimit(_ limit: CGFloat?) {
-        guard let limit else {
-            backgroundWidth.constant = bubble.bounds.width
-            return
-        }
-        let textWidth = messageLabel.sizeThatFits(
-            CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        ).width
-        backgroundWidth.constant = min(limit, ceil(textWidth) + 2 * Self.textInset)
-        backgroundWidth.isActive = true
+    /// The label wraps for its final width at once. While the bubble animates to that size,
+    /// a second label draws the text at the size currently on screen.
+    func beginAnimatedText() {
+        isResizing = true
+        animatedLabel.font = messageLabel.font
+        animatedLabel.text = messageLabel.text
+        animatedLabel.textColor = messageLabel.textColor
+        animatedLabel.isHidden = false
+        messageLabel.alpha = 0
+        updateAnimatedText()
     }
 
-    var visibleBubbleWidth: CGFloat {
-        bubbleBackground.layer.presentation()?.bounds.width ?? bubbleBackground.bounds.width
-    }
-
-    func prepareForNarrowing(from width: CGFloat) {
-        guard width > bubble.bounds.width + 1 else { return }
-        backgroundWidth.constant = width
-        backgroundWidth.isActive = true
-        showAnimatedText(bubbleWidth: width)
-    }
-
-    // Keep cell height stable while drawing text at the currently visible width.
     func updateAnimatedText() {
-        guard backgroundWidth.isActive else { return }
-        let width = visibleBubbleWidth
-        guard !animatedLabel.isHidden || width > bubble.bounds.width + 1 else { return }
-        showAnimatedText(bubbleWidth: width)
-    }
-
-    private func showAnimatedText(bubbleWidth: CGFloat) {
-        let width = bubbleWidth - 2 * Self.textInset
-        if animatedLabel.isHidden {
-            animatedLabel.font = messageLabel.font
-            animatedLabel.text = messageLabel.text
-            animatedLabel.textColor = messageLabel.textColor
-            animatedLabel.isHidden = false
-            messageLabel.alpha = 0
-        }
-        animatedLabel.frame = CGRect(x: Self.textInset, y: messageLabel.frame.minY,
-                                     width: width, height: messageLabel.bounds.height)
+        guard isResizing else { return }
+        let visible = bubbleBackground.layer.presentation()?.bounds.size ?? bubbleBackground.bounds.size
+        let width = visible.width - 2 * Self.textInset
+        let height = ceil(animatedLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        animatedLabel.frame = CGRect(x: Self.textInset, y: (visible.height - height) / 2, width: width, height: height)
     }
 
     func finishAnimatedText() {
-        if backgroundWidth.isActive {
-            animatedLabel.isHidden = true
-            messageLabel.alpha = 1
-            backgroundWidth.isActive = false
-        }
+        guard isResizing else { return }
+        isResizing = false
+        animatedLabel.isHidden = true
+        messageLabel.alpha = 1
     }
 
     @available(*, unavailable)

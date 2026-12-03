@@ -234,17 +234,29 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
     }
 
-    func resizeBubbleBackgrounds(expandingTo paneWidth: CGFloat?) {
-        let limit = paneWidth.map { bubbleWidthLimit(for: $0) }
+    /// Call before the animation that resizes the pane, so the swap to the resizing text is not animated.
+    func beginBubbleResize() {
         for cell in visibleMessageCells {
-            cell.setBackgroundWidthLimit(limit)
+            cell.beginAnimatedText()
         }
-        collectionView.layoutIfNeeded()
         if bubbleDisplayLink == nil {
             let displayLink = CADisplayLink(target: self, selector: #selector(updateAnimatedBubbleText))
             displayLink.add(to: .main, forMode: .common)
             bubbleDisplayLink = displayLink
         }
+    }
+
+    /// Call inside the animation that resizes the pane. The rows take their heights for the new
+    /// width in the same layout pass that moves them, so they travel with the pane.
+    func resizeBubbles(toPaneWidth width: CGFloat) {
+        let limit = bubbleWidthLimit(for: width)
+        guard limit > 0, limit != maximumBubbleWidth else { return }
+        restoreScrollPosition(scrollPosition())
+        maximumBubbleWidth = limit
+        for cell in visibleMessageCells {
+            cell.resizeBubble(toMaximumWidth: limit)
+        }
+        collectionView.collectionViewLayout.invalidateLayout()
     }
 
     @objc private func updateAnimatedBubbleText() {
@@ -265,24 +277,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         finishBubbleResize()
-    }
-
-    func prepareForNarrowerPane(_ width: CGFloat) {
-        guard bubbleWidthLimit(for: width) != maximumBubbleWidth else { return }
-        let widths = collectionView.indexPathsForVisibleItems.reduce(into: [IndexPath: CGFloat]()) { widths, indexPath in
-            if let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell {
-                widths[indexPath] = cell.visibleBubbleWidth
-            }
-        }
-        // Reserve enough height for the narrow text while keeping the starting line breaks.
-        updatePaneWidth(width)
-        collectionView.layoutIfNeeded()
-        for (indexPath, width) in widths {
-            if let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell {
-                cell.prepareForNarrowing(from: width)
-            }
-        }
-        collectionView.layoutIfNeeded()
     }
 
     @available(*, unavailable)
