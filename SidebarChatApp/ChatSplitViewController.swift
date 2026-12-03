@@ -13,21 +13,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var list = ChatListViewController(messageSession: messageSession)
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     private let messages = ChatMessagesViewController()
-
-    var messageSession: ChatMessageSession { messages.messageSession }
-    var searchText: String { list.searchText }
-
-    func setSearchText(_ text: String) {
-        list.setSearchText(text)
-    }
     private let detail = ChatDetailViewController()
     private var detailNavigation: ChatDetailNavigationController?
-    private var titleAlignmentLink: CADisplayLink?
-    private weak var titleAlignmentControl: UIView?
-    private var alignsOutgoingTitle = false
-    private var titleAlignmentTransform = CATransform3DIdentity
-    private var titleAlignmentSample: (paneX: CGFloat, titleX: CGFloat)?
-    private var titleAlignmentFinishing: (since: CFTimeInterval, settledFrames: Int)?
+    private lazy var titleAligner = DetailTitleAligner(
+        geometry: { [weak self] in
+            guard let self, let bar = detailNavigation?.navigationBar, let window = view.window else { return nil }
+            return .init(navigationBar: bar, listColumn: listColumn.view, list: list.view, window: window)
+        },
+        onSettle: { [weak self] in self?.updateScrollIndicator() }
+    )
     private var detailIsExpanded = false
     private lazy var messagesMinimumWidth = messages.view.widthAnchor.constraint(greaterThanOrEqualToConstant: 0)
     private var detailSizeTransition: UUID?
@@ -58,9 +52,23 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
     private lazy var transitionControl = ConversationTransitionControl(chat: self)
 
+    var messageSession: ChatMessageSession { messages.messageSession }
+    var searchText: String { list.searchText }
+
+    func setSearchText(_ text: String) {
+        list.setSearchText(text)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.clipsToBounds = true
+        installSplit()
+        installList()
+        installSeparator()
+        observeList()
+    }
+
+    private func installSplit() {
         listColumn.view.backgroundColor = conversationPaneBackground
         listColumn.navigationItem.title = "Conversations"
         listColumn.navigationItem.style = .editor
@@ -98,6 +106,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
+    }
+
+    private func installList() {
         listColumn.addChild(list)
         list.view.translatesAutoresizingMaskIntoConstraints = false
         listColumn.view.addSubview(list.view)
@@ -113,7 +124,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         list.installSelectionControls(in: listColumn, usesSeparateSelectBar: true)
         // The detail exits behind the toolbar. Keep Select anchored to the visible list edge.
         let selectBar = list.selectBar
-        let bar = primary.navigationBar
+        guard let bar = listColumn.navigationController?.navigationBar else { return }
         bar.addSubview(selectBar)
         let trailing = selectBar.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -selectTrailingMargin)
         selectTrailing = trailing
@@ -123,7 +134,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             selectBar.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
             selectBar.widthAnchor.constraint(equalToConstant: 120)
         ])
+    }
 
+    private func installSeparator() {
         separator.backgroundColor = .opaqueSeparator
         separator.isUserInteractionEnabled = false
         separator.isHidden = true
@@ -134,7 +147,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.topAnchor.constraint(equalTo: view.topAnchor),
             separator.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
+    }
 
+    private func observeList() {
         list.onScrollBeginDragging = { [weak self] in
             guard let self, conversationIsSelected, !isMovingPanes else { return }
             list.collectionView.showsVerticalScrollIndicator = true
@@ -157,9 +172,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         list.onDeleteConversations = { [weak self] ids in
             guard let self, let selectedConversation, ids.contains(selectedConversation) else { return }
-            pendingConversation = nil
-            clearConversation()
-            hideDetail()
+            dismissConversation()
         }
     }
 
@@ -192,7 +205,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        stopTitleAlignment()
+        titleAligner.stop()
         transitionControl.removeFromSuperview()
         edgeScrollIndicator.detach()
     }
@@ -258,7 +271,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             if !conversationIsSelected {
                 hideDetail()
             }
-            stopTitleAlignment()
+            titleAligner.stop()
             updateNavigationTitles()
             updateScrollIndicator()
         }
@@ -271,7 +284,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private var isMovingPanes: Bool {
-        sidebarTransition != nil || titleAlignmentLink != nil || detailSizeTransition != nil
+        sidebarTransition != nil || titleAligner.isActive || detailSizeTransition != nil
     }
 
     private func updateScrollIndicator(show: Bool = false) {
@@ -357,6 +370,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         max(0, fullWidth - splitListWidth - view.safeAreaInsets.right)
     }
 
+    private var expandedDetailWidth: CGFloat { fullWidth - view.safeAreaInsets.right }
+
     private func updateColumnGeometry() {
         let listWidth = splitListWidth
         let toolbarInset = view.safeAreaInsets.right
@@ -364,7 +379,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         messages.setVerticalToolbarVisible(toolbarInset > 0 && tabBarController?.sidebar.isAvailable == true)
         let detailWidth = splitDetailWidth
         if detailSizeTransition == nil {
-            messages.updatePaneWidth(detailIsExpanded ? fullWidth - toolbarInset : detailWidth)
+            messages.updatePaneWidth(detailIsExpanded ? expandedDetailWidth : detailWidth)
         }
         // Keep the offscreen detail at its settled width. In folded split view,
         // UIKit fits the columns into the two reserved display regions.
@@ -442,8 +457,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             messages.prepareForPresentation()
             startTitleAlignment()
         }
-        if let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,
-           sidebarTransition != nil || !sidebar.isHidden {
+        if let sidebar = splitSidebar, sidebarTransition != nil || !sidebar.isHidden {
             pendingConversation = id
             if !sidebar.isHidden {
                 sidebar.isHidden = true
@@ -469,7 +483,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         animator.addCompletion { [weak self] _ in
             AppInstrumentation.shared.end(interval)
-            self?.finishTitleAlignment()
+            self?.titleAligner.finish()
             self?.updateScrollIndicator()
             #if ANIMATION_TESTING_DEFECTS
             if let self {
@@ -485,76 +499,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func startTitleAlignment(outgoing: Bool = false) {
-        alignsOutgoingTitle = outgoing
-        // A new transition takes over a correction that was waiting for the title to settle.
-        titleAlignmentFinishing = nil
-        guard titleAlignmentLink == nil else { return }
-        let link = CADisplayLink(target: self, selector: #selector(correctNativeTitle(_:)))
-        titleAlignmentLink = link
-        updateScrollIndicator()
-        link.add(to: .main, forMode: .common)
-    }
-
-    /// UIKit's own title animation can outlast the panes. Keep correcting until it settles,
-    /// so the title does not fall back to an intermediate position when the panes stop.
-    private func finishTitleAlignment() {
-        guard titleAlignmentLink != nil else { return }
-        titleAlignmentFinishing = (CACurrentMediaTime(), 0)
-    }
-
-    private func stopTitleAlignment() {
-        titleAlignmentSample = nil
-        titleAlignmentFinishing = nil
-        titleAlignmentLink?.invalidate()
-        titleAlignmentLink = nil
-        if let control = titleAlignmentControl {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            control.layer.sublayerTransform = titleAlignmentTransform
-            CATransaction.commit()
+        if titleAligner.start(outgoing: outgoing) {
+            updateScrollIndicator()
         }
-        titleAlignmentControl = nil
-    }
-
-    @objc private func correctNativeTitle(_ link: CADisplayLink) {
-        // UIKit animates the title inset separately from the panes.
-        // Correct only the title rendering using the current onscreen positions.
-        guard let bar = detailNavigation?.navigationBar, let window = view.window else { return }
-        if titleAlignmentControl == nil {
-            guard let control = navigationBarTitleControl(in: bar) else { return }
-            titleAlignmentControl = control
-            titleAlignmentTransform = control.layer.sublayerTransform
-        }
-        guard let control = titleAlignmentControl,
-              let titleLayer = control.layer.presentation(),
-              let columnLayer = listColumn.view.layer.presentation(),
-              let listLayer = list.view.layer.presentation(),
-              let windowLayer = window.layer.presentation() else { return }
-        let titleX = titleLayer.convert(titleLayer.bounds.origin, to: windowLayer).x
-        func trailing(_ layer: CALayer) -> CGFloat {
-            layer.convert(CGPoint(x: layer.bounds.maxX, y: layer.bounds.minY), to: windowLayer).x
-        }
-        // The list column covers the detail. When a reversal leaves the column wider than the
-        // list, start the incoming title after the column so the column does not cover it.
-        var paneX = alignsOutgoingTitle ? trailing(columnLayer) : max(trailing(listLayer), trailing(columnLayer))
-        #if ANIMATION_TESTING_DEFECTS
-        paneX = ExperimentalDefects.titlePaneX(paneX)
-        #endif
-        if let finishing = titleAlignmentFinishing, let previous = titleAlignmentSample {
-            let settled = abs(paneX - previous.paneX) < 0.25 && abs(titleX - previous.titleX) < 0.25
-            let settledFrames = settled ? finishing.settledFrames + 1 : 0
-            titleAlignmentFinishing = (finishing.since, settledFrames)
-            if settledFrames >= 3 || CACurrentMediaTime() - finishing.since > 1 {
-                stopTitleAlignment()
-                updateScrollIndicator()
-                return
-            }
-        }
-        titleAlignmentSample = (paneX, titleX)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        control.layer.sublayerTransform = CATransform3DTranslate(titleAlignmentTransform, paneX + 20 - titleX, 0, 0)
-        CATransaction.commit()
     }
 
     private func showConversation(_ id: Conversation.ID) {
@@ -576,7 +523,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func toggleDetailSize() {
         guard conversationIsSelected else { return }
-        stopTitleAlignment()
+        titleAligner.stop()
         let expanded = !detailIsExpanded
         if hingePosition != nil {
             setDetailExpanded(expanded)
@@ -595,9 +542,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         )
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.setDetailExpanded(expanded)
-            self.messages.resizeBubbleBackgrounds(
-                expandingTo: expanded ? self.fullWidth - self.view.safeAreaInsets.right : nil
-            )
+            self.messages.resizeBubbleBackgrounds(expandingTo: expanded ? self.expandedDetailWidth : nil)
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
             AppInstrumentation.shared.end(interval)
@@ -631,27 +576,38 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detailSizeButton.accessibilityLabel = detailIsExpanded ? "Show Conversations" : "Expand Conversation"
     }
 
-    private func closeConversation() {
-        stopTitleAlignment()
-        pendingConversation = nil
-        guard let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,
-              sidebar.isHidden else {
-            clearConversation()
-            hideDetail()
-            return
-        }
-        openTiledSidebar()
+    /// The sidebar, unless Chat uses bottom tabs.
+    private var splitSidebar: UITabBarController.Sidebar? {
+        guard let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar else { return nil }
+        return sidebar
     }
 
-    private func openTiledSidebar() {
-        guard let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar,
-              sidebar.isHidden else { return }
+    private func closeConversation() {
+        titleAligner.stop()
+        pendingConversation = nil
+        // The opening sidebar clears the conversation as it moves.
+        if !openTiledSidebar() {
+            dismissConversation()
+        }
+    }
+
+    /// Returns whether a hidden sidebar started to open.
+    @discardableResult
+    private func openTiledSidebar() -> Bool {
+        guard let sidebar = splitSidebar, sidebar.isHidden else { return false }
         sidebar.preferredLayout = .tile
         sidebar.isHidden = false
+        return true
+    }
+
+    private func dismissConversation() {
+        pendingConversation = nil
+        clearConversation()
+        hideDetail()
     }
 
     private func clearConversation() {
-        stopTitleAlignment()
+        titleAligner.stop()
         list.clearSelection()
         conversationIsSelected = false
         detailSizeTransition = nil
@@ -673,9 +629,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         loadViewIfNeeded()
         sidebarTransition = nil
         messagesMinimumWidth.isActive = false
-        pendingConversation = nil
-        clearConversation()
-        hideDetail()
+        dismissConversation()
         if let id, let conversation = messageSession.conversation(withID: id) {
             list.selectConversation(id)
             detail.navigationItem.title = conversation.title

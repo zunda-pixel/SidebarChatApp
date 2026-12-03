@@ -173,7 +173,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         trailingBubbleInset = inset
         composerTrailingConstraint?.constant = -inset
         guard isViewLoaded else { return }
-        for case let cell as ChatMessageCell in collectionView.visibleCells {
+        for cell in visibleMessageCells {
             cell.setTrailingBubbleInset(inset)
         }
         collectionView.collectionViewLayout.invalidateLayout()
@@ -224,9 +224,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         case .latest:
             target = minimum
         case let .message(id, distance):
-            guard let index = messages.firstIndex(where: { $0.id == id }) else { return }
-            let row = IndexPath(item: messages.count - 1 - index, section: 0)
-            guard let frame = collectionView.layoutAttributesForItem(at: row)?.frame else { return }
+            guard let row = indexPath(forMessageWithID: id),
+                  let frame = collectionView.layoutAttributesForItem(at: row)?.frame else { return }
             target = frame.minY - distance - inset.top
         }
         let offset = CGPoint(x: collectionView.contentOffset.x, y: min(maximum, max(minimum, target)))
@@ -237,7 +236,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     func resizeBubbleBackgrounds(expandingTo paneWidth: CGFloat?) {
         let limit = paneWidth.map { bubbleWidthLimit(for: $0) }
-        for case let cell as ChatMessageCell in collectionView.visibleCells {
+        for cell in visibleMessageCells {
             cell.setBackgroundWidthLimit(limit)
         }
         collectionView.layoutIfNeeded()
@@ -249,7 +248,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     @objc private func updateAnimatedBubbleText() {
-        for case let cell as ChatMessageCell in collectionView.visibleCells {
+        for cell in visibleMessageCells {
             cell.updateAnimatedText()
         }
     }
@@ -258,7 +257,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         bubbleDisplayLink?.invalidate()
         bubbleDisplayLink = nil
         guard isViewLoaded else { return }
-        for case let cell as ChatMessageCell in collectionView.visibleCells {
+        for cell in visibleMessageCells {
             cell.finishAnimatedText()
         }
     }
@@ -413,6 +412,18 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         messages[messages.count - 1 - indexPath.item]
     }
 
+    private func indexPath(forMessageAt index: Int) -> IndexPath {
+        IndexPath(item: messages.count - 1 - index, section: 0)
+    }
+
+    private func indexPath(forMessageWithID id: ChatMessage.ID) -> IndexPath? {
+        messages.firstIndex { $0.id == id }.map(indexPath(forMessageAt:))
+    }
+
+    private var visibleMessageCells: [ChatMessageCell] {
+        collectionView.visibleCells.compactMap { $0 as? ChatMessageCell }
+    }
+
     func collectionView(
         _ collectionView: UICollectionView, layout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath
     ) -> CGSize {
@@ -492,10 +503,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     private func bubblePreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
         // A deleted message has no bubble to return to.
-        guard let id = configuration.identifier as? UUID,
-              let index = messages.firstIndex(where: { $0.id == id }),
-              let cell = collectionView.cellForItem(at: IndexPath(item: messages.count - 1 - index, section: 0))
-                as? ChatMessageCell else { return nil }
+        guard let id = configuration.identifier as? UUID, let row = indexPath(forMessageWithID: id),
+              let cell = collectionView.cellForItem(at: row) as? ChatMessageCell else { return nil }
         let parameters = UIPreviewParameters()
         // The incoming fill is translucent. Back it so the lifted bubble does not pick up the dimmed
         // conversation. As in Messages, the elevated background lightens the bubble in dark appearance.
@@ -508,11 +517,11 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     private func deleteMessage(_ id: ChatMessage.ID) {
         guard let conversationID, let index = messages.firstIndex(where: { $0.id == id }) else { return }
-        let indexPath = IndexPath(item: messages.count - 1 - index, section: 0)
+        let row = indexPath(forMessageAt: index)
         messageSession.deleteMessage(id, in: conversationID)
         collectionView.performBatchUpdates {
             messages.remove(at: index)
-            collectionView.deleteItems(at: [indexPath])
+            collectionView.deleteItems(at: [row])
         }
     }
 

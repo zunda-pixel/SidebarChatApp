@@ -5,6 +5,8 @@ final class ChatInputPane: UIViewController {
     private let composer: ChatComposerView?
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     private var observesScroll = false
+    private var list: ChatListViewController? { content as? ChatListViewController }
+    private var messages: ChatMessagesViewController? { content as? ChatMessagesViewController }
 
     init(content: UIViewController, inputBar: ChatComposerView? = nil) {
         self.content = content
@@ -38,15 +40,15 @@ final class ChatInputPane: UIViewController {
             )
         } else {
             content.view.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
-            let scrollView = (content as? ChatListViewController)?.collectionView ?? content.view as? UIScrollView
+            let scrollView = list?.collectionView ?? content.view as? UIScrollView
             setContentScrollView(scrollView, for: .top)
             setContentScrollView(scrollView, for: .bottom)
         }
         let onScroll: () -> Void = { [weak self] in self?.updateScrollIndicator(show: true) }
-        (content as? ChatListViewController)?.onScroll = onScroll
-        (content as? ChatMessagesViewController)?.onScroll = onScroll
+        list?.onScroll = onScroll
+        messages?.onScroll = onScroll
         content.didMove(toParent: self)
-        (content as? ChatListViewController)?.installSelectionControls(in: self)
+        list?.installSelectionControls(in: self)
     }
 
     override func contentScrollView(for edge: NSDirectionalRectEdge) -> UIScrollView? {
@@ -55,6 +57,7 @@ final class ChatInputPane: UIViewController {
         }
         return super.contentScrollView(for: edge)
     }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         observesScroll = true
@@ -68,17 +71,12 @@ final class ChatInputPane: UIViewController {
     }
 
     private func updateScrollIndicator(show: Bool = false) {
-        guard observesScroll else { return }
-        let scrollView = (content as? ChatListViewController)?.collectionView
-            ?? (content as? ChatMessagesViewController)?.collectionView
-        if let scrollView {
-            edgeScrollIndicator.update(scrollView, show: show)
-        }
+        guard observesScroll, let scrollView = list?.collectionView ?? messages?.collectionView else { return }
+        edgeScrollIndicator.update(scrollView, show: show)
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateScrollIndicator()
     }
-
 }

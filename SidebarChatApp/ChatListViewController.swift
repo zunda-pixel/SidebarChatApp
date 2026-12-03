@@ -13,12 +13,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private let messageSession: ChatMessageSession
     private(set) var selectedConversationID: Conversation.ID?
-    private enum EditingMode {
-        case browsing, selecting
-    }
-
-    private var editingMode: EditingMode = .browsing
-    private var selectingConversations: Bool { editingMode == .selecting }
+    private var selectingConversations = false
     private var checkedConversationIDs: Set<Conversation.ID> {
         Set((collectionView.indexPathsForSelectedItems ?? []).compactMap { dataSource.itemIdentifier(for: $0) })
     }
@@ -180,7 +175,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private func setSelectingConversations(_ selecting: Bool) {
         guard selectingConversations != selecting else { return }
-        editingMode = selecting ? .selecting : .browsing
+        selectingConversations = selecting
         if !selecting {
             for row in collectionView.indexPathsForSelectedItems ?? [] {
                 collectionView.deselectItem(at: row, animated: false)
