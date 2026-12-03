@@ -319,8 +319,8 @@ What the device recordings showed:
 
 ### Not verified here
 
-- `XCTHitchMetric` in an XCTest performance test: the app has no UI test target, so the device
-  hitch numbers come from Instruments through `import-instruments` instead.
+- `XCTHitchMetric` in an XCTest performance test: the device hitch numbers come from Instruments
+  through `import-instruments`. The UI test target added later covers menus, not hitches.
 - Slow Animations: the Simulator setting could not be enabled without the menu, so the calibration
   was only observed at normal speed.
 - Rotation during the open: the host rotation arrives too late at normal speed.
