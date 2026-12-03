@@ -439,6 +439,66 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         return cellSize
     }
 
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+        point: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard let indexPath = indexPaths.first,
+              let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell,
+              cell.bubbleFrame.contains(cell.contentView.convert(point, from: collectionView)) else { return nil }
+        let message = message(at: indexPath)
+        return UIContextMenuConfiguration(identifier: message.id as NSUUID, previewProvider: nil) { [weak self] _ in
+            UIMenu(children: [
+                UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { _ in
+                    UIPasteboard.general.string = message.text
+                },
+                UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+                    self?.deleteMessage(message.id)
+                }
+            ])
+        }
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfiguration configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemAt indexPath: IndexPath
+    ) -> UITargetedPreview? {
+        bubblePreview(at: indexPath, for: configuration)
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfiguration configuration: UIContextMenuConfiguration,
+        dismissalPreviewForItemAt indexPath: IndexPath
+    ) -> UITargetedPreview? {
+        bubblePreview(at: indexPath, for: configuration)
+    }
+
+    private func bubblePreview(at indexPath: IndexPath, for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+        // A deleted message leaves another message at its index path.
+        guard indexPath.item < messages.count,
+              message(at: indexPath).id == (configuration.identifier as? UUID),
+              let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell else { return nil }
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.visiblePath = UIBezierPath(
+            roundedRect: cell.bubbleFrame, cornerRadius: cell.bubbleView.layer.cornerRadius
+        )
+        return UITargetedPreview(view: cell.contentView, parameters: parameters)
+    }
+
+    private func deleteMessage(_ id: ChatMessage.ID) {
+        guard let conversationID, let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        let indexPath = IndexPath(item: messages.count - 1 - index, section: 0)
+        messageSession.deleteMessage(id, in: conversationID)
+        collectionView.performBatchUpdates {
+            messages.remove(at: index)
+            collectionView.deleteItems(at: [indexPath])
+        }
+    }
+
     override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let message = message(at: indexPath)
         let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: message)

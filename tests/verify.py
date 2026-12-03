@@ -1022,6 +1022,43 @@ class Journey:
                  "--step", tap_step(back), "--step", "sleep 0.20", "--step", tap_step(next_row))
         self.wait("portrait-after-quick-switch", lambda entries: self.compact_detail(entries, next_chat))
 
+    def verify_message_menu(self):
+        chat = conversation_name(6)
+        incoming = RECENT_INCOMING
+
+        def menu(entries):
+            copy = self.element(entries, "Copy", "Button")
+            delete = self.element(entries, "Delete", "Button")
+            require(copy["y"] < delete["y"], "List Copy above Delete in the bubble menu")
+            return copy, delete
+
+        def open_menu(name, label):
+            self.wait(f"{name}-bubble", lambda entries: self.element(entries, label, "StaticText"))
+            self.run("long-press", "--label", label)
+            return self.wait(f"{name}-menu", menu)
+
+        self.tap(self.wait("message-menu-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
+        self.tap(self.wait("message-menu-row", lambda entries: self.element(entries, chat, "StaticText")))
+        self.wait("message-menu-detail", lambda entries: self.compact_detail(entries, chat))
+        self.tap(open_menu("message-copy", incoming)[0])
+        copied = subprocess.check_output(["xcrun", "simctl", "pbpaste", self.device], text=True, timeout=15)
+        require(copied == incoming, f"Copy the bubble text, got {copied!r}")
+        self.run("screenshot", "--output", str(self.output / "message-menu.png"))
+        self.tap(open_menu("message-delete", LATEST_MESSAGE)[1])
+
+        def deleted(entries):
+            require(not any(item.get("label") == LATEST_MESSAGE for item in entries), "Remove the deleted bubble")
+            last = self.element(entries, incoming, "StaticText")
+            field = self.element(entries, "Message", "TextArea")
+            require(0 < field["y"] - last["y"] - last["height"] <= 60,
+                    "Close the gap above the composer after deleting the latest bubble")
+            return self.element(entries, "Back")
+
+        self.tap(self.wait("message-deleted", deleted))
+        self.wait("message-deleted-preview", lambda entries: require(
+            any(item.get("label") == chat and item.get("value") == incoming for item in entries),
+            "Show the remaining latest message in the conversation row"))
+
     def verify_portrait_swipe_back(self):
         chat = conversation_name(6)
 
@@ -1460,6 +1497,8 @@ def main():
     mode.add_argument("--chat-separators", action="store_true", help="Check Chat separator endpoints with or without the sidebar and in split detail")
     mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
+    mode.add_argument("--message-menu", action="store_true",
+                      help="Copy and delete bubbles from the portrait Chat conversation")
     mode.add_argument("--portrait-swipe-back", action="store_true",
                       help="Check the tab bar stays hidden while swiping back to the portrait list")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
@@ -1511,6 +1550,8 @@ def main():
                 journey.verify_split_minimum_width()
             elif args.portrait_quick_switch:
                 journey.verify_portrait_quick_switch()
+            elif args.message_menu:
+                journey.verify_message_menu()
             elif args.portrait_swipe_back:
                 journey.verify_portrait_swipe_back()
             elif args.portrait_tab_bar:

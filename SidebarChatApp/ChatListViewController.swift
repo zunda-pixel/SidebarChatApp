@@ -344,14 +344,16 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.backgroundColor = conversationPaneBackground
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(messageSent(_:)), name: ChatMessageSession.didSendMessage, object: messageSession
-        )
+        for name in [ChatMessageSession.didSendMessage, ChatMessageSession.didDeleteMessage] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(latestMessageChanged(_:)), name: name, object: messageSession
+            )
+        }
         _ = cellRegistration
         reloadConversations()
     }
 
-    @objc private func messageSent(_ notification: Notification) {
+    @objc private func latestMessageChanged(_ notification: Notification) {
         guard let id = notification.userInfo?["conversationID"] as? Conversation.ID,
               let indexPath = dataSource.indexPath(for: id),
               let cell = collectionView.cellForItem(at: indexPath) as? ConversationTitleCell else { return }

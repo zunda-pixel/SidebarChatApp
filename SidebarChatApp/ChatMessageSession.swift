@@ -14,6 +14,7 @@ struct ChatMessage: Identifiable, Sendable {
 
 final class ChatMessageSession: NSObject {
     static let didSendMessage = Notification.Name("ChatMessageSession.didSendMessage")
+    static let didDeleteMessage = Notification.Name("ChatMessageSession.didDeleteMessage")
     private static let sampleLatestMessage = "See you at two!"
     private(set) var conversations = [
         "Alex Morgan", "Jamie Chen", "Sam Rivera", "Jordan Park",
@@ -42,7 +43,8 @@ final class ChatMessageSession: NSObject {
     }
 
     func latestMessage(for id: Conversation.ID) -> String {
-        histories[id]?.last?.text ?? Self.sampleLatestMessage
+        guard let history = histories[id] else { return Self.sampleLatestMessage }
+        return history.last?.text ?? ""
     }
 
     func send(_ text: String, in id: Conversation.ID) -> ChatMessage? {
@@ -51,6 +53,12 @@ final class ChatMessageSession: NSObject {
         histories[id]?.append(message)
         NotificationCenter.default.post(name: Self.didSendMessage, object: self, userInfo: ["conversationID": id])
         return message
+    }
+
+    func deleteMessage(_ messageID: ChatMessage.ID, in id: Conversation.ID) {
+        guard let index = histories[id]?.firstIndex(where: { $0.id == messageID }) else { return }
+        histories[id]?.remove(at: index)
+        NotificationCenter.default.post(name: Self.didDeleteMessage, object: self, userInfo: ["conversationID": id])
     }
 
     private func sampleMessages(for title: String) -> [ChatMessage] {
