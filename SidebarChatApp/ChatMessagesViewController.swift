@@ -57,6 +57,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     private var pendingScrollPosition: ScrollPosition?
+    /// The reading position to keep while the pane resizes. The rows are laid out more than once
+    /// on the way to the new width, and each pass can move the row being read.
+    private var resizingScrollPosition: ScrollPosition?
     private(set) var conversationID: Conversation.ID?
     private var messages: [ChatMessage] = []
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
@@ -201,7 +204,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     func scrollPosition() -> ScrollPosition? {
         guard isViewLoaded, conversationID != nil, let scrollView = collectionView else { return nil }
-        if let pendingScrollPosition { return pendingScrollPosition }
+        if let position = pendingScrollPosition ?? resizingScrollPosition { return position }
         // The flipped collection starts at the composer edge.
         let edge = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
         if edge <= 1 { return .latest }
@@ -268,7 +271,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         resizingPaneWidths.end = width
         let limit = bubbleWidthLimit(for: width)
         guard limit > 0, limit != maximumBubbleWidth else { return }
-        restoreScrollPosition(scrollPosition())
+        // A reversal returns to the position from before the first resize.
+        resizingScrollPosition = scrollPosition()
+        view.setNeedsLayout()
         maximumBubbleWidth = limit
         for cell in visibleMessageCells {
             cell.resizeBubble(toMaximumWidth: limit)
@@ -293,6 +298,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         bubbleDisplayLink?.invalidate()
         bubbleDisplayLink = nil
         guard isViewLoaded else { return }
+        if let position = resizingScrollPosition {
+            resizingScrollPosition = nil
+            applyScrollPosition(position)
+        }
         for cell in visibleMessageCells {
             cell.finishAnimatedText()
         }
@@ -337,6 +346,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         if let pendingScrollPosition {
             self.pendingScrollPosition = nil
             applyScrollPosition(pendingScrollPosition)
+        } else if let resizingScrollPosition {
+            applyScrollPosition(resizingScrollPosition)
         }
     }
 
@@ -397,6 +408,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard conversation?.id != conversationID else { return }
         conversationID = conversation?.id
         pendingScrollPosition = nil
+        resizingScrollPosition = nil
         composer.isHidden = conversation == nil
         if conversation == nil { composer.endEditing(false) }
         composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
@@ -411,6 +423,14 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     var messageCount: Int { messages.count }
+
+    /// Scrolls so the message at `index`, counted from the oldest, sits just above the composer.
+    func scrollForTesting(toMessageAt index: Int) {
+        collectionView.layoutIfNeeded()
+        guard let frame = collectionView.layoutAttributesForItem(at: indexPath(forMessageAt: index))?.frame else { return }
+        let offset = frame.minY - collectionView.adjustedContentInset.top - 10
+        collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: offset), animated: false)
+    }
 
     func scrollToOldestForTesting() {
         collectionView.layoutIfNeeded()

@@ -37,6 +37,7 @@ the detail pane, the composer, Select and every visible bubble.
 | `reselect-during-close` | Open, deselect at 1.5 s, select Jamie Chen 120 ms later | Final state on Jamie Chen, no vertical jumps while the sidebar reverses, messages inside the window, sizing count |
 | `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, resizing text never taller than its bubble and always 14 pt inside its side edges, no overlap, sizing count |
 | `expand-restore-at-oldest` | Open, scroll to the oldest message at 1 s, expand at 1.5 s, restore at 3 s | The oldest message stays 39.7 pt below the title before, during and after the resize; the long third message, a middle row and a row above the composer move without a step; resizing text stays inside its bubble |
+| `expand-restore-in-history` | Open, scroll back so message 21 is just above the composer at 1 s, expand at 1.5 s, restore at 3 s | Message 21 stays 10 pt below the composer's top edge before, during and after the resize; resizing text stays inside its bubble |
 | `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
 | `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
 
@@ -245,6 +246,15 @@ Findings in the current app, reported by optional checks:
   `--portrait-tab-bar`, `--message-menu`, `--portrait-quick-switch`, `--portrait-swipe-back`,
   `--conversation-row-menu` and `--chat-inputs` all pass. Rotate to portrait before each one; the
   tab bar journey ends in landscape.
+- Half-open hinge, checked on 2026-12-03: `tests/verify.py --folded-detail` passed on the build from
+  before this session's changes but failed on `main` after the bubble padding fix, at
+  `expanded-scroll-anchor`. Scrolled back in history, expanding moved the row being read 25 to
+  31 pt up, because the rows are laid out more than once on the way to the new width and only
+  the first pass kept the reading position. `expand-restore-in-history` reproduced it (the read
+  row went from −10 to −35.7 pt below the composer's top edge). The position is now kept on every
+  layout pass of a resize and applied once more when it ends. After the fix the scenario held the
+  row within 0.33 pt in 3 of 3 runs, `--folded-detail` passed twice with a recording, and the
+  other twelve scenarios, the landscape journey and the resize video check passed.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
