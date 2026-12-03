@@ -160,9 +160,12 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             selectBar.isHidden = selectingConversations
         }
         var toolbarItems: [UIBarButtonItem] = []
-        if selectingConversations {
+        if searchAtTop {
+            // The bottom tab bar already occupies the bottom edge.
+            item.setLeftBarButtonItems(selectingConversations ? [trashItem] : [], animated: animated)
+        } else if selectingConversations {
             toolbarItems = [.flexibleSpace(), trashItem]
-        } else if !searchAtTop {
+        } else {
             toolbarItems = [item.searchBarPlacementBarButtonItem]
         }
         // Keep the outgoing search view attached until UIKit matches the toolbar items.
