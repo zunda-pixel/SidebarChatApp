@@ -137,3 +137,7 @@ In the same landscape recording, crop the trailing end of the list navigation ba
 ### Full-width conversation row margins
 
 From the light Chat list at default text size and tint, run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --compact-row-margins --record --settle 5`. The journey checks cover portrait, both cover landscape orientations, and inner portrait, in browsing and selection modes. Keep all `margins-*.png` screenshots and JSON outlines. The avatar starts 26 pt from the row leading edge and the text and separator start at 82 pt; selection mode moves both 32 pt right. The trailing inset is 20 pt, or zero when the right vertical toolbar already reserves that space. Review the screenshots against Messages. Run `--chat-separators` afterward in inner landscape to preserve split-view text offsets (102 pt browsing, 134 pt editing), the selected separator's 36 pt trailing gap, and the 20 pt selection-background margins.
+
+### Conversation row menu
+
+With bottom tabs, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --conversation-row-menu`. The journey long-presses Jamie Chen, chooses Delete, confirms in the dialog and expects only that row to disappear, with the list left outside selection mode. In landscape split view, open a conversation, long-press its row with `sim-use long-press`, delete it and check that the detail pane closes.

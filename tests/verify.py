@@ -1022,6 +1022,29 @@ class Journey:
                  "--step", tap_step(back), "--step", "sleep 0.20", "--step", tap_step(next_row))
         self.wait("portrait-after-quick-switch", lambda entries: self.compact_detail(entries, next_chat))
 
+    def verify_conversation_row_menu(self):
+        chat, neighbor = conversation_name(2), conversation_name(3)
+        self.tap(self.wait("row-menu-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
+        self.wait("row-menu-row", lambda entries: self.element(entries, chat, "StaticText"))
+        self.run("long-press", "--label", chat)
+        self.tap(self.wait("row-menu", lambda entries: self.element(entries, "Delete", "Button")))
+        self.run("screenshot", "--output", str(self.output / "row-menu-confirmation.png"))
+
+        def confirmation(entries):
+            self.element(entries, "Delete Conversation?", "StaticText")
+            return self.element(entries, "Delete", "Button")
+
+        self.tap(self.wait("row-menu-confirmation", confirmation))
+
+        def deleted(entries):
+            require(not any(item.get("label") == chat for item in entries), "Remove the deleted conversation")
+            self.element(entries, neighbor, "StaticText")
+            self.element(entries, "Conversations", "Heading")
+            require(not any(item.get("label") in ("Done", "Delete Selected Conversations") for item in entries),
+                    "Stay out of selection mode after deleting from the row menu")
+
+        self.wait("row-menu-deleted", deleted)
+
     def verify_message_menu(self):
         chat = conversation_name(6)
         incoming = RECENT_INCOMING
@@ -1525,6 +1548,8 @@ def main():
     mode.add_argument("--chat-separators", action="store_true", help="Check Chat separator endpoints with or without the sidebar and in split detail")
     mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
+    mode.add_argument("--conversation-row-menu", action="store_true",
+                      help="Delete a conversation from its row's context menu in the portrait Chat list")
     mode.add_argument("--message-menu", action="store_true",
                       help="Copy and delete bubbles from the portrait Chat conversation")
     mode.add_argument("--portrait-swipe-back", action="store_true",
@@ -1578,6 +1603,8 @@ def main():
                 journey.verify_split_minimum_width()
             elif args.portrait_quick_switch:
                 journey.verify_portrait_quick_switch()
+            elif args.conversation_row_menu:
+                journey.verify_conversation_row_menu()
             elif args.message_menu:
                 journey.verify_message_menu()
             elif args.portrait_swipe_back:

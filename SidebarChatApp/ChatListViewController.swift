@@ -212,11 +212,14 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     private func confirmDeletion() {
-        let ids = checkedConversationIDs
+        confirmDeletion(of: checkedConversationIDs, from: trashItem)
+    }
+
+    private func confirmDeletion(of ids: Set<Conversation.ID>, from source: any UIPopoverPresentationControllerSourceItem) {
         guard !ids.isEmpty else { return }
         let title = ids.count == 1 ? "Delete Conversation?" : "Delete \(ids.count) Conversations?"
         let confirmation = UIAlertController(title: title, message: nil, preferredStyle: .actionSheet)
-        confirmation.popoverPresentationController?.sourceItem = trashItem
+        confirmation.popoverPresentationController?.sourceItem = source
         confirmation.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         confirmation.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
             guard let self else { return }
@@ -230,6 +233,25 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         })
         present(confirmation, animated: true)
     }
+
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
+        point: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        guard !selectingConversations, let indexPath = indexPaths.first,
+              let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
+        return UIContextMenuConfiguration(identifier: id as NSUUID, previewProvider: nil) { [weak self] _ in
+            UIMenu(children: [
+                UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+                    guard let self, let row = self.dataSource.indexPath(for: id),
+                          let cell = collectionView.cellForItem(at: row) else { return }
+                    self.confirmDeletion(of: [id], from: cell)
+                }
+            ])
+        }
+    }
+
     var onSelectionChange: ((Conversation.ID?) -> Void)?
     var onScrollBeginDragging: (() -> Void)?
     var onScroll: (() -> Void)?
