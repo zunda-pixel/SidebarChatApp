@@ -94,6 +94,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard let conversationID else { return }
         let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let message = messageSession.send(text, in: conversationID) else { return }
+        AppInstrumentation.shared.event("message.send")
         collectionView.layoutIfNeeded()
         let previousOffset = collectionView.contentOffset
         let previousHeight = collectionView.contentSize.height
@@ -391,6 +392,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             view.setNeedsLayout()
         }
     }
+
+    var messageCount: Int { messages.count }
 
     /// Visible bubbles keyed by their position from the oldest message, which stays stable across cell reuse.
     func visibleBubbles() -> [(id: String, view: UIView)] {

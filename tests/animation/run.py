@@ -19,7 +19,8 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.example.SidebarChatApp"
 SCENARIOS = ("open-conversation", "open-then-close", "switch-during-open", "rotate-during-open", "type-draft", "open-scrub-curved",
-             "open-scrub", "open-reverse")
+             "open-scrub", "open-reverse", "close-then-reopen", "reselect-during-close", "expand-restore", "expand-reverse",
+             "send-message")
 
 
 def default_cli():

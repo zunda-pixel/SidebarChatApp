@@ -119,6 +119,11 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         editor.insertText(text)
     }
 
+    /// Sends the draft, as the Send button does, for scripted scenarios.
+    func sendForTesting() {
+        onSend?()
+    }
+
     func textViewDidChange(_ textView: UITextView) {
         updateDraftAppearance()
         onTextChanged?()

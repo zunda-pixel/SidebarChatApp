@@ -87,6 +87,14 @@ enum AnimationScenario: String, CaseIterable {
     case openScrub = "open-scrub"
     case openScrubCurved = "open-scrub-curved"
     case openReverse = "open-reverse"
+    case closeThenReopen = "close-then-reopen"
+    case reselectDuringClose = "reselect-during-close"
+    case expandRestore = "expand-restore"
+    case expandReverse = "expand-reverse"
+    case sendMessage = "send-message"
+
+    /// Later steps start once the open has settled.
+    static let settled: TimeInterval = 1.5
 
     /// The interruption arrives 120 ms into the 300 ms open animation.
     static let interruption: TimeInterval = 0.12
@@ -123,6 +131,36 @@ enum AnimationScenario: String, CaseIterable {
             return [open, .init("request host rotation to portrait", at: Self.interruption) {
                 try? Data("rotate portrait".utf8).write(to: folder.appending(path: "host-request"))
             }]
+        case .closeThenReopen:
+            return [
+                open,
+                .init("deselect Alex Morgan", at: Self.settled) { chat.toggleRowForTesting(0) },
+                .init("select Alex Morgan again", at: 2 * Self.settled) { chat.toggleRowForTesting(0) },
+            ]
+        case .reselectDuringClose:
+            return [
+                open,
+                .init("deselect Alex Morgan", at: Self.settled) { chat.toggleRowForTesting(0) },
+                .init("select Jamie Chen", at: Self.settled + Self.interruption) { chat.toggleRowForTesting(1) },
+            ]
+        case .expandRestore:
+            return [
+                open,
+                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
+                .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
+            ]
+        case .expandReverse:
+            return [
+                open,
+                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
+                .init("restore", at: Self.settled + Self.interruption) { chat.toggleDetailSizeForTesting() },
+            ]
+        case .sendMessage:
+            return [
+                open,
+                .init("type", at: Self.settled) { chat.typeForTesting("On my way") },
+                .init("send", at: Self.settled + 0.2) { chat.sendForTesting() },
+            ]
         case .typeDraft:
             return [open] + (0..<10).map { index in
                 .init("type", at: 1.0 + Double(index) * 0.05) { chat.typeForTesting("a") }
@@ -137,6 +175,9 @@ enum AnimationScenario: String, CaseIterable {
         case .switchDuringOpen: .after(1.6)
         case .rotateDuringOpen: .after(3.0)
         case .typeDraft: .after(2.5)
+        case .closeThenReopen: .after(2 * Self.settled + 1.6)
+        case .reselectDuringClose, .expandReverse, .sendMessage: .after(Self.settled + 1.8)
+        case .expandRestore: .after(2 * Self.settled + 1.4)
         case .openScrub, .openScrubCurved, .openReverse:
             .quietAfter(event: "animator.completion", kind: .instant, quiet: 1.0, timeout: 6)
         }
@@ -268,7 +309,6 @@ enum AnimationScenario: String, CaseIterable {
                 ))),
             ])
         case .openScrub, .openScrubCurved:
-            let completion = TimeWindow(from: .event("transition.open", .begin), to: .event("animator.completion", .instant))
             return CheckSuite(id: rawValue, checks: [
                 Check("scrub-display-next-commit", .scrubProgress(ScrubProgress(
                     animator: "transition.open", element: "divider", edge: .midX, samplePoint: .nextCommit, tolerance: 1
@@ -286,25 +326,8 @@ enum AnimationScenario: String, CaseIterable {
                     .init("animator.completion", ["position": "end"]),
                     .init("animator.state", ["state": "inactive"]),
                 ]))),
-                // UIKit animates the navigation title on its own clock, so the title does not
-                // follow a paused or reversed animator. Reported, not required. See the README.
-                Check("title-within-baseline-envelope", required: false, .relativePosition(RelativePosition(
-                    subject: "title.detail", .minX, reference: "divider", .midX,
-                    expected: .value(AnimationThresholds.titleEnvelopeCenter), tolerance: AnimationThresholds.titleEnvelopeHalfWidth,
-                    window: completion
-                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
-                Check("messages-no-vertical-jump", .continuity(Continuity(
-                    elements: "message.*", edge: .minY, maximumSpeed: AnimationThresholds.messageVerticalSpeed,
-                    allowance: AnimationThresholds.messageVerticalAllowance, window: completion
-                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
-                Check("opened-state", .finalState(FinalState(
-                    at: .traceEnd,
-                    state: ["listSelection": "Alex Morgan", "detailConversation": "Alex Morgan", "conversationSelected": "true"],
-                    elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
-                ))),
-            ])
+            ] + Self.drivenOpenChecks)
         case .openReverse:
-            let completion = TimeWindow(from: .event("transition.open", .begin), to: .event("animator.completion", .instant))
             return CheckSuite(id: rawValue, checks: [
                 Check("animator-states", .eventSequence(EventSequence([
                     .init("animator.state", ["state": "active", "running": "true", "reversed": "false"]),
@@ -315,22 +338,165 @@ enum AnimationScenario: String, CaseIterable {
                     .init("animator.completion", ["position": "end"]),
                     .init("animator.state", ["state": "inactive"]),
                 ]))),
-                // UIKit animates the navigation title on its own clock, so the title does not
-                // follow a paused or reversed animator. Reported, not required. See the README.
-                Check("title-within-baseline-envelope", required: false, .relativePosition(RelativePosition(
-                    subject: "title.detail", .minX, reference: "divider", .midX,
-                    expected: .value(AnimationThresholds.titleEnvelopeCenter), tolerance: AnimationThresholds.titleEnvelopeHalfWidth,
-                    window: completion
-                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
-                Check("messages-no-vertical-jump", .continuity(Continuity(
-                    elements: "message.*", edge: .minY, maximumSpeed: AnimationThresholds.messageVerticalSpeed,
-                    allowance: AnimationThresholds.messageVerticalAllowance, window: completion
-                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
-                Check("opened-state", .finalState(FinalState(
-                    at: .traceEnd,
-                    state: ["listSelection": "Alex Morgan", "detailConversation": "Alex Morgan", "conversationSelected": "true"],
+            ] + Self.drivenOpenChecks)
+        case .closeThenReopen:
+            let closing = TimeWindow(from: .event("transition.sidebar", .begin), to: .event("transition.sidebar", .end))
+            let reopening = TimeWindow(
+                from: .event("transition.sidebar", .begin, occurrence: 1), to: .event("transition.sidebar", .end, occurrence: 1)
+            )
+            let reopened = TimeWindow(from: .event("transition.sidebar", .end, occurrence: 1, offset: 0.05), to: .traceEnd)
+            return CheckSuite(id: rawValue, checks: [
+                Check("closed-state", .finalState(FinalState(
+                    at: Self.step(2, offset: -0.05), state: Self.closedState,
+                    elements: [ElementExpectation(id: "list", visible: true)], stableFor: 0.5
+                ))),
+                Check("reopened-state", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Alex Morgan"),
                     elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
                 ))),
+                Self.noVerticalJump("messages-no-vertical-jump-closing", closing, leadingGap: AnimationThresholds.sidebarLeadingSampleDelay),
+                Self.noVerticalJump("messages-no-vertical-jump-reopening", reopening, leadingGap: AnimationThresholds.sidebarLeadingSampleDelay),
+                Check("list-title-visible-closing", .visibility(Visibility(elements: "title.list", window: closing)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("list-title-visible-reopening", .visibility(Visibility(elements: "title.list", window: reopening)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("title-visible-reopening", .visibility(Visibility(elements: "title.detail", window: reopening)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("bubbles-no-overlap", .noOverlap(NoOverlap(
+                    elements: "message.*", window: TimeWindow(from: reopening.start, to: .traceEnd)
+                ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                // The close measures every message several times at the outgoing width. Reported, not
+                // required; the count guards against further passes. See the README.
+                Check("sizing-no-repeats", required: false, .eventBudget(EventBudget(
+                    name: "message.size", window: .wholeTrace, maximumDuplicates: 0, minimumCount: 1
+                ))),
+                Self.sizingBudget(252),
+                Check("no-work-after-reopen", .quiescence(Quiescence(events: ["message.size", "list.row.*"], window: reopened))),
+                Check("panes-still-after-reopen", .quiescence(Quiescence(
+                    stillElements: "message.*", tolerance: 0.5, window: reopened
+                ))),
+            ])
+        case .reselectDuringClose:
+            let last = TimeWindow(from: .event("transition.sidebar", .end, occurrence: -1, offset: 0.05), to: .traceEnd)
+            // Deselecting and reselecting block the main thread back to back, so the reversal is
+            // observed from the second sidebar change.
+            let reversing = TimeWindow(from: .event("transition.sidebar", .begin, occurrence: 1), to: .traceEnd)
+            return CheckSuite(id: rawValue, checks: [
+                Check("reselected-state", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Jamie Chen"),
+                    elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
+                ))),
+                Self.noVerticalJump("messages-no-vertical-jump", reversing, leadingGap: AnimationThresholds.sidebarLeadingSampleDelay),
+                Check("list-title-visible", .visibility(Visibility(
+                    elements: "title.list", window: reversing
+                ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("bubbles-no-overlap", .noOverlap(NoOverlap(elements: "message.*", window: last))),
+                Check("messages-inside-window", .visibility(Visibility(
+                    elements: "message.*", window: last, container: "window", containerAxes: .horizontal
+                ))),
+                Self.sizingBudget(252),
+                Check("no-work-after-reselect", .quiescence(Quiescence(events: ["message.size", "list.row.*"], window: last))),
+                Check("panes-still-after-reselect", .quiescence(Quiescence(
+                    stillElements: "message.*", tolerance: 0.5, window: last
+                ))),
+            ])
+        case .expandRestore:
+            let expanding = TimeWindow(from: .event("transition.detailSize", .begin), to: .event("transition.detailSize", .end))
+            let restoring = TimeWindow(
+                from: .event("transition.detailSize", .begin, occurrence: 1), to: .event("transition.detailSize", .end, occurrence: 1)
+            )
+            let resizing = TimeWindow(from: expanding.start, to: .traceEnd)
+            let restored = TimeWindow(from: .event("transition.detailSize", .end, occurrence: 1, offset: 0.05), to: .traceEnd)
+            return CheckSuite(id: rawValue, checks: [
+                Check("expanded-state", .finalState(FinalState(
+                    at: Self.step(2, offset: -0.05), state: Self.openedState("Alex Morgan", expanded: true), stableFor: 0.5
+                ))),
+                Check("restored-state", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Alex Morgan"),
+                    elements: [ElementExpectation(id: "title.detail", visible: true), ElementExpectation(id: "list", visible: true)],
+                    stableFor: 0.8
+                ))),
+                // Wider bubbles need fewer lines, so the rows close up by 22 pt in one step when the
+                // expansion ends. Reported, not required; the required check covers the motion before it.
+                Self.noVerticalJump("messages-no-vertical-jump-expanding", expanding, required: false),
+                Self.noVerticalJump(
+                    "messages-no-vertical-jump-before-reflow",
+                    TimeWindow(from: expanding.start, to: .event("transition.detailSize", .end, offset: -AnimationThresholds.expandReflowLead))
+                ),
+                // Restoring first reloads the rows at their narrow heights. A sample taken during that
+                // reload reads recycled cells at the origin, so the motion is judged after it.
+                Self.noVerticalJump(
+                    "messages-no-vertical-jump-restoring",
+                    TimeWindow(
+                        from: .event("transition.detailSize", .begin, occurrence: 1, offset: AnimationThresholds.restoreReloadLag),
+                        to: restoring.end
+                    )
+                ),
+                Check("title-visible", .visibility(Visibility(elements: "title.detail", window: resizing)
+                    .sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
+                Check("messages-visible", .visibility(Visibility(elements: "message.*", window: resizing)
+                    .sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
+                Check("messages-inside-window", .visibility(Visibility(
+                    elements: "message.*", window: resizing, container: "window", containerAxes: .horizontal
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
+                // One sample at the end of the expansion has a bubble over its neighbours. Reported, not
+                // required. See the README.
+                Check("bubbles-no-overlap", required: false, .noOverlap(NoOverlap(elements: "message.*", window: resizing)
+                    .sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
+                Check("bubbles-no-overlap-expanded", .noOverlap(NoOverlap(
+                    elements: "message.*",
+                    window: TimeWindow(from: .event("transition.detailSize", .end, offset: 0.05), to: Self.step(2, offset: -0.05))
+                ))),
+                Check("bubbles-no-overlap-restored", .noOverlap(NoOverlap(elements: "message.*", window: restored))),
+                Self.sizingBudget(168),
+                Check("panes-still-after-restore", .quiescence(Quiescence(
+                    stillElements: "message.*", tolerance: 0.5, window: restored
+                ))),
+                Check("no-work-after-restore", .quiescence(Quiescence(events: ["message.size", "list.row.*"], window: restored))),
+            ])
+        case .expandReverse:
+            let last = TimeWindow(from: .event("transition.detailSize", .end, occurrence: -1, offset: 0.05), to: .traceEnd)
+            return CheckSuite(id: rawValue, checks: [
+                Check("restored-state", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Alex Morgan"),
+                    elements: [ElementExpectation(id: "title.detail", visible: true), ElementExpectation(id: "list", visible: true)],
+                    stableFor: 0.8
+                ))),
+                Self.noVerticalJump(
+                    "messages-no-vertical-jump", TimeWindow(from: Self.step(1), to: .traceEnd),
+                    interiorGap: AnimationThresholds.resizeSampleGap
+                ),
+                Self.sizingBudget(112),
+                Check("messages-inside-window", .visibility(Visibility(
+                    elements: "message.*", window: TimeWindow(from: Self.step(1), to: .traceEnd),
+                    container: "window", containerAxes: .horizontal
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
+                Check("bubbles-no-overlap", .noOverlap(NoOverlap(elements: "message.*", window: last))),
+                Check("panes-still-after-restore", .quiescence(Quiescence(
+                    stillElements: "message.*", tolerance: 0.5, window: last
+                ))),
+            ])
+        case .sendMessage:
+            let sending = TimeWindow(from: .event("message.send", .instant), to: .traceEnd)
+            let sent = TimeWindow(from: .event("message.send", .instant, offset: 1.2), to: .traceEnd)
+            return CheckSuite(id: rawValue, checks: [
+                Check("sent-state", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Alex Morgan").merging(["messages": "\(AnimationThresholds.sampleMessageCount + 1)"]) { $1 },
+                    stableFor: 0.8
+                ))),
+                Check("bubbles-no-overlap", .noOverlap(NoOverlap(elements: "message.*", window: sent))),
+                // The newest bubbles stay on screen throughout; older ones scroll out as the new one arrives.
+                Check("messages-move-smoothly", .continuity(Continuity(
+                    elements: "message.2*", edge: .minY, maximumSpeed: AnimationThresholds.sendVerticalSpeed,
+                    allowance: AnimationThresholds.messageVerticalAllowance, window: sending, minimumCoverage: 0.5
+                ))),
+                Self.sizingBudget(57),
+                Check("messages-inside-window", .visibility(Visibility(
+                    elements: "message.*", window: sent, container: "window", containerAxes: .horizontal
+                ))),
+                Check("composer-still", .quiescence(Quiescence(stillElements: "composer", tolerance: 0.5, window: sending))),
+                Check("panes-still-after-send", .quiescence(Quiescence(stillElements: "message.*", tolerance: 0.5, window: sent))),
+                Check("no-list-work-after-send", .quiescence(Quiescence(events: ["list.row.*"], window: sent))),
             ])
         case .typeDraft:
             return CheckSuite(id: rawValue, checks: [
@@ -340,6 +506,61 @@ enum AnimationScenario: String, CaseIterable {
                 ))),
             ])
         }
+    }
+}
+
+extension AnimationScenario {
+    fileprivate static func step(_ index: Int, offset: Double = 0) -> TimeAnchor {
+        .event("scenario.step", .instant, occurrence: index, offset: offset)
+    }
+
+    fileprivate static let closedState = [
+        "listSelection": "none", "detailConversation": "none", "conversationSelected": "false",
+        "pendingConversation": "none", "sidebar": "visible", "detailTitle": "none", "detailExpanded": "false",
+    ]
+
+    fileprivate static func openedState(_ title: String, expanded: Bool = false) -> [String: String] {
+        [
+            "listSelection": title, "detailConversation": title, "detailTitle": title, "conversationSelected": "true",
+            "pendingConversation": "none", "sidebar": "hidden", "detailExpanded": "\(expanded)",
+        ]
+    }
+
+    fileprivate static func noVerticalJump(
+        _ id: String, _ window: TimeWindow, required: Bool = true,
+        allowance: Double = AnimationThresholds.messageVerticalAllowance,
+        leadingGap: Double = AnimationThresholds.leadingSampleDelay, interiorGap: Double? = nil
+    ) -> Check {
+        Check(id, required: required, .continuity(Continuity(
+            elements: "message.*", edge: .minY, maximumSpeed: AnimationThresholds.messageVerticalSpeed,
+            allowance: allowance, window: window
+        ).sampling(leadingGap: leadingGap, interiorGap: interiorGap)))
+    }
+
+    /// Checks shared by the scenarios that drive the open animator.
+    fileprivate static var drivenOpenChecks: [Check] {
+        let completion = TimeWindow(from: .event("transition.open", .begin), to: .event("animator.completion", .instant))
+        return [
+            // UIKit animates the navigation title on its own clock, so the title does not
+            // follow a paused or reversed animator. Reported, not required. See the README.
+            Check("title-within-baseline-envelope", required: false, .relativePosition(RelativePosition(
+                subject: "title.detail", .minX, reference: "divider", .midX,
+                expected: .value(AnimationThresholds.titleEnvelopeCenter), tolerance: AnimationThresholds.titleEnvelopeHalfWidth,
+                window: completion
+            ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
+            noVerticalJump("messages-no-vertical-jump", completion),
+            Check("opened-state", .finalState(FinalState(
+                at: .traceEnd, state: openedState("Alex Morgan"),
+                elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
+            ))),
+        ]
+    }
+
+    /// Message measurements are deterministic for a scenario, so more of them means an added layout pass.
+    fileprivate static func sizingBudget(_ count: Int) -> Check {
+        Check("sizing-within-baseline", .eventBudget(EventBudget(
+            name: "message.size", window: .wholeTrace, maximumCount: count, minimumCount: 1
+        )))
     }
 }
 
@@ -363,6 +584,19 @@ enum AnimationThresholds {
     /// simulator and 31–35 ms on device in Release. Interior gaps keep the 50 ms default;
     /// normal runs peak at 29 ms, and the main-thread-delay defect leaves 125–153 ms.
     static let leadingSampleDelay = 0.1
+    /// Deselecting blocks the main thread for 116–164 ms as the sidebar starts to move (Debug simulator).
+    static let sidebarLeadingSampleDelay = 0.25
+    /// Resizing the detail leaves up to 85 ms without a sample as each resize starts.
+    static let resizeSampleGap = 0.12
+    /// The rows reflow in the last two samples before the expansion's end event.
+    static let expandReflowLead = 0.04
+    /// The reload that starts a restore can reach the first sample, up to 40 ms after the begin event.
+    static let restoreReloadLag = 0.08
+    /// Messages in the sample Alex Morgan conversation.
+    static let sampleMessageCount = 28
+    /// Bubbles rise by one row during the 0.5 s send spring, at up to 390 pt/s in normal runs. A late
+    /// sample doubles the apparent speed; an insertion jump of a 46 pt row still exceeds this.
+    static let sendVerticalSpeed = 1200.0
     /// Total hitch time Instruments may report inside the open on device.
     static let hitchTimeDuringOpen = 0.0
     /// Hang time inside the open on device. The selection hang starts about 45 ms before the
