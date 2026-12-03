@@ -86,7 +86,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     private lazy var searchController: UISearchController = {
         let controller = UISearchController(searchResultsController: nil)
         controller.obscuresBackgroundDuringPresentation = false
-        controller.hidesNavigationBarDuringPresentation = false
+        // Below the title, the focused search bar takes the navigation bar's place as UIKit does by default.
+        controller.hidesNavigationBarDuringPresentation = searchAtTop
         controller.searchBar.delegate = self
         controller.delegate = self
         controller.searchBar.placeholder = "Search"

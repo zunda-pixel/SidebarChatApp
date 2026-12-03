@@ -611,7 +611,8 @@ class Journey:
         self.wait("portrait-search-underlap", top_search_underlap)
         self.run("screenshot", "--output", str(self.output / "portrait-search-underlap.png"))
         self.run("swipe", "180,210", "180,805", "--duration", "0.4")
-        self.tap(self.wait("search-field", empty_search))
+        resting_search = self.wait("search-field", empty_search)
+        self.tap(resting_search)
         self.run("type", chat.split()[0])
 
         def filtered(entries, *, search_at_top):
@@ -619,9 +620,10 @@ class Journey:
             require(not any(item.get("label") == other for item in entries), "Search must filter unrelated rows")
             field = self.conversation_search_field(entries)["frame"]
             if search_at_top:
-                title = self.element(entries, "Conversations", "Heading")
-                require(title["y"] + title["height"] <= field["y"] and field["y"] + field["height"] <= row["y"],
-                        "With bottom tabs, search belongs between the title and the list")
+                require(not any(item.get("label") in ("Conversations", "Select") for item in entries),
+                        "With bottom tabs, focused search replaces the navigation bar")
+                require(field["y"] <= resting_search["y"] - 40 and field["y"] + field["height"] <= row["y"],
+                        "With bottom tabs, focused search moves up above the list")
             else:
                 require(field["y"] >= row["y"] + row["height"], "With the sidebar, search belongs below the list")
             return row
