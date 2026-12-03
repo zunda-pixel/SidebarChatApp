@@ -35,7 +35,7 @@ the detail pane, the composer, Select and every visible bubble.
 | `open-reverse` | Start, reverse after 120 ms, resume forward 80 ms later | Animator states, completion at the end, final state |
 | `close-then-reopen` | Open, deselect at 1.5 s, select again at 3 s with the tiled sidebar visible | Closed and reopened states, no vertical message jumps in either direction, list title visible, no overlap, sizing count, nothing moving after the reopen |
 | `reselect-during-close` | Open, deselect at 1.5 s, select Jamie Chen 120 ms later | Final state on Jamie Chen, no vertical jumps while the sidebar reverses, messages inside the window, sizing count |
-| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, no vertical jumps before the closing reflow, no overlap when settled, sizing count |
+| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, no overlap, sizing count |
 | `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
 | `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
 
@@ -57,6 +57,14 @@ Use the inner display in landscape with the sidebar hidden, as in the verificati
 leaves `trace.json`, `suite.json`, `report.json`, `report.txt` and, with `--record`,
 `recording.mp4` aligned to the trace. The script exits 0 when all runs pass, 1 on any failure
 and 2 on inconclusive results.
+
+### Slow Animations
+
+With Simulator Slow Animations enabled, pass `--time-scale 10`. The app waits ten times longer
+before the scenario and between its steps, and the script waits ten times longer for the trace.
+Checks with fixed offsets after an event still use real time: `open-duration` reports unsupported
+and `send-message` judges its settled windows too early. Geometry checks of the other scenarios
+apply unchanged.
 
 ### Comparing two builds while refactoring
 
@@ -169,14 +177,15 @@ Message measurements were the same in every run: 252 for `close-then-reopen` and
 
 Findings in the current app, reported by optional checks:
 
-- When an expansion ends, bubbles that fit on fewer lines at the wider width shrink in one step
-  and the rows above them move 22 pt. During the expansion the text already runs on one line
-  inside the taller bubble. Restoring reserves the taller rows in one step before it starts. A
-  60 fps recording shows both steps.
-- A sample taken while the rows reload, at the end of an expansion or the start of a restore,
-  reads every bubble at the top of the list for one sample. The recording does not show it, so
-  it is a sampling artifact; `bubbles-no-overlap` over the whole resize is optional for that
-  reason and the settled windows are required.
+- Fixed after these runs: when an expansion ended, bubbles that fit on fewer lines at the wider
+  width shrank in one step and the rows above them moved 22 pt; restoring reserved the taller rows
+  in one step before it started. The rows now take their new heights inside the resize animation.
+  Verified on 2026-12-03 with Slow Animations enabled and `--time-scale 10` (measured speed 0.10):
+  `expand-restore` passed 3 of 3 runs and `expand-reverse` passed after its sizing budget changed
+  from 112 to 168, because a resize now measures the rows for the new width when it starts. A
+  60 fps recording shows the bubble and the rows above it moving through the whole resize. While a
+  two-line message is within about a fifth of the animation from its one-line size, its bubble is
+  up to 4 pt shorter than the two lines, which the bubble clips. Not verified at normal speed.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
