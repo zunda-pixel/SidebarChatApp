@@ -155,8 +155,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             searchController.searchBar.text = searchText
         }
         let selectItems = usesSeparateSelectBar ? [selectBarSpace] : [selectItem]
-        // With bottom tabs the tab bar occupies the bottom edge, so trash sits beside Done.
-        let doneItems = searchAtTop ? [doneItem, trashItem] : [doneItem]
+        // With bottom tabs the tab bar occupies the bottom edge, so trash follows Done at the trailing edge.
+        let doneItems = searchAtTop ? [trashItem, doneItem] : [doneItem]
         item.setRightBarButtonItems(selectingConversations ? doneItems : selectItems, animated: animated)
         if usesSeparateSelectBar {
             selectBar.isHidden = selectingConversations

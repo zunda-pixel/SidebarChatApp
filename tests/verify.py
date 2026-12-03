@@ -1241,8 +1241,8 @@ class Journey:
                     "Remove the space reserved for the hidden search bar")
             title = self.element(entries, "Conversations", "Heading")
             require(abs(trash["y"] - done["y"]) <= 2 and done["y"] < 100
-                    and title["x"] + title["width"] <= trash["x"] and trash["x"] + trash["width"] <= done["x"],
-                    "With bottom tabs, place trash beside Done at the trailing edge of the navigation bar")
+                    and title["x"] + title["width"] <= done["x"] and done["x"] + done["width"] <= trash["x"],
+                    "With bottom tabs, place Done and then trash at the trailing edge of the navigation bar")
             require(title["x"] <= 32, "Keep the Conversations title at the leading edge in selection mode")
             self.element(entries, "Chat", "RadioButton")
             return done
