@@ -252,6 +252,33 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
     }
 
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfiguration configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemAt indexPath: IndexPath
+    ) -> UITargetedPreview? {
+        rowPreview(for: configuration)
+    }
+
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        contextMenuConfiguration configuration: UIContextMenuConfiguration,
+        dismissalPreviewForItemAt indexPath: IndexPath
+    ) -> UITargetedPreview? {
+        rowPreview(for: configuration)
+    }
+
+    private func rowPreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+        // A deleted conversation has no row to return to.
+        guard let id = configuration.identifier as? UUID, let row = dataSource.indexPath(for: id),
+              let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell else { return nil }
+        let parameters = UIPreviewParameters()
+        // Lift the row in the shape of its selection background, over an opaque pane.
+        parameters.visiblePath = cell.selectionOutline
+        parameters.backgroundColor = conversationPaneBackground
+        return UITargetedPreview(view: cell, parameters: parameters)
+    }
+
     var onSelectionChange: ((Conversation.ID?) -> Void)?
     var onScrollBeginDragging: (() -> Void)?
     var onScroll: (() -> Void)?

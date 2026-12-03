@@ -138,6 +138,14 @@ final class ConversationTitleCell: UICollectionViewListCell {
         avatarLeading.constant = browsingInset + (showsCheckmark ? Self.selectionSlide : 0)
     }
 
+    /// The outline of the single-selection background, in the cell's coordinates.
+    var selectionOutline: UIBezierPath {
+        UIBezierPath(
+            roundedRect: bounds.insetBy(dx: Self.selectionMargin, dy: 0),
+            cornerRadius: Self.selectionCornerRadius
+        )
+    }
+
     override func preferredLayoutAttributesFitting(
         _ layoutAttributes: UICollectionViewLayoutAttributes
     ) -> UICollectionViewLayoutAttributes {
