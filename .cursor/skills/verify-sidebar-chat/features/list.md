@@ -50,6 +50,10 @@ On the physical iPhone Duo, select a conversation and swipe inward from the very
 
 Open the Duo simulator with `sim-use ios fold open`, rotate to portrait, and relaunch the app on Home. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-tab-bar --settle 3` to check both bottom tabs, the Home navigation title and sidebar button alignment, adding item 21 from the Home navigation bar in portrait and items 22 and 23 from the Home Add button in landscape without moving the list, opening an added item and returning to the list, conversation selection and deselection, and sidebar availability after rotating to landscape and back.
 
+### Tab bar while swiping back
+
+With bottom tabs, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-swipe-back`. The journey opens a conversation, holds a slow swipe back halfway and fails if the selected tab's tint appears in `swipe-back-midway.png`, then expects both tabs once the list has returned. Review that screenshot: the composer should be the only control at the bottom of the conversation pane. Any iPhone simulator in portrait works, as well as the Duo inner display.
+
 ### Row separators in portrait
 
 On the open iPhone Duo in portrait, capture Home and the unselected Chat list at the top with `sim-use screenshot`. Both lists should have a line above the first row and a line after each visible row, with the same thickness and horizontal insets. Run the portrait tab bar journey to assert that both lists use the same available width.

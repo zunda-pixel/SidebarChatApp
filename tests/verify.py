@@ -1012,6 +1012,50 @@ class Journey:
                  "--step", tap_step(back), "--step", "sleep 0.20", "--step", tap_step(next_row))
         self.wait("portrait-after-quick-switch", lambda entries: self.compact_detail(entries, next_chat))
 
+    def verify_portrait_swipe_back(self):
+        chat = conversation_name(6)
+
+        def tabs(entries):
+            return [item for item in entries if item["role"] == "RadioButton"
+                    and item.get("label") in ("Home", "Chat")]
+
+        def selected_tab(entries):
+            self.element(entries, "Conversations", "Heading")
+            require(len(tabs(entries)) == 2, "Show the tab bar with the portrait list")
+            return (self.element(entries, "Chat", "RadioButton"),
+                    max(item["frame"]["x"] + item["frame"]["width"] for item in entries))
+
+        def tint_in_tab(name):
+            # The selected tab is the only tinted content at the bottom of either pane.
+            path = self.output / f"{name}.png"
+            self.run("screenshot", "--output", str(path))
+            crop = [round(tab[key]) for key in ("width", "height", "x", "y")]
+            pixels = subprocess.check_output([
+                "ffmpeg", "-v", "error", "-i", str(path), "-vf",
+                f"scale={round(width)}:-1,crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]},format=rgb24",
+                "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+            ], timeout=15)
+            return sum(blue - red > 75 and blue - green > 30
+                       for red, green, blue in zip(pixels[::3], pixels[1::3], pixels[2::3]))
+
+        self.tap(self.wait("swipe-back-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
+        tab, width = self.wait("swipe-back-list", selected_tab)
+        visible = tint_in_tab("swipe-back-list")
+        require(visible >= 100, "Expected the selected Chat tab to be tinted")
+        self.tap(self.wait("swipe-back-row", lambda entries: self.element(entries, chat, "StaticText")))
+        self.wait("swipe-back-detail", lambda entries: self.compact_detail(entries, chat))
+        # Hold the list halfway on screen long enough to inspect it.
+        swipe = subprocess.Popen(self.command("swipe", "2,400", f"{width * 0.75},400", "--duration", "4"),
+                                 stdout=subprocess.DEVNULL)
+        try:
+            time.sleep(2)
+            midway = tint_in_tab("swipe-back-midway")
+            require(swipe.poll() is None, "Capture the swipe before it finishes")
+            require(midway * 10 < visible, "Keep the tab bar hidden until the swipe back finishes")
+        finally:
+            swipe.wait(timeout=45)
+        self.wait("swipe-back-returned", selected_tab)
+
     def verify_portrait_tab_bar(self):
         def bottom_tab(entries):
             self.element(entries, "Conversations", "Heading")
@@ -1395,6 +1439,8 @@ def main():
     mode.add_argument("--chat-separators", action="store_true", help="Check Chat separator endpoints with or without the sidebar and in split detail")
     mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
+    mode.add_argument("--portrait-swipe-back", action="store_true",
+                      help="Check the tab bar stays hidden while swiping back to the portrait list")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
     mode.add_argument("--chat-sidebar-titles", action="store_true", help="Check landscape title alignment across sidebar visibility changes")
     mode.add_argument("--sidebar-resume", action="store_true", help="Check sidebar visibility after foregrounding Taylor Reed")
@@ -1444,6 +1490,8 @@ def main():
                 journey.verify_split_minimum_width()
             elif args.portrait_quick_switch:
                 journey.verify_portrait_quick_switch()
+            elif args.portrait_swipe_back:
+                journey.verify_portrait_swipe_back()
             elif args.portrait_tab_bar:
                 journey.verify_portrait_tab_bar()
             elif args.chat_sidebar_titles:

@@ -1,7 +1,9 @@
 import UIKit
 import UIKitCorePrivate
 
-final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate {
+final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate,
+    UINavigationControllerDelegate
+{
     private let chat = ChatSplitViewController()
     private lazy var compactList = ChatListViewController(searchAtTop: true, messageSession: chat.messageSession)
     private let compactMessages = ChatMessagesViewController()
@@ -28,6 +30,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     init() {
         super.init(nibName: nil, bundle: nil)
         setViewControllers([chat], animated: false)
+        delegate = self
         compactListPane.title = "Conversations"
         compactListPane.navigationItem.backButtonDisplayMode = .minimal
         compactList.onSelectionChange = { [weak self] id in
@@ -36,12 +39,10 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         }
         compactMessages.sizesBubblesToView = true
         compactDetailPane.navigationItem.backButtonDisplayMode = .minimal
-        compactDetailPane.hidesBottomBarWhenPushed = true
         compactMessages.messageSession = chat.messageSession
         compactMessages.onOpenMeetingPlace = { [weak self] in
             guard let self, topViewController === compactDetailPane, transitionCoordinator == nil else { return }
             let destination = MeetingPlaceViewController()
-            destination.hidesBottomBarWhenPushed = true
             pushViewController(destination, animated: true)
         }
     }
@@ -147,6 +148,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             } else {
                 setViewControllers([compactListPane], animated: false)
             }
+            updateCompactTabBar(animated: false)
         } else {
             chat.setSearchText(compactList.searchText)
             compactList.clearSelection()
@@ -201,6 +203,24 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactList.clearSelection()
         configureCompactConversation(id)
         pushViewController(compactDetailPane, animated: true)
+        updateCompactTabBar(animated: true)
+    }
+
+    // hidesBottomBarWhenPushed restores the bar while a swipe back is still in progress.
+    private func updateCompactTabBar(animated: Bool) {
+        guard usesCompactStack else { return }
+        tabBarController?.setTabBarHidden(topViewController !== compactListPane, animated: animated)
+    }
+
+    func navigationController(
+        _ navigationController: UINavigationController,
+        didShow viewController: UIViewController,
+        animated: Bool
+    ) {
+        // The bar stays hidden when restored before the transition has been torn down.
+        DispatchQueue.main.async { [weak self] in
+            self?.updateCompactTabBar(animated: animated)
+        }
     }
 
     func tabBarController(
