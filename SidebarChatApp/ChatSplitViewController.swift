@@ -752,6 +752,10 @@ extension ChatSplitViewController {
         toggleDetailSize()
     }
 
+    func scrollMessagesForTesting(toMessageAt index: Int) {
+        messages.scrollForTesting(toMessageAt: index)
+    }
+
     func scrollMessagesToOldestForTesting() {
         messages.scrollToOldestForTesting()
     }

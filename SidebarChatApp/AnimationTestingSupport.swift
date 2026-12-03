@@ -102,6 +102,7 @@ enum AnimationScenario: String, CaseIterable {
     case expandRestore = "expand-restore"
     case expandReverse = "expand-reverse"
     case expandRestoreAtOldest = "expand-restore-at-oldest"
+    case expandRestoreInHistory = "expand-restore-in-history"
     case sendMessage = "send-message"
 
     /// Later steps start once the open has settled.
@@ -160,6 +161,13 @@ enum AnimationScenario: String, CaseIterable {
                 .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
                 .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
             ]
+        case .expandRestoreInHistory:
+            return [
+                open,
+                .init("scroll back to message 21", at: 1.0) { chat.scrollMessagesForTesting(toMessageAt: 21) },
+                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
+                .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
+            ]
         case .expandRestoreAtOldest:
             return [
                 open,
@@ -195,7 +203,7 @@ enum AnimationScenario: String, CaseIterable {
         case .typeDraft: .after(2.5)
         case .closeThenReopen: .after(2 * Self.settled + 1.6)
         case .reselectDuringClose, .expandReverse, .sendMessage: .after(Self.settled + 1.8)
-        case .expandRestore, .expandRestoreAtOldest: .after(2 * Self.settled + 1.4)
+        case .expandRestore, .expandRestoreAtOldest, .expandRestoreInHistory: .after(2 * Self.settled + 1.4)
         case .openScrub, .openScrubCurved, .openReverse:
             .quietAfter(event: "animator.completion", kind: .instant, quiet: 1.0, timeout: 6)
         }
@@ -474,6 +482,27 @@ enum AnimationScenario: String, CaseIterable {
                 ))),
                 Check("no-work-after-restore", .quiescence(Quiescence(events: ["message.size", "list.row.*"], window: restored))),
             ])
+        case .expandRestoreInHistory:
+            // Message 21 is the row above the composer. Newer rows under the composer change height,
+            // and the row being read stays where it is.
+            func rowInPlace(_ id: String, from start: TimeAnchor, to end: TimeAnchor) -> Check {
+                Check(id, .relativePosition(RelativePosition(
+                    subject: "message.21", .maxY, reference: "composer", .minY,
+                    expected: .value(AnimationThresholds.readingRowAboveComposer), tolerance: 1.5,
+                    window: TimeWindow(from: start, to: end)
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap)))
+            }
+            return CheckSuite(id: rawValue, checks: [
+                Check("restored-state", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Alex Morgan"),
+                    elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
+                ))),
+                rowInPlace("reading-row-in-place-before", from: Self.step(1, offset: 0.2), to: Self.step(2, offset: -0.05)),
+                rowInPlace("reading-row-in-place-resizing", from: Self.step(2), to: .traceEnd),
+                Check("text-fits-its-bubble", .eventBudget(EventBudget(
+                    name: "message.text.clipped", window: .wholeTrace, maximumCount: 0
+                ))),
+            ])
         case .expandRestoreAtOldest:
             // The oldest message stays below the title before, during and after the resize.
             func oldestInPlace(_ id: String, from start: TimeAnchor, to end: TimeAnchor) -> Check {
@@ -651,6 +680,8 @@ enum AnimationThresholds {
     static let sidebarLeadingSampleDelay = 0.25
     /// Resizing the detail leaves up to 85 ms without a sample as each resize starts.
     static let resizeSampleGap = 0.12
+    /// Distance from the composer's top edge up to the bottom of the row scrolled to in history.
+    static let readingRowAboveComposer = -10.0
     /// Distance from the detail title's bottom edge to the oldest bubble when scrolled to it.
     static let oldestMessageBelowTitle = 39.7
     /// Space between a bubble's side edges and its text.
