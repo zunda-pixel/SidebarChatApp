@@ -168,8 +168,10 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         // Keep the outgoing search view attached until UIKit matches the toolbar items.
         host.setToolbarItems(toolbarItems, animated: animated)
         if selectingConversations {
-            item.searchBarPlacementAllowsToolbarIntegration = false
+            // Remove the controller first. Without toolbar integration, UIKit would move
+            // its search button into the navigation bar beside Done.
             item.searchController = nil
+            item.searchBarPlacementAllowsToolbarIntegration = false
         }
         host.navigationController?.setToolbarHidden(toolbarItems.isEmpty, animated: animated)
     }

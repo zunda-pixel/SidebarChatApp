@@ -125,6 +125,8 @@ In landscape with the tiled sidebar closed, select Alex Morgan and keep search i
 
 On the iPhone Duo inner display in portrait, open Chat at the top of the conversation list. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output selection-search.mp4`. Tap Select, wait for the search field to disappear, then tap Done. Review the recording to confirm that UIKit removes the search bar when entering selection and restores it when leaving. The search field must be absent from the accessibility tree in selection mode and present again after Done. The system Done button must animate into and out of the trailing navigation bar position. Check that the trash appears in the list toolbar in both orientations. Keep the recordings and both accessibility outlines.
 
+In the same landscape recording, crop the trailing end of the list navigation bar from the tap on Select until Done settles, for example with `ffmpeg -ss <tap time> -t 1 -i <recording> -vf "fps=30,transpose=1,crop=700:160:540:60,tile=5x6" -frames:v 1 select-button.png` for a raw `sim-use record-video` capture of the Duo inner display. Select must give way to Done alone. A magnifying-glass button must not appear beside Done in any frame.
+
 ### Row motion with Slow Animations
 
 1. On the open iPhone Duo inner display in landscape, open Chat with a conversation selected, the tiled sidebar closed, and the first conversation row visible.
