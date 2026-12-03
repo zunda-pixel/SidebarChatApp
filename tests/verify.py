@@ -749,7 +749,14 @@ class Journey:
         for number, followup in enumerate(("Newest bubble motion check", "Next bubble motion check"), 1):
             self.tap(self.wait(f"latest-composer-{number}", empty_composer))
             self.run("type", followup)
-            self.tap(self.wait(f"latest-send-ready-{number}", lambda entries: self.element(entries, "Send", "Button")))
+
+            def send_ready(entries):
+                # Focusing the composer raises the software keyboard, which moves the messages.
+                nonlocal previous_bubble
+                previous_bubble = self.element(entries, previous_label, "StaticText")
+                return self.element(entries, "Send", "Button")
+
+            self.tap(self.wait(f"latest-send-ready-{number}", send_ready))
 
             def latest_sent(entries):
                 bubble = self.element(entries, followup, "StaticText")
@@ -768,6 +775,12 @@ class Journey:
             previous_label = followup
         self.run("screenshot", "--output", str(self.output / "latest-send-settled.png"))
 
+        if self.run("ios", "keyboard-state").strip() == "soft":
+            # The composer's keyboard covers the search field. Drag it away from the messages.
+            composer = self.wait("landscape-composer-keyboard", empty_composer)
+            x = composer["x"] + composer["width"] / 2
+            self.run("swipe", f"{x},{composer['y'] - 120}", f"{x},{screen['height'] - 10}", "--duration", "0.6")
+            self.wait("landscape-keyboard-dismissed", self.conversation_search_field)
         self.tap(field)
         self.run("ios", "key-combo", "--modifiers", "227", "--key", "4")
         self.run("ios", "key", "42")

@@ -395,6 +395,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if splitLeading.constant != leading {
             splitLeading.constant = leading
         }
+        // UIKit overlays the list when the columns briefly exceed the width, as they do before the
+        // vertical toolbar's safe area arrives during rotation, and does not return to tiling.
+        if split.displayMode == .oneOverSecondary {
+            split.preferredDisplayMode = .automatic
+            split.preferredDisplayMode = .oneBesideSecondary
+        }
     }
 
     private func alignSeparator() {
