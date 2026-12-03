@@ -436,6 +436,9 @@ enum AnimationScenario: String, CaseIterable {
                     "messages-no-vertical-jump-restoring", TimeWindow(from: Self.step(2, offset: -0.05), to: .traceEnd),
                     speed: AnimationThresholds.resizeVerticalSpeed, interiorGap: AnimationThresholds.resizeSampleGap
                 ),
+                Check("text-fits-its-bubble", .eventBudget(EventBudget(
+                    name: "message.text.clipped", window: .wholeTrace, maximumCount: 0
+                ))),
                 Check("rows-follow-the-resize", .continuity(Continuity(
                     elements: "message.*", edge: .height, maximumSpeed: AnimationThresholds.resizeVerticalSpeed,
                     allowance: AnimationThresholds.messageVerticalAllowance, window: resizing
@@ -472,6 +475,9 @@ enum AnimationScenario: String, CaseIterable {
                     "messages-no-vertical-jump", TimeWindow(from: Self.step(1), to: .traceEnd),
                     speed: AnimationThresholds.resizeVerticalSpeed, interiorGap: AnimationThresholds.resizeSampleGap
                 ),
+                Check("text-fits-its-bubble", .eventBudget(EventBudget(
+                    name: "message.text.clipped", window: .wholeTrace, maximumCount: 0
+                ))),
                 // The rows take their new heights when a resize starts, so the reversal measures them again.
                 Self.sizingBudget(168),
                 Check("messages-inside-window", .visibility(Visibility(

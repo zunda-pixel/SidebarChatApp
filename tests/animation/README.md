@@ -35,7 +35,7 @@ the detail pane, the composer, Select and every visible bubble.
 | `open-reverse` | Start, reverse after 120 ms, resume forward 80 ms later | Animator states, completion at the end, final state |
 | `close-then-reopen` | Open, deselect at 1.5 s, select again at 3 s with the tiled sidebar visible | Closed and reopened states, no vertical message jumps in either direction, list title visible, no overlap, sizing count, nothing moving after the reopen |
 | `reselect-during-close` | Open, deselect at 1.5 s, select Jamie Chen 120 ms later | Final state on Jamie Chen, no vertical jumps while the sidebar reverses, messages inside the window, sizing count |
-| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, no overlap, sizing count |
+| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, resizing text never taller than its bubble, no overlap, sizing count |
 | `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
 | `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
 
@@ -187,9 +187,17 @@ Findings in the current app, reported by optional checks:
   instead of 112, because a resize now measures them for the new width when it starts. With Slow
   Animations enabled and `--time-scale 10` (measured speed 0.10), `expand-restore` passed 3 of 3
   runs. A 60 fps recording at each speed shows the bubble and the rows above it moving through
-  the whole resize. For the last five to eight frames before a two-line message becomes one line,
-  and the first frames after it becomes two lines again, the bubble is up to 4 pt shorter than
-  the two lines and clips about 2 pt of the text at its top and bottom.
+  the whole resize.
+- Fixed after that: with the rows resizing, a two-line message stayed wrapped until its bubble
+  reached the final width, so for the last five to eight frames the bubble was up to 4 pt shorter
+  than the two lines and clipped about 2 pt at the top and bottom. `text-fits-its-bubble` counts
+  the frames in which the resizing text is taller than its bubble: 9 in each `expand-restore` run
+  before the fix, 0 after it in 6 of 6 runs of `expand-restore` and `expand-reverse`. Resizing
+  text now borrows up to 16 pt from the side margins when the bubble is within that distance of
+  its final width, so it takes its final wrapping earlier. In the recording the sample message
+  becomes one line about two thirds of the way through the expansion. A message whose last line
+  break disappears in the final fifth of a resize wider than about 90 pt could still exceed its
+  bubble; the sample conversation has none.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled

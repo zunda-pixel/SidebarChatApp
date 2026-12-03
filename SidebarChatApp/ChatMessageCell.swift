@@ -1,7 +1,10 @@
+import AnimationTesting
 import UIKit
 
 final class ChatMessageCell: UICollectionViewCell {
     private static let textInset: CGFloat = 14
+    /// Resizing text may take this much of the 28 pt side margins.
+    private static let wrapAllowance: CGFloat = 16
     private let bubble = UIView()
     private let bubbleBackground = UIView()
     private let messageLabel = UILabel()
@@ -106,9 +109,18 @@ final class ChatMessageCell: UICollectionViewCell {
     func updateAnimatedText() {
         guard isResizing else { return }
         let visible = bubbleBackground.layer.presentation()?.bounds.size ?? bubbleBackground.bounds.size
-        let width = visible.width - 2 * Self.textInset
+        // A bubble that is nearly at its final width wraps as it will there, borrowing from its side
+        // margins. Otherwise a line that only fits at the final width stays wrapped until the last
+        // frame, while the bubble has already shrunk towards the height of the shorter text.
+        let borrowed = min(Self.wrapAllowance, abs(bubbleBackground.bounds.width - visible.width))
+        let width = visible.width - 2 * Self.textInset + borrowed
         let height = ceil(animatedLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
-        animatedLabel.frame = CGRect(x: Self.textInset, y: (visible.height - height) / 2, width: width, height: height)
+        animatedLabel.frame = CGRect(
+            x: Self.textInset - borrowed / 2, y: (visible.height - height) / 2, width: width, height: height
+        )
+        if height > visible.height + 0.5 {
+            AppInstrumentation.shared.event("message.text.clipped", input: ["by": "\(height - visible.height)"])
+        }
     }
 
     func finishAnimatedText() {
