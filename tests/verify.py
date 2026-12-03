@@ -538,8 +538,19 @@ class Journey:
         # Start above the search bar in the list's bottom toolbar.
         self.run("swipe", f"{x},520", f"{x},125", "--duration", "0.25")
         time.sleep(max(1, self.settle))
-        chat = self.wait("rows-scrolled", scrolled)
-        names = list(visible_rows(json.loads((self.output / "rows-scrolled.json").read_text())["data"]["entries"]))
+        # The flick keeps decelerating for a while. Wait until two outlines agree.
+        previous = None
+        for _ in range(12):
+            chat = self.wait("rows-scrolled", scrolled)
+            rows = visible_rows(json.loads((self.output / "rows-scrolled.json").read_text())["data"]["entries"])
+            if previous is not None and previous.keys() == rows.keys() and all(
+                    abs(previous[name]["y"] - rows[name]["y"]) <= 0.5 for name in rows):
+                break
+            previous = rows
+            time.sleep(0.5)
+        else:
+            raise RuntimeError("rows-scrolled: the list did not come to rest")
+        names = list(rows)
         index = names.index(chat)
         before = self.wait("rows-scrolled", lambda entries: layout(entries, False))
         self.tap(before[index])
