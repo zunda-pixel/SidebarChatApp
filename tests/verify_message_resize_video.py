@@ -6,7 +6,7 @@ Record Avery Brooks scrolled to its oldest messages, so the long third message
 """
 import argparse
 
-from verify_selection_video import CONTENT_RIGHT, HEIGHT, WIDTH, frames, ink_bounds
+from verify_selection_video import CONTENT_RIGHT, WIDTH, frames, ink_bounds
 
 FPS = 60
 # The fifth row's selection background starts 20 pt inside the list. These lines cross it
@@ -59,9 +59,14 @@ def long_bubble(frame, edge):
     width = max(fills.values())
     if width == 0:
         return 0, None
-    top = next(y for y, fill in fills.items() if fill >= width * 0.95)
-    # A two-line bubble is 60 pt tall.
-    bottom = max(y for y, fill in fills.items() if fill >= width * 0.95 and y - top <= round(64 * HEIGHT / 669))
+    # Lines through the text keep at least a quarter of the fill. Other bubbles are separated by unfilled lines.
+    lines = list(fills)
+    top = bottom = max(range(len(lines)), key=lambda index: fills[lines[index]])
+    while top > 0 and fills[lines[top - 1]] >= width * 0.25:
+        top -= 1
+    while bottom + 1 < len(lines) and fills[lines[bottom + 1]] >= width * 0.25:
+        bottom += 1
+    top, bottom = lines[top], lines[bottom]
     return width, (top, bottom)
 
 
