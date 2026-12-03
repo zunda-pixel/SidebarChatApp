@@ -43,7 +43,9 @@ private final class ChatMessageLayout: UICollectionViewFlowLayout {
     }
 }
 
-final class ChatMessagesViewController: UICollectionViewController, UICollectionViewDelegateFlowLayout {
+final class ChatMessagesViewController: UICollectionViewController, UICollectionViewDelegateFlowLayout,
+    UIKitCorePrivateContextMenuInteractionDelegate
+{
     static let horizontalInset: CGFloat = 20
 
     enum ScrollPosition {
@@ -300,6 +302,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsSelection = false
+        // The collection view's own menu offers no way to choose the menu's edge.
+        collectionView.addInteraction(UIContextMenuInteraction(delegate: self))
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
             self.collectionView.collectionViewLayout.invalidateLayout()
         }
@@ -439,14 +443,13 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         return cellSize
     }
 
-    override func collectionView(
-        _ collectionView: UICollectionView,
-        contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
-        point: CGPoint
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configurationForMenuAtLocation location: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let indexPath = indexPaths.first,
+        guard let indexPath = collectionView.indexPathForItem(at: location),
               let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell,
-              cell.bubbleFrame.contains(cell.contentView.convert(point, from: collectionView)) else { return nil }
+              cell.bubbleFrame.contains(cell.contentView.convert(location, from: collectionView)) else { return nil }
         let message = message(at: indexPath)
         return UIContextMenuConfiguration(identifier: message.id as NSUUID, previewProvider: nil) { [weak self] _ in
             UIMenu(children: [
@@ -460,27 +463,36 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
     }
 
-    override func collectionView(
-        _ collectionView: UICollectionView,
-        contextMenuConfiguration configuration: UIContextMenuConfiguration,
-        highlightPreviewForItemAt indexPath: IndexPath
-    ) -> UITargetedPreview? {
-        bubblePreview(at: indexPath, for: configuration)
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        styleForMenuWith configuration: UIContextMenuConfiguration
+    ) -> any ContextMenuStyle {
+        // UIKit otherwise opens the menu above bubbles in the lower half of the screen.
+        makeDefaultContextMenuStyle(menuAttachmentEdge: .bottom)
     }
 
-    override func collectionView(
-        _ collectionView: UICollectionView,
-        contextMenuConfiguration configuration: UIContextMenuConfiguration,
-        dismissalPreviewForItemAt indexPath: IndexPath
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        bubblePreview(at: indexPath, for: configuration)
+        bubblePreview(for: configuration)
     }
 
-    private func bubblePreview(at indexPath: IndexPath, for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
-        // A deleted message leaves another message at its index path.
-        guard indexPath.item < messages.count,
-              message(at: indexPath).id == (configuration.identifier as? UUID),
-              let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell else { return nil }
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        dismissalPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        bubblePreview(for: configuration)
+    }
+
+    private func bubblePreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+        // A deleted message has no bubble to return to.
+        guard let id = configuration.identifier as? UUID,
+              let index = messages.firstIndex(where: { $0.id == id }),
+              let cell = collectionView.cellForItem(at: IndexPath(item: messages.count - 1 - index, section: 0))
+                as? ChatMessageCell else { return nil }
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
         parameters.visiblePath = UIBezierPath(

@@ -1033,13 +1033,19 @@ class Journey:
             return copy, delete
 
         def open_menu(name, label):
-            self.wait(f"{name}-bubble", lambda entries: self.element(entries, label, "StaticText"))
+            bubble = self.wait(f"{name}-bubble", lambda entries: self.element(entries, label, "StaticText"))
             self.run("long-press", "--label", label)
-            return self.wait(f"{name}-menu", menu)
+            copy, delete = self.wait(f"{name}-menu", menu)
+            return copy, delete, bubble
 
         self.tap(self.wait("message-menu-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
         self.tap(self.wait("message-menu-row", lambda entries: self.element(entries, chat, "StaticText")))
         self.wait("message-menu-detail", lambda entries: self.compact_detail(entries, chat))
+        # UIKit's own placement opens the menu above a bubble this low on the screen.
+        copy, _, bubble = open_menu("message-menu-edge", "A guide to walking trails around the city.")
+        require(copy["y"] >= bubble["y"] + bubble["height"] - 1, "Open the bubble menu below the bubble")
+        self.tap(self.wait("message-menu-dismiss",
+                           lambda entries: self.element(entries, "Dismiss context menu", "Button")))
         self.tap(open_menu("message-copy", incoming)[0])
         copied = subprocess.check_output(["xcrun", "simctl", "pbpaste", self.device], text=True, timeout=15)
         require(copied == incoming, f"Copy the bubble text, got {copied!r}")
