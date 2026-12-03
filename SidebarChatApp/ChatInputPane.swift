@@ -38,8 +38,9 @@ final class ChatInputPane: UIViewController {
             )
         } else {
             content.view.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
-            setContentScrollView(content.view as? UIScrollView, for: .top)
-            setContentScrollView(content.view as? UIScrollView, for: .bottom)
+            let scrollView = (content as? ChatListViewController)?.collectionView ?? content.view as? UIScrollView
+            setContentScrollView(scrollView, for: .top)
+            setContentScrollView(scrollView, for: .bottom)
         }
         let onScroll: () -> Void = { [weak self] in self?.updateScrollIndicator(show: true) }
         (content as? ChatListViewController)?.onScroll = onScroll

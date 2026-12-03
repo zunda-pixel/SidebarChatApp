@@ -139,7 +139,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         self.usesSeparateSelectBar = usesSeparateSelectBar
         host.definesPresentationContext = true
         host.navigationItem.preferredSearchBarPlacement = searchAtTop ? .stacked : .integrated
-        host.navigationItem.hidesSearchBarWhenScrolling = false
+        host.navigationItem.hidesSearchBarWhenScrolling = searchAtTop
         updateNavigationItems(animated: false)
     }
 
@@ -354,6 +354,22 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
               let indexPath = dataSource.indexPath(for: id),
               let cell = collectionView.cellForItem(at: indexPath) as? ConversationTitleCell else { return }
         cell.updatePreview(messageSession.latestMessage(for: id))
+    }
+
+    private var hasCollapsedSearch = false
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard searchAtTop, !hasCollapsedSearch else { return }
+        hasCollapsedSearch = true
+        // UIKit leaves the bar open over a list that manages its own top inset.
+        let top = -collectionView.contentInset.top
+        if collectionView.contentOffset.y <= top {
+            collectionView.setContentOffset(
+                CGPoint(x: collectionView.contentOffset.x, y: top + searchController.searchBar.frame.height),
+                animated: false
+            )
+        }
     }
 
     override func viewSafeAreaInsetsDidChange() {

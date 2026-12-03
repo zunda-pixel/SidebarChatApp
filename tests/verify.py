@@ -597,19 +597,14 @@ class Journey:
                     "The empty search field must display the Search placeholder")
             return field["frame"]
 
+        def hidden_search(entries):
+            self.element(entries, "Conversations", "Heading")
+            require(not any(item["role"] == "TextField" for item in entries),
+                    "With bottom tabs, keep search hidden until the list is pulled down")
+
+        self.wait("portrait-search-hidden", hidden_search)
         self.run("swipe", "180,755", "180,210", "--duration", "0.4")
-
-        def top_search_underlap(entries):
-            field = empty_search(entries)
-            center = field["y"] + field["height"] / 2
-            require(any(item.get("label") in CONVERSATION_NAMES
-                        and item["role"] == "StaticText"
-                        and item["frame"]["y"] <= center < item["frame"]["y"] + item["frame"]["height"]
-                        for item in entries),
-                    "A conversation row must continue behind the top search bar")
-
-        self.wait("portrait-search-underlap", top_search_underlap)
-        self.run("screenshot", "--output", str(self.output / "portrait-search-underlap.png"))
+        self.wait("portrait-search-scrolled-away", hidden_search)
         self.run("swipe", "180,210", "180,805", "--duration", "0.4")
         resting_search = self.wait("search-field", empty_search)
         self.tap(resting_search)
@@ -1143,6 +1138,9 @@ class Journey:
             return self.element(entries, "Chat")
 
         self.tap(self.wait("portrait-home-screen", home_screen))
+        # Pull the list down to reveal the search bar that selection mode removes.
+        self.run("swipe", "180,300", "180,560", "--duration", "0.6")
+        self.wait("portrait-search-revealed", self.conversation_search_field)
         before_selection = self.wait("portrait-chat-restored", bottom_tab)
         self.tap(self.wait("portrait-select", lambda entries: self.element(entries, "Select", "Button")))
         self.tap(self.wait("portrait-check-row", lambda entries: self.element(entries, CHAT, "StaticText")))
@@ -1161,13 +1159,21 @@ class Journey:
 
         self.tap(self.wait("portrait-navigation-trash", portrait_trash))
         def after_done(entries):
+            require(not any(item["role"] == "TextField" for item in entries),
+                    "Return from selection with search hidden above the list")
+            return bottom_tab(entries)
+
+        self.wait("portrait-chat-after-done", after_done)
+        self.run("swipe", "180,300", "180,560", "--duration", "0.6")
+
+        def search_restored(entries):
             self.conversation_search_field(entries)
             row = bottom_tab(entries)
             require(abs(row["y"] - before_selection["y"]) <= 1,
                     "Restore the search bar and row position after selection")
             return row
 
-        initial_row = self.wait("portrait-chat-after-done", after_done)
+        initial_row = self.wait("portrait-search-after-done", search_restored)
         self.tap(initial_row)
 
         self.wait("portrait-detail", self.compact_detail)
