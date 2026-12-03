@@ -155,18 +155,17 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             searchController.searchBar.text = searchText
         }
         let selectItems = usesSeparateSelectBar ? [selectBarSpace] : [selectItem]
-        item.setRightBarButtonItems(selectingConversations ? [doneItem] : selectItems, animated: animated)
+        // With bottom tabs the tab bar occupies the bottom edge, so trash sits beside Done.
+        let doneItems = searchAtTop ? [doneItem, trashItem] : [doneItem]
+        item.setRightBarButtonItems(selectingConversations ? doneItems : selectItems, animated: animated)
         if usesSeparateSelectBar {
             selectBar.isHidden = selectingConversations
         }
         var toolbarItems: [UIBarButtonItem] = []
-        if searchAtTop {
-            // The bottom tab bar already occupies the bottom edge.
-            item.setLeftBarButtonItems(selectingConversations ? [trashItem] : [], animated: animated)
-        } else if selectingConversations {
-            toolbarItems = [.flexibleSpace(), trashItem]
-        } else {
-            toolbarItems = [item.searchBarPlacementBarButtonItem]
+        if !searchAtTop {
+            toolbarItems = selectingConversations
+                ? [.flexibleSpace(), trashItem]
+                : [item.searchBarPlacementBarButtonItem]
         }
         // Keep the outgoing search view attached until UIKit matches the toolbar items.
         host.setToolbarItems(toolbarItems, animated: animated)

@@ -1193,6 +1193,7 @@ class Journey:
         require(abs(home_first_row["width"] - chat_first_row["width"]) <= 2,
                 "Use the full list width for Chat rows when no conversation is selected")
         chat_title = self.wait("portrait-chat-title", lambda entries: self.element(entries, "Conversations", "Heading"))
+        require(chat_title["x"] <= 32, "Keep the Conversations title at the leading edge with bottom tabs")
         home_center = home_title["x"] + home_title["width"] / 2
         list_center = home_first_row["x"] + home_first_row["width"] / 2
         require(abs(home_center - list_center) <= 2 and abs(home_title["y"] - chat_title["y"]) <= 2,
@@ -1240,8 +1241,9 @@ class Journey:
                     "Remove the space reserved for the hidden search bar")
             title = self.element(entries, "Conversations", "Heading")
             require(abs(trash["y"] - done["y"]) <= 2 and done["y"] < 100
-                    and trash["x"] + trash["width"] <= title["x"] and done["x"] >= title["x"] + title["width"],
-                    "With bottom tabs, place trash at the leading edge of the navigation bar and Done at its trailing edge")
+                    and title["x"] + title["width"] <= trash["x"] and trash["x"] + trash["width"] <= done["x"],
+                    "With bottom tabs, place trash beside Done at the trailing edge of the navigation bar")
+            require(title["x"] <= 32, "Keep the Conversations title at the leading edge in selection mode")
             self.element(entries, "Chat", "RadioButton")
             return done
 

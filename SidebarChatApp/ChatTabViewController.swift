@@ -32,6 +32,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         setViewControllers([chat], animated: false)
         delegate = self
         compactListPane.title = "Conversations"
+        // Lead with the title, as the split list does.
+        compactListPane.navigationItem.style = .editor
         compactListPane.navigationItem.backButtonDisplayMode = .minimal
         compactList.onSelectionChange = { [weak self] id in
             guard let id else { return }
