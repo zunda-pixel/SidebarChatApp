@@ -180,12 +180,16 @@ Findings in the current app, reported by optional checks:
 - Fixed after these runs: when an expansion ended, bubbles that fit on fewer lines at the wider
   width shrank in one step and the rows above them moved 22 pt; restoring reserved the taller rows
   in one step before it started. The rows now take their new heights inside the resize animation.
-  Verified on 2026-12-03 with Slow Animations enabled and `--time-scale 10` (measured speed 0.10):
-  `expand-restore` passed 3 of 3 runs and `expand-reverse` passed after its sizing budget changed
-  from 112 to 168, because a resize now measures the rows for the new width when it starts. A
-  60 fps recording shows the bubble and the rows above it moving through the whole resize. While a
-  two-line message is within about a fifth of the animation from its one-line size, its bubble is
-  up to 4 pt shorter than the two lines, which the bubble clips. Not verified at normal speed.
+  Verified on 2026-12-03 at normal speed: `expand-restore` and `expand-reverse` passed 6 of 6
+  runs and the other ten scenarios 3 of 3. `characterize.py` against the traces from before the
+  fix differs only in `expand-reverse`, where the rows now move during the interrupted expansion
+  (lowest two-line bubble height 46–47 pt instead of 60 pt) and the rows are measured 168 times
+  instead of 112, because a resize now measures them for the new width when it starts. With Slow
+  Animations enabled and `--time-scale 10` (measured speed 0.10), `expand-restore` passed 3 of 3
+  runs. A 60 fps recording at each speed shows the bubble and the rows above it moving through
+  the whole resize. For the last five to eight frames before a two-line message becomes one line,
+  and the first frames after it becomes two lines again, the bubble is up to 4 pt shorter than
+  the two lines and clips about 2 pt of the text at its top and bottom.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
