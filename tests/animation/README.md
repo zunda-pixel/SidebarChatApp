@@ -19,8 +19,10 @@ The open animation is a `UIViewPropertyAnimator` started through
 `AppInstrumentation.animators`. With no scenario driver the hub starts it unchanged; the scrub and
 reverse scenarios claim the same production animator.
 
-Instrumented work: `transition.open` and `transition.sidebar` animation intervals, `message.size`
-for each message measurement with its full input, `list.row.configure` and `list.row.selection`.
+Instrumented work: `transition.open`, `transition.sidebar` and `transition.detailSize` animation
+intervals, `message.size` for each message measurement with its full input, `message.send`,
+`list.row.configure` and `list.row.selection`. Tracked elements: the list, divider, both titles,
+the detail pane, the composer, Select and every visible bubble.
 
 | Scenario | Steps | Main checks |
 | --- | --- | --- |
@@ -31,6 +33,11 @@ for each message measurement with its full input, `list.row.configure` and `list
 | `type-draft` | Open, then type 10 characters | No list row updates or message sizing while typing |
 | `open-scrub`, `open-scrub-curved` | Pause the open animator and hold fractions 0, 0.25, 0.5, 0.75 and 1 | Display after each `fractionComplete` change, animator states, completion position |
 | `open-reverse` | Start, reverse after 120 ms, resume forward 80 ms later | Animator states, completion at the end, final state |
+| `close-then-reopen` | Open, deselect at 1.5 s, select again at 3 s with the tiled sidebar visible | Closed and reopened states, no vertical message jumps in either direction, list title visible, no overlap, sizing count, nothing moving after the reopen |
+| `reselect-during-close` | Open, deselect at 1.5 s, select Jamie Chen 120 ms later | Final state on Jamie Chen, no vertical jumps while the sidebar reverses, messages inside the window, sizing count |
+| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, no vertical jumps before the closing reflow, no overlap when settled, sizing count |
+| `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
+| `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
 
 ## Run
 
@@ -50,6 +57,28 @@ Use the inner display in landscape with the sidebar hidden, as in the verificati
 leaves `trace.json`, `suite.json`, `report.json`, `report.txt` and, with `--record`,
 `recording.mp4` aligned to the trace. The script exits 0 when all runs pass, 1 on any failure
 and 2 on inconclusive results.
+
+### Comparing two builds while refactoring
+
+`characterize.py` compares the traces of two builds. Record every scenario with the build to keep,
+change the code, record again and compare:
+
+```sh
+for scenario in open-conversation open-then-close switch-during-open type-draft open-scrub open-reverse \
+    close-then-reopen reselect-during-close expand-restore expand-reverse send-message; do
+  python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario $scenario --runs 6 --output /tmp/animation/before/$scenario
+done
+# Change the code, build, install, then record to /tmp/animation/after with --runs 3.
+python3 tests/animation/characterize.py /tmp/animation/before /tmp/animation/after
+```
+
+The baseline runs give the accepted range of each value. A candidate run differs when an event
+count, the sequence of app states or the set of visible elements changes, when a settled element
+frame, read just before each step that follows a settled state and at the end, moves by more than 0.5 pt, when the extremes of an element's position or size during the run
+move by more than 4 pt (one sample at each extreme is set aside; the suites judge single-frame jumps), or when a transition's duration moves by more than 60 ms. Extremes and
+durations that vary between baseline runs, such as how far an interrupted transition gets, are
+given that much more room. It exits 1 on any difference. The suites judge fixed rules; this comparison catches changes the rules do not name, so
+use both. Record both sides on the same simulator, appearance and text size.
 
 ### Experimental defects
 
@@ -127,6 +156,36 @@ runs, 5 of 5 per defect). They are not an accuracy guarantee.
 - Replacing the open's `UIView.animate` with `UIViewPropertyAnimator` and `startAnimation()` added a
   layout pass at an intermediate width (140 measurements, 84 repeats, +46 ms). The app uses
   `runningPropertyAnimator` with the original options, which matched the original.
+
+### Close, resize and send scenarios
+
+Measured on 2026-12-03 on the same simulator setup (iOS 27.3, Debug, light, text size L), 6 runs
+each before a refactoring and 2 to 6 after it: `close-then-reopen`, `reselect-during-close`,
+`expand-restore`, `expand-reverse` and `send-message` passed every required check, and
+`characterize.py` found no difference between the two builds in any of the 11 compared scenarios.
+Message measurements were the same in every run: 252 for `close-then-reopen` and
+`reselect-during-close`, 168 for `expand-restore`, 112 for `expand-reverse` and 57 for
+`send-message`.
+
+Findings in the current app, reported by optional checks:
+
+- When an expansion ends, bubbles that fit on fewer lines at the wider width shrink in one step
+  and the rows above them move 22 pt. During the expansion the text already runs on one line
+  inside the taller bubble. Restoring reserves the taller rows in one step before it starts. A
+  60 fps recording shows both steps.
+- A sample taken while the rows reload, at the end of an expansion or the start of a restore,
+  reads every bubble at the top of the list for one sample. The recording does not show it, so
+  it is a sampling artifact; `bubbles-no-overlap` over the whole resize is optional for that
+  reason and the settled windows are required.
+- While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
+  gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
+  divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
+  20 pt.
+- Closing measures all 28 messages six more times at a width of 567 pt before the sidebar moves
+  (168 repeated inputs, 50–75 ms). Deselecting leaves 116–164 ms without a sample, and deselecting
+  then selecting another row 120 ms later leaves 314–333 ms.
+- The first sample of a reopen with the tiled sidebar visible reads the detail title far to the
+  right of the window (x about 1774 pt) before it enters with the pane. It is offscreen there.
 
 ### Physical device
 

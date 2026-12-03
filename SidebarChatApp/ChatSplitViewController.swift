@@ -590,6 +590,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateScrollIndicator()
         updateNavigationTitles()
         separator.isHidden = false
+        let interval = AppInstrumentation.shared.begin(
+            "transition.detailSize", animation: true, input: ["expanded": "\(expanded)"]
+        )
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.setDetailExpanded(expanded)
             self.messages.resizeBubbleBackgrounds(
@@ -597,6 +600,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             )
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
+            AppInstrumentation.shared.end(interval)
             guard let self, detailSizeTransition == transition else { return }
             detailSizeTransition = nil
             messages.finishBubbleResize()
@@ -761,6 +765,9 @@ extension ChatSplitViewController {
             guard let self, let title = detailTitle, let bar = detailNavigation?.navigationBar else { return nil }
             return label(in: bar, text: title)
         }
+        probe.track("detail") { [weak self] in self?.messages.view }
+        probe.track("composer") { [weak self] in self?.messages.composer }
+        probe.track("select") { [weak self] in self?.list.selectBar }
         probe.trackGroup("message.") { [weak self] in self?.messages.visibleBubbles() ?? [] }
     }
 
@@ -775,6 +782,7 @@ extension ChatSplitViewController {
             "conversationSelected": "\(conversationIsSelected)",
             "detailTitle": detail.navigationItem.title ?? "none",
             "detailExpanded": "\(detailIsExpanded)",
+            "messages": "\(messages.messageCount)",
             "sidebar": tabBarController.map { $0.sidebar.isHidden ? "hidden" : "visible" } ?? "unavailable",
         ]
     }
@@ -785,6 +793,14 @@ extension ChatSplitViewController {
 
     func typeForTesting(_ text: String) {
         messages.composer.insertTextForTesting(text)
+    }
+
+    func toggleDetailSizeForTesting() {
+        toggleDetailSize()
+    }
+
+    func sendForTesting() {
+        messages.composer.sendForTesting()
     }
 }
 
