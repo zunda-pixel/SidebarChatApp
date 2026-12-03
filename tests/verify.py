@@ -511,11 +511,22 @@ class Journey:
                 self.run("screenshot", "--output", str(self.output / f"resume-{attempt}.png"))
 
     def verify_scrolled_rows(self):
-        chat = conversation_name(14)
+        def visible_rows(entries):
+            rows = {item["label"]: item["frame"] for item in entries
+                    if item["role"] == "StaticText" and item.get("label") in CONVERSATION_NAMES}
+            return dict(sorted(rows.items(), key=lambda row: row[1]["y"]))
+
+        def scrolled(entries):
+            rows = visible_rows(entries)
+            require(CHAT not in rows and len(rows) >= 5, f"Scroll the list past {CHAT}, got {list(rows)}")
+            # Rows under the title or the search bar cannot be tapped.
+            whole = [name for name, row in rows.items() if row["y"] >= 100 and row["y"] + row["height"] <= 580]
+            require(len(whole) >= 3, f"Expected three whole rows, got {whole}")
+            return whole[1]
 
         def layout(entries, selected):
-            rows = [self.element(entries, conversation_name(number), "StaticText")
-                    for number in range(12, 19)]
+            rows = [row for name, row in visible_rows(entries).items() if name in names]
+            require(len(rows) == len(names), f"Expected rows {names}, got {list(visible_rows(entries))}")
             headings = {item.get("label") for item in entries if item["role"] == "Heading"}
             require((chat in headings) == selected, "Expected the conversation selection to change")
             require(max(row["height"] for row in rows) - min(row["height"] for row in rows) <= 1,
@@ -524,10 +535,14 @@ class Journey:
 
         row = self.wait("rows-start", lambda entries: self.element(entries, CHAT, "StaticText"))
         x = row["x"] + row["width"] / 2
-        self.run("swipe", f"{x},590", f"{x},195", "--duration", "0.25")
+        # Start above the search bar in the list's bottom toolbar.
+        self.run("swipe", f"{x},520", f"{x},125", "--duration", "0.25")
         time.sleep(max(1, self.settle))
+        chat = self.wait("rows-scrolled", scrolled)
+        names = list(visible_rows(json.loads((self.output / "rows-scrolled.json").read_text())["data"]["entries"]))
+        index = names.index(chat)
         before = self.wait("rows-scrolled", lambda entries: layout(entries, False))
-        self.tap(before[2])
+        self.tap(before[index])
         selected = self.wait("rows-selected", lambda entries: layout(entries, True))
         screenshot = self.output / "rounded-selection.png"
         self.run("screenshot", "--output", str(screenshot))
@@ -537,7 +552,7 @@ class Journey:
             "-vf", f"scale={width}:{height},format=rgb24",
             "-frames:v", "1", "-f", "rawvideo", "pipe:1",
         ], timeout=15)
-        row = selected[2]
+        row = selected[index]
         left = round(row["x"])
         right = round(row["x"] + row["width"])
         top = round(row["y"])
@@ -553,7 +568,7 @@ class Journey:
                 "Inset the selected background by 20 pt on both sides")
         require(not tinted(left + 22, top + 2) and tinted((left + right) // 2, top + 2),
                 "Round the selected background corners without adding a vertical row gap")
-        self.tap(selected[2])
+        self.tap(selected[index])
         cleared = self.wait("rows-cleared", lambda entries: layout(entries, False))
         for state, rows in (("selected", selected), ("cleared", cleared)):
             require(all(abs(old["y"] - new["y"]) <= 1 for old, new in zip(before, rows)),
