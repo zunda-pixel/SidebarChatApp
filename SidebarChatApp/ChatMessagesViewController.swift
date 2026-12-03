@@ -64,6 +64,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private lazy var sizingCell = ChatMessageCell()
     private var bubbleDisplayLink: CADisplayLink?
+    /// The pane's width on screen when the current resize began, and the width it is moving to.
+    private var resizingPaneWidths: (start: CGFloat, end: CGFloat) = (0, 0)
     private var composerTrailingConstraint: NSLayoutConstraint?
     private let titleFade = ChatTitleFadeView()
     private lazy var titleFadeHeight = titleFade.heightAnchor.constraint(equalToConstant: 0)
@@ -249,6 +251,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     /// Call before the animation that resizes the pane, so the swap to the resizing text is not animated.
     func beginBubbleResize() {
+        resizingPaneWidths = (visiblePaneWidth, visiblePaneWidth)
         for cell in visibleMessageCells {
             cell.beginAnimatedText()
         }
@@ -262,6 +265,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// Call inside the animation that resizes the pane. The rows take their heights for the new
     /// width in the same layout pass that moves them, so they travel with the pane.
     func resizeBubbles(toPaneWidth width: CGFloat) {
+        resizingPaneWidths.end = width
         let limit = bubbleWidthLimit(for: width)
         guard limit > 0, limit != maximumBubbleWidth else { return }
         restoreScrollPosition(scrollPosition())
@@ -273,9 +277,16 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     @objc private func updateAnimatedBubbleText() {
+        let (start, end) = resizingPaneWidths
+        let progress = start == end ? 1 : min(1, max(0, (visiblePaneWidth - start) / (end - start)))
+        let limit = bubbleWidthLimit(for: visiblePaneWidth)
         for cell in visibleMessageCells {
-            cell.updateAnimatedText()
+            cell.updateAnimatedText(progress: progress, widthLimit: limit)
         }
+    }
+
+    private var visiblePaneWidth: CGFloat {
+        collectionView.layer.presentation()?.bounds.width ?? collectionView.bounds.width
     }
 
     func finishBubbleResize() {
@@ -408,10 +419,19 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     /// Visible bubbles keyed by their position from the oldest message, which stays stable across cell reuse.
     func visibleBubbles() -> [(id: String, view: UIView)] {
+        visibleCells(prefix: "message.") { $0.bubbleView }
+    }
+
+    /// The visible bubbles' text, keyed like `visibleBubbles()`.
+    func visibleBubbleTexts() -> [(id: String, view: UIView)] {
+        visibleCells(prefix: "text.") { $0.textView }
+    }
+
+    private func visibleCells(prefix: String, view: (ChatMessageCell) -> UIView) -> [(id: String, view: UIView)] {
         guard isViewLoaded else { return [] }
         return collectionView.indexPathsForVisibleItems.compactMap { indexPath in
             guard let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell else { return nil }
-            return ("message.\(messages.count - 1 - indexPath.item)", cell.bubbleView)
+            return ("\(prefix)\(messages.count - 1 - indexPath.item)", view(cell))
         }
     }
 
