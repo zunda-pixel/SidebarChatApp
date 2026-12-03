@@ -101,6 +101,7 @@ enum AnimationScenario: String, CaseIterable {
     case reselectDuringClose = "reselect-during-close"
     case expandRestore = "expand-restore"
     case expandReverse = "expand-reverse"
+    case expandRestoreAtOldest = "expand-restore-at-oldest"
     case sendMessage = "send-message"
 
     /// Later steps start once the open has settled.
@@ -159,6 +160,13 @@ enum AnimationScenario: String, CaseIterable {
                 .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
                 .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
             ]
+        case .expandRestoreAtOldest:
+            return [
+                open,
+                .init("scroll to the oldest message", at: 1.0) { chat.scrollMessagesToOldestForTesting() },
+                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
+                .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
+            ]
         case .expandReverse:
             return [
                 open,
@@ -187,7 +195,7 @@ enum AnimationScenario: String, CaseIterable {
         case .typeDraft: .after(2.5)
         case .closeThenReopen: .after(2 * Self.settled + 1.6)
         case .reselectDuringClose, .expandReverse, .sendMessage: .after(Self.settled + 1.8)
-        case .expandRestore: .after(2 * Self.settled + 1.4)
+        case .expandRestore, .expandRestoreAtOldest: .after(2 * Self.settled + 1.4)
         case .openScrub, .openScrubCurved, .openReverse:
             .quietAfter(event: "animator.completion", kind: .instant, quiet: 1.0, timeout: 6)
         }
@@ -463,6 +471,38 @@ enum AnimationScenario: String, CaseIterable {
                 ))),
                 Check("no-work-after-restore", .quiescence(Quiescence(events: ["message.size", "list.row.*"], window: restored))),
             ])
+        case .expandRestoreAtOldest:
+            // The oldest message stays below the title before, during and after the resize.
+            func oldestInPlace(_ id: String, from start: TimeAnchor, to end: TimeAnchor) -> Check {
+                Check(id, .relativePosition(RelativePosition(
+                    subject: "message.0", .minY, reference: "title.detail", .maxY,
+                    expected: .value(AnimationThresholds.oldestMessageBelowTitle), tolerance: 1,
+                    window: TimeWindow(from: start, to: end)
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap)))
+            }
+            func noJump(_ elements: String, required: Bool = true) -> Check {
+                Self.noVerticalJump(
+                    "no-vertical-jump-\(elements)", TimeWindow(from: Self.step(2, offset: -0.05), to: .traceEnd),
+                    elements: elements, required: required,
+                    speed: AnimationThresholds.resizeVerticalSpeed, interiorGap: AnimationThresholds.resizeSampleGap
+                )
+            }
+            return CheckSuite(id: rawValue, checks: [
+                Check("restored-state", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Alex Morgan"),
+                    elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
+                ))),
+                oldestInPlace("oldest-message-in-place-before", from: Self.step(1, offset: 0.2), to: Self.step(2, offset: -0.05)),
+                oldestInPlace("oldest-message-in-place-resizing", from: Self.step(2), to: .traceEnd),
+                // The long third message, a row in the middle and one above the composer.
+                noJump("message.2"), noJump("message.4"), noJump("message.9"),
+                // The row under the composer at the bottom edge starts 44 pt lower when the list scrolls
+                // to stay at the oldest message. Reported, not required. See the README.
+                noJump("message.*", required: false),
+                Check("text-fits-its-bubble", .eventBudget(EventBudget(
+                    name: "message.text.clipped", window: .wholeTrace, maximumCount: 0
+                ))),
+            ])
         case .expandReverse:
             let last = TimeWindow(from: .event("transition.detailSize", .end, occurrence: -1, offset: 0.05), to: .traceEnd)
             return CheckSuite(id: rawValue, checks: [
@@ -540,13 +580,13 @@ extension AnimationScenario {
     }
 
     fileprivate static func noVerticalJump(
-        _ id: String, _ window: TimeWindow, required: Bool = true,
+        _ id: String, _ window: TimeWindow, elements: String = "message.*", required: Bool = true,
         speed: Double = AnimationThresholds.messageVerticalSpeed,
         allowance: Double = AnimationThresholds.messageVerticalAllowance,
         leadingGap: Double = AnimationThresholds.leadingSampleDelay, interiorGap: Double? = nil
     ) -> Check {
         Check(id, required: required, .continuity(Continuity(
-            elements: "message.*", edge: .minY, maximumSpeed: speed, allowance: allowance, window: window
+            elements: ElementSelector(elements), edge: .minY, maximumSpeed: speed, allowance: allowance, window: window
         ).sampling(leadingGap: leadingGap, interiorGap: interiorGap)))
     }
 
@@ -601,6 +641,8 @@ enum AnimationThresholds {
     static let sidebarLeadingSampleDelay = 0.25
     /// Resizing the detail leaves up to 85 ms without a sample as each resize starts.
     static let resizeSampleGap = 0.12
+    /// Distance from the detail title's bottom edge to the oldest bubble when scrolled to it.
+    static let oldestMessageBelowTitle = 39.7
     /// Rows move 22 pt with the 0.3 s resize, about 140 pt/s at its fastest. A 22 pt step in one
     /// sample still exceeds this.
     static let resizeVerticalSpeed = 400.0

@@ -36,6 +36,7 @@ the detail pane, the composer, Select and every visible bubble.
 | `close-then-reopen` | Open, deselect at 1.5 s, select again at 3 s with the tiled sidebar visible | Closed and reopened states, no vertical message jumps in either direction, list title visible, no overlap, sizing count, nothing moving after the reopen |
 | `reselect-during-close` | Open, deselect at 1.5 s, select Jamie Chen 120 ms later | Final state on Jamie Chen, no vertical jumps while the sidebar reverses, messages inside the window, sizing count |
 | `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, resizing text never taller than its bubble, no overlap, sizing count |
+| `expand-restore-at-oldest` | Open, scroll to the oldest message at 1 s, expand at 1.5 s, restore at 3 s | The oldest message stays 39.7 pt below the title before, during and after the resize; the long third message, a middle row and a row above the composer move without a step; resizing text stays inside its bubble |
 | `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
 | `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
 
@@ -198,6 +199,20 @@ Findings in the current app, reported by optional checks:
   becomes one line about two thirds of the way through the expansion. A message whose last line
   break disappears in the final fifth of a resize wider than about 90 pt could still exceed its
   bubble; the sample conversation has none.
+- Fixed on 2026-12-03: scrolled to the oldest message, expanding and then restoring left the list
+  44 pt further up, with the first message under the title. The position was kept relative to a
+  row near the composer, and the rows above it grew back after the expansion had already stopped
+  at the oldest end. The list now stays at the oldest end while it is there.
+  `expand-restore-at-oldest` reproduced the shift (the oldest bubble at y 98, 98 and 54 pt) and
+  passed 4 of 4 runs after the fix.
+- That scenario's long messages widen by about 170 pt and fit on one line only at the end, the case
+  the 16 pt borrowing does not cover: the text was 1.9 pt taller than its bubble for two to three
+  frames. Such text now keeps its last line inside and overflows at the top, where a line has
+  about 3 pt above its letters, and `message.text.clipped` is recorded only beyond that room.
+- With the list held at the oldest message, the row under the composer at the bottom edge starts
+  44 pt lower when the resize begins and travels 88 pt instead of 44, and the next row enters from
+  108 pt below. About 12 pt of that row is on screen. The optional `no-vertical-jump-message.*`
+  check reports it in every run; it was the same before the fix.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
