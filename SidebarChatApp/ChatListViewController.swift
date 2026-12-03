@@ -273,9 +273,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         guard let id = configuration.identifier as? UUID, let row = dataSource.indexPath(for: id),
               let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell else { return nil }
         let parameters = UIPreviewParameters()
-        // Lift the row in the shape of its selection background, over an opaque pane.
+        // Lift the row in the shape of its selection background, over an opaque background.
         parameters.visiblePath = cell.selectionOutline
-        parameters.backgroundColor = conversationPaneBackground
+        parameters.backgroundColor = liftedConversationBackground
         return UITargetedPreview(view: cell, parameters: parameters)
     }
 

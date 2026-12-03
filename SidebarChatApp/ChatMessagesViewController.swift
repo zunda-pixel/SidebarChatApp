@@ -496,10 +496,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let parameters = UIPreviewParameters()
         // The incoming fill is translucent. Back it so the lifted bubble does not pick up the dimmed
         // conversation. As in Messages, the elevated background lightens the bubble in dark appearance.
-        parameters.backgroundColor = UIColor.systemBackground.resolvedColor(with: UITraitCollection(traitsFrom: [
-            traitCollection,
-            UITraitCollection(userInterfaceLevel: .elevated)
-        ]))
+        parameters.backgroundColor = liftedConversationBackground
         parameters.visiblePath = UIBezierPath(
             roundedRect: cell.bubbleFrame, cornerRadius: cell.bubbleView.layer.cornerRadius
         )
