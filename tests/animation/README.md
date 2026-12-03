@@ -35,7 +35,7 @@ the detail pane, the composer, Select and every visible bubble.
 | `open-reverse` | Start, reverse after 120 ms, resume forward 80 ms later | Animator states, completion at the end, final state |
 | `close-then-reopen` | Open, deselect at 1.5 s, select again at 3 s with the tiled sidebar visible | Closed and reopened states, no vertical message jumps in either direction, list title visible, no overlap, sizing count, nothing moving after the reopen |
 | `reselect-during-close` | Open, deselect at 1.5 s, select Jamie Chen 120 ms later | Final state on Jamie Chen, no vertical jumps while the sidebar reverses, messages inside the window, sizing count |
-| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, resizing text never taller than its bubble, no overlap, sizing count |
+| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, resizing text never taller than its bubble and always 14 pt inside its side edges, no overlap, sizing count |
 | `expand-restore-at-oldest` | Open, scroll to the oldest message at 1 s, expand at 1.5 s, restore at 3 s | The oldest message stays 39.7 pt below the title before, during and after the resize; the long third message, a middle row and a row above the composer move without a step; resizing text stays inside its bubble |
 | `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
 | `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
@@ -213,6 +213,17 @@ Findings in the current app, reported by optional checks:
   44 pt lower when the resize begins and travels 88 pt instead of 44, and the next row enters from
   108 pt below. About 12 pt of that row is on screen. The optional `no-vertical-jump-message.*`
   check reports it in every run; it was the same before the fix.
+- Fixed on 2026-12-03, replacing the 16 pt borrowing above: while resizing, the text of a
+  bubble that changed its line count moved to 6 pt from the bubble's side edges instead of 14 pt.
+  `text-leading-padding` and `text-trailing-padding` reproduced it in 33 of 186 frames. The
+  bubble's background and resizing text are now laid out on every frame with the settled 14 pt
+  margins. The bubble's width changes in the half of the resize where the bubble is taller,
+  first when it gets shorter and last when it gets taller, so the text has room for its lines
+  when they change: the sample message goes from 342 to 380 pt while its height is 60 to 49 pt,
+  then becomes one line. The background sits in a zero-width view on the bubble's fixed side, so
+  an outgoing bubble's right edge stays at the pane's edge. `expand-restore`, `expand-reverse`
+  and `expand-restore-at-oldest` passed 5 of 5 runs and the other ten scenarios 2 of 2.
+  Tracked elements now include each visible bubble's text as `text.<index>`.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled

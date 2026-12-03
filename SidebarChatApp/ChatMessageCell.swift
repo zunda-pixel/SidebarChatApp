@@ -3,9 +3,11 @@ import UIKit
 
 final class ChatMessageCell: UICollectionViewCell {
     private static let textInset: CGFloat = 14
-    /// Resizing text may take this much of the 28 pt side margins.
-    private static let wrapAllowance: CGFloat = 16
     private let bubble = UIView()
+    /// A zero-width view on the bubble's fixed side: leading for incoming, trailing for outgoing.
+    /// It holds the background, so a width set while the cell is resizing grows from that side
+    /// without following the cell's animated width a frame late.
+    private let bubbleEdge = UIView()
     private let bubbleBackground = UIView()
     private let messageLabel = UILabel()
     private let actionButton = UIButton(type: .custom)
@@ -23,8 +25,13 @@ final class ChatMessageCell: UICollectionViewCell {
     private lazy var outgoingAlignment = bubble.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
     private lazy var maximumWidth = bubble.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
 
+    private lazy var incomingEdge = bubbleEdge.leadingAnchor.constraint(equalTo: bubble.leadingAnchor)
+    private lazy var outgoingEdge = bubbleEdge.leadingAnchor.constraint(equalTo: bubble.trailingAnchor)
     private lazy var backgroundLeading = bubbleBackground.leadingAnchor.constraint(equalTo: bubble.leadingAnchor)
     private lazy var backgroundTrailing = bubbleBackground.trailingAnchor.constraint(equalTo: bubble.trailingAnchor)
+    private var backgroundConstraints: [NSLayoutConstraint] = []
+    private var resizingConstraints: [NSLayoutConstraint] = []
+    private var resizeStart = CGSize.zero
     private var isResizing = false
 
     override init(frame: CGRect) {
@@ -34,7 +41,10 @@ final class ChatMessageCell: UICollectionViewCell {
         // The reflowing text can need more height than the bubble has reached.
         bubbleBackground.clipsToBounds = true
         bubbleBackground.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(bubbleBackground)
+        bubbleEdge.translatesAutoresizingMaskIntoConstraints = false
+        bubbleEdge.isUserInteractionEnabled = false
+        contentView.addSubview(bubbleEdge)
+        bubbleEdge.addSubview(bubbleBackground)
         bubble.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(bubble)
 
@@ -46,12 +56,20 @@ final class ChatMessageCell: UICollectionViewCell {
 
         let restingBackgroundWidth = bubbleBackground.widthAnchor.constraint(equalTo: bubble.widthAnchor)
         restingBackgroundWidth.priority = .defaultLow
-        NSLayoutConstraint.activate([
-            incomingAlignment,
+        backgroundConstraints = [
             backgroundLeading,
+            backgroundTrailing,
             bubbleBackground.topAnchor.constraint(equalTo: bubble.topAnchor),
             bubbleBackground.bottomAnchor.constraint(equalTo: bubble.bottomAnchor),
             restingBackgroundWidth,
+        ]
+        NSLayoutConstraint.activate(backgroundConstraints.filter { $0 !== backgroundTrailing })
+        NSLayoutConstraint.activate([
+            incomingAlignment,
+            incomingEdge,
+            bubbleEdge.widthAnchor.constraint(equalToConstant: 0),
+            bubbleEdge.topAnchor.constraint(equalTo: bubble.topAnchor),
+            bubbleEdge.bottomAnchor.constraint(equalTo: bubble.bottomAnchor),
             bubble.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor),
             bubble.topAnchor.constraint(equalTo: contentView.topAnchor),
             bubble.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
@@ -74,6 +92,8 @@ final class ChatMessageCell: UICollectionViewCell {
 
     var bubbleFrame: CGRect { bubble.frame }
     var bubbleView: UIView { bubbleBackground }
+    /// The label that currently draws the text.
+    var textView: UIView { isResizing ? animatedLabel : messageLabel }
 
     func setTrailingBubbleInset(_ inset: CGFloat) {
         outgoingAlignment.constant = -inset
@@ -94,33 +114,58 @@ final class ChatMessageCell: UICollectionViewCell {
         maximumWidth.isActive = width > 0
     }
 
-    /// The label wraps for its final width at once. While the bubble animates to that size,
-    /// a second label draws the text at the size currently on screen.
+    /// The label wraps for its final width at once. While the cell animates to its new size, the
+    /// background and a second label are laid out on every frame for the size currently on screen.
     func beginAnimatedText() {
-        isResizing = true
-        animatedLabel.font = messageLabel.font
-        animatedLabel.text = messageLabel.text
-        animatedLabel.textColor = messageLabel.textColor
-        animatedLabel.isHidden = false
-        messageLabel.alpha = 0
-        updateAnimatedText()
+        // A reversal starts from the size on screen.
+        resizeStart = bubbleBackground.bounds.size
+        if !isResizing {
+            isResizing = true
+            // Auto Layout would place the background for the final size.
+            resizingConstraints = backgroundConstraints.filter(\.isActive)
+            NSLayoutConstraint.deactivate(resizingConstraints)
+            bubbleBackground.translatesAutoresizingMaskIntoConstraints = true
+            bubbleBackground.autoresizingMask = []
+            animatedLabel.font = messageLabel.font
+            animatedLabel.text = messageLabel.text
+            animatedLabel.textColor = messageLabel.textColor
+            animatedLabel.isHidden = false
+            messageLabel.alpha = 0
+        }
+        layoutResizingBubble(resizeStart)
     }
 
-    func updateAnimatedText() {
+    /// `progress` is how far the pane has moved to its new width, and `widthLimit` the widest
+    /// bubble it allows at its size on screen.
+    func updateAnimatedText(progress: CGFloat, widthLimit: CGFloat) {
         guard isResizing else { return }
-        let visible = bubbleBackground.layer.presentation()?.bounds.size ?? bubbleBackground.bounds.size
-        // A bubble that is nearly at its final width wraps as it will there, borrowing from its side
-        // margins. Otherwise a line that only fits at the final width stays wrapped until the last
-        // frame, while the bubble has already shrunk towards the height of the shorter text.
-        let borrowed = min(Self.wrapAllowance, abs(bubbleBackground.bounds.width - visible.width))
-        let width = visible.width - 2 * Self.textInset + borrowed
-        let height = ceil(animatedLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        let final = bubble.bounds.size
+        // The text keeps its side margins, so its line count follows the bubble's width. Change
+        // the width while the bubble is at the taller end of its resize, where every line fits:
+        // first when the bubble gets shorter, last when it gets taller.
+        var widthProgress = progress
+        if final.height < resizeStart.height - 0.5 {
+            widthProgress = min(1, 2 * progress)
+        } else if final.height > resizeStart.height + 0.5 {
+            widthProgress = max(0, 2 * progress - 1)
+        }
+        let width = min(widthLimit, resizeStart.width + (final.width - resizeStart.width) * widthProgress)
+        let height = bubble.layer.presentation()?.bounds.height ?? final.height
+        layoutResizingBubble(CGSize(width: width, height: height))
+    }
+
+    private func layoutResizingBubble(_ size: CGSize) {
+        bubbleBackground.frame = CGRect(
+            x: outgoingAlignment.isActive ? -size.width : 0, y: 0, width: size.width, height: size.height
+        )
+        let textWidth = size.width - 2 * Self.textInset
+        let height = ceil(animatedLabel.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude)).height)
         // Text that is briefly taller than its bubble keeps its last baseline and descenders inside.
         // The first line has spare room between its line box and the tops of its letters.
-        let overflow = max(0, height - visible.height)
+        let overflow = max(0, height - size.height)
         animatedLabel.frame = CGRect(
-            x: Self.textInset - borrowed / 2, y: overflow > 0 ? -overflow : (visible.height - height) / 2,
-            width: width, height: height
+            x: Self.textInset, y: overflow > 0 ? -overflow : (size.height - height) / 2,
+            width: textWidth, height: height
         )
         let font = animatedLabel.font ?? messageLabel.font!
         if overflow > max(0, font.ascender - font.capHeight - 1) {
@@ -133,6 +178,9 @@ final class ChatMessageCell: UICollectionViewCell {
         isResizing = false
         animatedLabel.isHidden = true
         messageLabel.alpha = 1
+        bubbleBackground.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate(resizingConstraints)
+        resizingConstraints = []
     }
 
     @available(*, unavailable)
@@ -152,8 +200,11 @@ final class ChatMessageCell: UICollectionViewCell {
     }
 
     func configure(text: String, isOutgoing: Bool, action: (() -> Void)?) {
+        finishAnimatedText()
         if outgoingAlignment.isActive != isOutgoing {
             (isOutgoing ? incomingAlignment : outgoingAlignment).isActive = false
+            (isOutgoing ? incomingEdge : outgoingEdge).isActive = false
+            (isOutgoing ? outgoingEdge : incomingEdge).isActive = true
             (isOutgoing ? backgroundLeading : backgroundTrailing).isActive = false
             (isOutgoing ? outgoingAlignment : incomingAlignment).isActive = true
             (isOutgoing ? backgroundTrailing : backgroundLeading).isActive = true

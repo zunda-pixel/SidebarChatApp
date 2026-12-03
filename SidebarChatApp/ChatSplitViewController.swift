@@ -721,6 +721,7 @@ extension ChatSplitViewController {
         probe.track("composer") { [weak self] in self?.messages.composer }
         probe.track("select") { [weak self] in self?.list.selectBar }
         probe.trackGroup("message.") { [weak self] in self?.messages.visibleBubbles() ?? [] }
+        probe.trackGroup("text.") { [weak self] in self?.messages.visibleBubbleTexts() ?? [] }
     }
 
     var animationTestingState: [String: String] {

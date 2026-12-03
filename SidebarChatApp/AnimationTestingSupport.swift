@@ -447,6 +447,9 @@ enum AnimationScenario: String, CaseIterable {
                 Check("text-fits-its-bubble", .eventBudget(EventBudget(
                     name: "message.text.clipped", window: .wholeTrace, maximumCount: 0
                 ))),
+                // Message 25 wraps onto two lines in the split layout and fits on one when expanded.
+                Self.sidePadding("text-leading-padding", .minX, AnimationThresholds.bubbleTextInset, resizing),
+                Self.sidePadding("text-trailing-padding", .maxX, -AnimationThresholds.bubbleTextInset, resizing),
                 Check("rows-follow-the-resize", .continuity(Continuity(
                     elements: "message.*", edge: .height, maximumSpeed: AnimationThresholds.resizeVerticalSpeed,
                     allowance: AnimationThresholds.messageVerticalAllowance, window: resizing
@@ -590,6 +593,13 @@ extension AnimationScenario {
         ).sampling(leadingGap: leadingGap, interiorGap: interiorGap)))
     }
 
+    /// The text of the reflowing sample message keeps its distance from its bubble's edge.
+    fileprivate static func sidePadding(_ id: String, _ edge: Edge, _ expected: Double, _ window: TimeWindow) -> Check {
+        Check(id, .relativePosition(RelativePosition(
+            subject: "text.25", edge, reference: "message.25", edge, expected: .value(expected), tolerance: 1, window: window
+        ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap)))
+    }
+
     /// Checks shared by the scenarios that drive the open animator.
     fileprivate static var drivenOpenChecks: [Check] {
         let completion = TimeWindow(from: .event("transition.open", .begin), to: .event("animator.completion", .instant))
@@ -643,6 +653,8 @@ enum AnimationThresholds {
     static let resizeSampleGap = 0.12
     /// Distance from the detail title's bottom edge to the oldest bubble when scrolled to it.
     static let oldestMessageBelowTitle = 39.7
+    /// Space between a bubble's side edges and its text.
+    static let bubbleTextInset = 14.0
     /// Rows move 22 pt with the 0.3 s resize, about 140 pt/s at its fastest. A 22 pt step in one
     /// sample still exceeds this.
     static let resizeVerticalSpeed = 400.0
