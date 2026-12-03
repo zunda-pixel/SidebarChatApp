@@ -494,7 +494,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
               let cell = collectionView.cellForItem(at: IndexPath(item: messages.count - 1 - index, section: 0))
                 as? ChatMessageCell else { return nil }
         let parameters = UIPreviewParameters()
-        parameters.backgroundColor = .clear
+        // The incoming fill is translucent. Keep the pane behind it so the lifted bubble
+        // does not pick up the dimmed conversation.
+        parameters.backgroundColor = conversationPaneBackground
         parameters.visiblePath = UIBezierPath(
             roundedRect: cell.bubbleFrame, cornerRadius: cell.bubbleView.layer.cornerRadius
         )

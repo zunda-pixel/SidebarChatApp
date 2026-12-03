@@ -1041,9 +1041,28 @@ class Journey:
         self.tap(self.wait("message-menu-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
         self.tap(self.wait("message-menu-row", lambda entries: self.element(entries, chat, "StaticText")))
         self.wait("message-menu-detail", lambda entries: self.compact_detail(entries, chat))
+        def bubble_color(name, label_frame):
+            # Sample the bubble's padding beside its text, at one pixel per point.
+            path = self.output / f"{name}.png"
+            self.run("screenshot", "--output", str(path))
+            x, y = round(label_frame["x"] - 7), round(label_frame["y"] + label_frame["height"] / 2)
+            return subprocess.check_output([
+                "ffmpeg", "-v", "error", "-i", str(path), "-vf",
+                f"scale={round(width)}:-1,crop=1:1:{x}:{y},format=rgb24",
+                "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+            ], timeout=15)
+
         # UIKit's own placement opens the menu above a bubble this low on the screen.
-        copy, _, bubble = open_menu("message-menu-edge", "A guide to walking trails around the city.")
+        edge_label = "A guide to walking trails around the city."
+        resting_bubble, width = self.wait("message-menu-resting", lambda entries: (
+            self.element(entries, edge_label, "StaticText"),
+            max(item["frame"]["x"] + item["frame"]["width"] for item in entries)))
+        resting_color = bubble_color("message-menu-resting", resting_bubble)
+        copy, _, bubble = open_menu("message-menu-edge", edge_label)
         require(copy["y"] >= bubble["y"] + bubble["height"] - 1, "Open the bubble menu below the bubble")
+        lifted_color = bubble_color("message-menu-lifted", bubble)
+        require(all(abs(lifted - resting) <= 8 for lifted, resting in zip(lifted_color, resting_color)),
+                f"Keep the lifted bubble's resting color, got {tuple(lifted_color)} from {tuple(resting_color)}")
         self.tap(self.wait("message-menu-dismiss",
                            lambda entries: self.element(entries, "Dismiss context menu", "Button")))
         self.tap(open_menu("message-copy", incoming)[0])
