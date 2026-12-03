@@ -255,6 +255,16 @@ Findings in the current app, reported by optional checks:
   layout pass of a resize and applied once more when it ends. After the fix the scenario held the
   row within 0.33 pt in 3 of 3 runs, `--folded-detail` passed twice with a recording, and the
   other twelve scenarios, the landscape journey and the resize video check passed.
+- Re-run on 2026-12-03 after the reading position fix: the six portrait journeys pass, and with
+  Slow Animations and `--time-scale 10` `expand-restore-in-history`, `expand-restore`,
+  `expand-reverse` and `expand-restore-at-oldest` passed 2 of 2 runs for required checks.
+- The half-open hinge recording from `--folded-detail` was reviewed at 1 and 10 frames per second.
+  Each fold shows the system's blurred snapshot, and on folding the expanded conversation a dark
+  gradient over the left half, for about 0.6 s before the new layout appears; both come from the
+  system's posture change, not the app. After folding the split view, the messages settle about
+  18 pt lower over 0.3 s, within the journey's 24 pt tolerance and the same as on the build from
+  before this session's changes (19 pt). Folding the expanded conversation keeps the messages in
+  place.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
