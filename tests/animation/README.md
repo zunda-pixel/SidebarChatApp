@@ -2,7 +2,9 @@
 
 SidebarChatApp is the first app verified with
 [Animation Testing](https://github.com/zunda-pixel/swift-animation-testing). The app links the
-`AnimationTesting` library from a sibling checkout (`../swift-animation-testing`). The app never
+`AnimationTesting` library pinned to its published tag, 0.1.0. `run.py` drives the
+`animation-testing` command-line tool from a sibling checkout of the same tag
+(`../swift-animation-testing`). The app never
 uses UIKit private API for this; the probe reads public presentation layers and app-owned events.
 
 ## How it works
@@ -33,6 +35,7 @@ for each message measurement with its full input, `list.row.configure` and `list
 ## Run
 
 ```sh
+git clone --branch 0.1.0 https://github.com/zunda-pixel/swift-animation-testing ../swift-animation-testing
 swift build --package-path ../swift-animation-testing
 export SIM_USE_DEVICE='<booted iPhone Duo simulator UUID>'
 xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
