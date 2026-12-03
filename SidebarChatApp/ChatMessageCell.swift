@@ -115,11 +115,16 @@ final class ChatMessageCell: UICollectionViewCell {
         let borrowed = min(Self.wrapAllowance, abs(bubbleBackground.bounds.width - visible.width))
         let width = visible.width - 2 * Self.textInset + borrowed
         let height = ceil(animatedLabel.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        // Text that is briefly taller than its bubble keeps its last baseline and descenders inside.
+        // The first line has spare room between its line box and the tops of its letters.
+        let overflow = max(0, height - visible.height)
         animatedLabel.frame = CGRect(
-            x: Self.textInset - borrowed / 2, y: (visible.height - height) / 2, width: width, height: height
+            x: Self.textInset - borrowed / 2, y: overflow > 0 ? -overflow : (visible.height - height) / 2,
+            width: width, height: height
         )
-        if height > visible.height + 0.5 {
-            AppInstrumentation.shared.event("message.text.clipped", input: ["by": "\(height - visible.height)"])
+        let font = animatedLabel.font ?? messageLabel.font!
+        if overflow > max(0, font.ascender - font.capHeight - 1) {
+            AppInstrumentation.shared.event("message.text.clipped", input: ["by": "\(overflow)"])
         }
     }
 

@@ -50,6 +50,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     enum ScrollPosition {
         case latest
+        /// Scrolled to the oldest message. Resizing changes the rows' heights, and the list
+        /// stays at this end instead of following a row near the composer.
+        case oldest
         case message(id: ChatMessage.ID, distance: CGFloat)
     }
 
@@ -200,12 +203,20 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         // The flipped collection starts at the composer edge.
         let edge = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
         if edge <= 1 { return .latest }
+        // Past the end, UIKit is rubber-banding and the visible rows carry the position.
+        if abs(scrollView.contentOffset.y - oldestOffset) <= 1 { return .oldest }
         let layout = scrollView.collectionViewLayout
         let rows = scrollView.indexPathsForVisibleItems.compactMap { layout.layoutAttributesForItem(at: $0) }
         guard let anchor = rows.filter({ $0.frame.maxY > edge }).min(by: { $0.frame.minY < $1.frame.minY }) else {
             return nil
         }
         return .message(id: message(at: anchor.indexPath).id, distance: anchor.frame.minY - edge)
+    }
+
+    /// The offset that shows the oldest message below the title.
+    private var oldestOffset: CGFloat {
+        let inset = collectionView.adjustedContentInset
+        return max(-inset.top, collectionView.contentSize.height - collectionView.bounds.height + inset.bottom)
     }
 
     func restoreScrollPosition(_ position: ScrollPosition?) {
@@ -218,11 +229,13 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         collectionView.layoutIfNeeded()
         let inset = collectionView.adjustedContentInset
         let minimum = -inset.top
-        let maximum = max(minimum, collectionView.contentSize.height - collectionView.bounds.height + inset.bottom)
+        let maximum = oldestOffset
         let target: CGFloat
         switch position {
         case .latest:
             target = minimum
+        case .oldest:
+            target = maximum
         case let .message(id, distance):
             guard let row = indexPath(forMessageWithID: id),
                   let frame = collectionView.layoutAttributesForItem(at: row)?.frame else { return }
@@ -387,6 +400,11 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     var messageCount: Int { messages.count }
+
+    func scrollToOldestForTesting() {
+        collectionView.layoutIfNeeded()
+        collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: oldestOffset), animated: false)
+    }
 
     /// Visible bubbles keyed by their position from the oldest message, which stays stable across cell reuse.
     func visibleBubbles() -> [(id: String, view: UIView)] {
