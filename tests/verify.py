@@ -741,7 +741,9 @@ class Journey:
         landscape = json.loads((self.output / "landscape-search.json").read_text())["data"]
         field = self.conversation_search_field(landscape["entries"])["frame"]
         screen = landscape["screen"]
-        bottom_gap = screen["y"] + screen["height"] - field["y"] - field["height"]
+        # sim-use keeps reporting the portrait size after the rotation.
+        screen_bottom = screen["y"] + min(screen["width"], screen["height"])
+        bottom_gap = screen_bottom - field["y"] - field["height"]
         require(0 <= bottom_gap <= 52, "Keep native search in the bottom toolbar")
         def aligned_composer(entries):
             sent(entries)
@@ -756,7 +758,7 @@ class Journey:
         self.wait("landscape-composer-sent", aligned_composer)
         composer_state = json.loads((self.output / "landscape-composer-sent.json").read_text())["data"]
         composer = self.element(composer_state["entries"], "Message", "TextArea")
-        composer_gap = screen["y"] + screen["height"] - composer["y"] - composer["height"]
+        composer_gap = screen_bottom - composer["y"] - composer["height"]
         require(abs(composer_gap - 26.5) <= 1, f"Expected a 28 pt gap below the composer glass, got {composer_gap + 1.5} pt")
         self.run("screenshot", "--output", str(self.output / "landscape-composer.png"))
         require(any(item["role"] == "Group"

@@ -61,7 +61,14 @@ and 2 on inconclusive results.
 
 ### Slow Animations
 
-With Simulator Slow Animations enabled, pass `--time-scale 10`. The app waits ten times longer
+Slow Animations can be switched without the Simulator's menu:
+
+```sh
+xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -s com.apple.UIKit.SimulatorSlowMotionAnimationState 1
+xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -p com.apple.UIKit.SimulatorSlowMotionAnimationState
+```
+
+Set the state back to 0 and post again afterwards. With Slow Animations enabled, pass `--time-scale 10`. The app waits ten times longer
 before the scenario and between its steps, and the script waits ten times longer for the trace.
 Checks with fixed offsets after an event still use real time: `open-duration` reports unsupported
 and `send-message` judges its settled windows too early. Geometry checks of the other scenarios
@@ -224,6 +231,20 @@ Findings in the current app, reported by optional checks:
   an outgoing bubble's right edge stays at the pane's edge. `expand-restore`, `expand-reverse`
   and `expand-restore-at-oldest` passed 5 of 5 runs and the other ten scenarios 2 of 2.
   Tracked elements now include each visible bubble's text as `text.<index>`.
+- Slow Animations, measured on 2026-12-03 after the padding fix with `--time-scale 10` (measured
+  speed 0.10): `expand-restore` passed 3 of 3 runs, `expand-reverse` 2 of 2 and
+  `expand-restore-at-oldest` 2 of 2 for required checks. `open-then-close`, `switch-during-open`,
+  `reselect-during-close`, `type-draft` and `open-reverse` passed their one run. `open-conversation`
+  and `open-scrub` failed only the optional checks listed above, and `open-duration` is
+  unsupported there. `send-message` judges its settled windows too early, as described under Slow
+  Animations. `close-then-reopen` failed `messages-no-vertical-jump-reopening` in 1 of 2 runs: the
+  first sample of the reopen read every bubble at the top of the list, 149 ms before the next
+  sample. The other run was recorded and its bubbles enter on their rows, so this is the sampling
+  artifact of freshly placed cells, which the leading gap hides at normal speed.
+- Portrait with bottom tabs, checked on 2026-12-03 after the padding fix: `tests/verify.py` with
+  `--portrait-tab-bar`, `--message-menu`, `--portrait-quick-switch`, `--portrait-swipe-back`,
+  `--conversation-row-menu` and `--chat-inputs` all pass. Rotate to portrait before each one; the
+  tab bar journey ends in landscape.
 - While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
   gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
   divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
