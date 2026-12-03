@@ -203,7 +203,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactList.clearSelection()
         configureCompactConversation(id)
         pushViewController(compactDetailPane, animated: true)
-        updateCompactTabBar(animated: true)
+        updateCompactTabBar(animated: false)
     }
 
     // hidesBottomBarWhenPushed restores the bar while a swipe back is still in progress.

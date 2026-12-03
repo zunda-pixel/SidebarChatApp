@@ -54,6 +54,10 @@ Open the Duo simulator with `sim-use ios fold open`, rotate to portrait, and rel
 
 With bottom tabs, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --portrait-swipe-back`. The journey opens a conversation, holds a slow swipe back halfway and fails if the selected tab's tint appears in `swipe-back-midway.png`, then expects both tabs once the list has returned. Review that screenshot: the composer should be the only control at the bottom of the conversation pane. Any iPhone simulator in portrait works, as well as the Duo inner display.
 
+### Tab bar while opening a conversation
+
+With bottom tabs, show the unselected Chat list in portrait. Start `sim-use record-video --fps 60 --output /tmp/chat-push.mp4`, tap a conversation, wait for the push to settle and stop the recording. Tile the bottom of the frames with `ffmpeg -ss <tap time> -i /tmp/chat-push.mp4 -vf "fps=30,crop=iw:ih*0.14:0:ih*0.86,scale=300:-1,tile=3x10" -frames:v 1 /tmp/chat-push-grid.png`. From the first frame in which the conversation pane enters, neither the tab icons nor the empty glass capsule of the tab bar may appear over the list or the composer.
+
 ### Row separators in portrait
 
 On the open iPhone Duo in portrait, capture Home and the unselected Chat list at the top with `sim-use screenshot`. Both lists should have a line above the first row and a line after each visible row, with the same thickness and horizontal insets. Run the portrait tab bar journey to assert that both lists use the same available width.
