@@ -40,6 +40,16 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "33F7BBA914E988FAD249CB6A"
+               BuildableName = "SidebarChatAppUITests.xctest"
+               BlueprintName = "SidebarChatAppUITests"
+               ReferencedContainer = "container:SidebarChatApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
