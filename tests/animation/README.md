@@ -410,6 +410,25 @@ reject vertical message motion. Both saved interrupted recordings and three fres
 still passes its 74 title, 74 divider and 61 message frames. All four captured-image
 tests and `python3 tests/verify.py` pass. Evidence is under `/tmp/sidebar-followup`.
 
+### Optional-check triage on 2026-12-04
+
+| Finding | Decision and evidence |
+| --- | --- |
+| `title-follows-pane`, `title-still-after-open`, driven title envelope | Highest-priority app follow-up. A temporary `title.control` probe reproduced the open with the title label and its outer control tracked separately. During the moving interval, the applied correction differed from the current required correction by up to 26.41 pt, but matched the preceding sample's required correction within 0.17 pt. This identifies a one-frame rendering delay in the display-link correction. The ordinary-open video also reports title-spacing changes at 5.10 to 5.23 s, while the title-settle check passes 58 frames. The temporary probe was removed; the app correction has not been changed. |
+| `no-vertical-jump-message.*` at the oldest end | Visual app follow-up. The trace reports a 44 pt step for message 11 near the composer. The oldest-message anchor and the explicitly tracked reading rows pass. Keep this finding open until a recording determines the visible portion affected. |
+| `sizing-no-repeats` while reopening | Optimization follow-up. The baseline has 252 measurements including 168 repeated inputs, about 45 ms total in this Debug run. The required count and settled-work budgets pass. This trace alone does not establish a displayed hitch. |
+| `scrub-display-immediate` | Diagnostic of pre-commit sampling. Immediate reads fail three of five steps, but after-flush and next-commit reads match all five. Judge visible scrub behavior with the required next-commit check. |
+| `main-thread-during-selection` | Missing evidence. The short selection window has fewer than three samples. Do not treat the inconclusive optional result as a pass or as a measured hang. |
+
+The title experiment and its recording are under `/tmp/sidebar-followup/title-experiment`.
+The ordinary-open recording is under `/tmp/sidebar-followup/open-recorded`.
+No thresholds were widened during this triage.
+
+The Release app was built with the existing local development identity and installed
+on the physical iPhone Duo. CoreDevice's installed-app query confirmed bundle
+`com.example.SidebarChatApp`, version 1.0, build 1. Signing settings in the project
+were preserved. Physical-device animation review remains manual.
+
 ### Physical device
 
 Measured on 2026-12-02: iPhone Duo (iPhone19,4) on iOS 27.3, inner display in landscape, Release
