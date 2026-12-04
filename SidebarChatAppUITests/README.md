@@ -6,6 +6,14 @@
 
 ## Tests
 
+`AppScreenSnapshotTests` compares full-screen snapshots of each screen, to catch unintended visual
+changes anywhere in the app. Each test needs one layout and skips in the other.
+
+| Layout | Screens |
+| --- | --- |
+| Portrait, bottom tabs | Home, Home detail (Item 3), Chat list, Chat selection mode with two rows checked, conversation (Taylor Reed), Meeting Place |
+| Landscape, sidebar | Home, Home detail, Chat list, conversation in split view, expanded conversation, tiled sidebar opened from a conversation, selection mode with two rows checked, Meeting Place in the detail |
+
 `ContextMenuUITests` covers the long-press menus:
 
 | Test | Checks |
@@ -17,11 +25,24 @@
 
 ## Run
 
-The tests run in the orientation the device is in: portrait with bottom tabs or landscape with
-the sidebar. XCUIDevice does not rotate the iPhone Duo simulator, so rotate it first.
+The tests run in the orientation and appearance the device is in, and XCUIDevice does not rotate
+the iPhone Duo simulator. `tests/ui_snapshots.py` runs every combination of portrait and landscape
+with light and dark appearance. It fixes the status bar at 9:41 with a full battery so the
+screenshots do not depend on the clock, and restores the simulator afterwards (status bar,
+appearance, landscape).
+
+```sh
+python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE"
+python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --orientation portrait --appearance dark
+python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --only AppScreenSnapshotTests
+```
+
+A full run takes about 25 minutes. To run once in the current state, rotate first and override the
+status bar yourself:
 
 ```sh
 sim-use ios rotate portrait --device "$SIM_USE_DEVICE"
+xcrun simctl status_bar "$SIM_USE_DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100
 xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
   -destination "id=$SIM_USE_DEVICE" -derivedDataPath DerivedData test
 ```
@@ -38,8 +59,11 @@ xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
 ## Snapshots
 
 Snapshots are compared only on the simulator, where the test reads and writes the references in
-`__Snapshots__/` next to the test file. References are named by model, orientation, appearance and
-text size, for example `message-menu-iPhone19-4-portrait-light-UICTContentSizeCategoryL`. A missing
+`__Snapshots__/<test class>/` next to the test file. References are named by test, model,
+orientation, appearance and text size, for example
+`testPortraitConversation.conversation-iPhone19-4-portrait-light-UICTContentSizeCategoryL.png`.
+Comparisons allow 1% of pixels to differ by up to 2% perceptually, which absorbs antialiasing but
+not a moved or recolored control. A missing
 reference is recorded on the first run and that run fails; run again to compare. Delete a reference
 to record it again after an intended change, and review the new image before committing it.
 
@@ -51,6 +75,15 @@ The Testing module is hidden from UI test bundles by default, but SnapshotTestin
 target sets `TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS` to an empty value.
 
 ## Results
+
+Screen snapshots, 2026-12-04 on the iPhone Duo simulator (iOS 27.3, text size L): with references
+recorded in all four combinations of orientation and appearance, a second full run of
+`tests/ui_snapshots.py` passed every test in every combination. A 2 pt smaller bubble corner radius
+together with the composer 4 pt higher failed exactly the three landscape screens that show
+messages (conversation, expanded conversation, selection mode beside a conversation), and the
+other five landscape screens passed.
+
+Menus:
 
 2026-12-03, iPhone Duo simulator (iOS 27.3, light, text size L): all four tests passed in portrait
 and in landscape, twice each with the final references. Physical iPhone Duo (iOS 27.3, dark, text
