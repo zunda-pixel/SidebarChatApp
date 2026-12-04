@@ -16,6 +16,8 @@ import subprocess
 import sys
 import time
 
+from video_sync import sync_recording
+
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.example.SidebarChatApp"
 SCENARIOS = ("open-conversation", "open-then-close", "switch-during-open", "rotate-during-open", "type-draft", "open-scrub-curved",
@@ -158,13 +160,15 @@ def run_once(args, scenario, index, out):
     shutil.copy(trace, out / "trace.json")
     shutil.copy(folder / f"{scenario}.suite.json", out / "suite.json")
     if args.record:
-        sync = subprocess.run([str(args.cli), "sync", "--trace", str(out / "trace.json"), "--video", str(video)],
-                              capture_output=True, text=True)
+        sync = sync_recording(args.cli, out / "trace.json", video)
         (out / "sync.txt").write_text(sync.stdout + sync.stderr)
     evidence = []
     if args.record:
         evidence += ["--evidence", f"video={video}"]
-    return evaluate_run(args, index, out, evidence, xctrace=args.xctrace)
+    result = evaluate_run(args, index, out, evidence, xctrace=args.xctrace)
+    if args.record and sync.returncode and result["status"] != "fail":
+        result.update(status="inconclusive", exit=2, error="Recording could not be aligned; see sync.txt")
+    return result
 
 
 def evaluate_run(args, index, out, evidence, xctrace=False):
@@ -216,7 +220,7 @@ def main():
     for index in range(1, args.runs + 1):
         result = run_once(args, args.scenario, index, args.output / f"run-{index:02d}")
         results.append(result)
-        print(f"run {index}: {result['status']} {result.get('checks', result.get('error'))}", flush=True)
+        print(f"run {index}: {result['status']} {result.get('error', result.get('checks'))}", flush=True)
     per_check = collections.defaultdict(collections.Counter)
     for result in results:
         for check, status in result.get("checks", {}).items():

@@ -76,6 +76,42 @@ Checks with fixed offsets after an event still use real time: `open-duration` re
 and `send-message` judges its settled windows too early. Geometry checks of the other scenarios
 apply unchanged.
 
+### Recording synchronization across rotation
+
+`run.py --record` uses `video_sync.py` to align the video. A failed alignment makes
+the run inconclusive unless a required functional check already failed. `sync.txt`
+contains the reason.
+
+The published CLI uses one marker rectangle and the trace's final window size.
+During rotation, start and end markers have different window sizes. The wrapper
+passes a temporary projection for each marker to the same CLI, then combines the
+clock offsets and their error bounds. The original frames, events, marker records
+and environment are preserved. `sync-markers.json` keeps the separate alignments.
+The app's AnimationTesting dependency remains pinned to its published tag.
+
+Run the regression checks with:
+
+```sh
+python3 -m unittest discover -s tests/animation -p 'test_video_sync.py'
+```
+
+The recovered slow-rotation recording from the handoff matches all four marker
+transitions with offset −19.156737 seconds and error bound 86.3 ms. The larger bound
+includes the difference between the start and end alignments. Frame-to-trace
+comparisons must allow that uncertainty.
+
+A fresh `open-conversation --record` run passed with four matched edges and a
+35.7 ms bound. A fresh slow `rotate-during-open --record --time-scale 10` run also
+passed with four matched edges and a 59.2 ms bound. Its original geometry and
+events were retained. Unit tests also verify that a missing end marker leaves
+the trace unchanged and makes a recorded run inconclusive.
+
+Warming the sim-use daemon did not make normal-speed rotation overlap the open:
+three further runs were inconclusive, with portrait arriving at 1.624 to 1.823 s
+after opens ending at 0.825 to 0.859 s. Their 1-minute host load ranged from
+18.59 down to 13.50. Keep the event-sequence precondition; these runs do not verify
+rotation during the normal-speed open. Evidence is in `/tmp/sidebar-followup`.
+
 ### Comparing two builds while refactoring
 
 `characterize.py` compares the traces of two builds. Record every scenario with the build to keep,
