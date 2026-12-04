@@ -66,6 +66,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private lazy var sizingCell = ChatMessageCell()
+    private weak var menuSourceCell: ChatMessageCell?
+    private var menuPreview: ChatMessageMenuPreview?
     private struct MeasurementInput: Hashable {
         let message: ChatMessage.ID
         let width: CGFloat
@@ -207,7 +209,13 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let position = scrollPosition()
         maximumBubbleWidth = limit
         guard isViewLoaded else { return }
-        collectionView.reloadData()
+        if menuPreview != nil {
+            for cell in visibleMessageCells {
+                cell.setMaximumBubbleWidth(limit)
+            }
+        } else {
+            collectionView.reloadData()
+        }
         collectionView.collectionViewLayout.invalidateLayout()
         applyScrollPosition(position)
     }
@@ -578,7 +586,27 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         configuration: UIContextMenuConfiguration,
         highlightPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        bubblePreview(for: configuration)
+        menuSourceCell?.setMenuSourceHidden(false)
+        menuSourceCell?.setMenuSourceAlpha(1)
+        menuSourceCell = nil
+        menuPreview?.remove()
+        menuPreview = nil
+        guard let id = configuration.identifier as? UUID, let row = indexPath(forMessageWithID: id),
+              let cell = collectionView.cellForItem(at: row) as? ChatMessageCell,
+              let preview = ChatMessageMenuPreview(from: cell, backgroundColor: liftedConversationBackground)
+        else { return nil }
+        menuSourceCell = cell
+        menuPreview = preview
+        return preview.targetedPreview
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        menuSourceCell?.setMenuSourceHidden(true)
+        menuSourceCell?.setMenuSourceAlpha(0)
     }
 
     func contextMenuInteraction(
@@ -586,7 +614,35 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         configuration: UIContextMenuConfiguration,
         dismissalPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        bubblePreview(for: configuration)
+        menuPreview?.targetedPreview ?? bubblePreview(for: configuration)
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        let preview = menuPreview
+        menuSourceCell?.setMenuSourceHidden(false)
+        let animations = { [weak cell = menuSourceCell] in
+            cell?.setMenuSourceAlpha(1)
+            preview?.fadeOut()
+        }
+        let completion = { [weak self, weak cell = menuSourceCell] in
+            guard let self, menuPreview === preview else { return }
+            cell?.setMenuSourceHidden(false)
+            cell?.setMenuSourceAlpha(1)
+            preview?.remove()
+            menuPreview = nil
+            menuSourceCell = nil
+        }
+        if let animator {
+            animator.addAnimations(animations)
+            animator.addCompletion(completion)
+        } else {
+            animations()
+            completion()
+        }
     }
 
     private func bubblePreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {

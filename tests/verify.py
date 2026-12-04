@@ -42,7 +42,7 @@ def source_rules(root):
         ),
         r"\bperformWithoutAnimation\b": "Keep Simulator Slow Animations effective.",
         r"\bUIPlatformGlassInteractionView\b": "Use the UIKitCorePrivate sidebar button accessor.",
-        r"\b(?:snapshotView|resizableSnapshotView|drawHierarchy)\b": "Animate the live conversation panes.",
+        r"\b(?:snapshotView|drawHierarchy)\b": "Animate the live conversation panes.",
     }
     chat_rules = {
         r"\bpreferredTransition\b|\.zoom\b": "Use the standard navigation transition in Chat, without zoom.",
@@ -52,6 +52,8 @@ def source_rules(root):
     failures = []
     for path in sources:
         file_rules = rules if path.name.startswith("Home") else rules | chat_rules
+        if path.name != "ChatMessageMenuPreview.swift":
+            file_rules = file_rules | {r"\bresizableSnapshotView\b": "Animate the live conversation panes."}
         for number, line in enumerate(path.read_text().splitlines(), 1):
             for pattern, message in file_rules.items():
                 if re.search(pattern, line):
@@ -1073,6 +1075,55 @@ class Journey:
 
         self.wait("row-menu-deleted", deleted)
 
+    def verify_folded_message_menu(self):
+        label = "Want to stop by the bookstore afterward?"
+        self.run("ios", "fold", "open")
+        self.tap(self.wait("fold-menu-chat", lambda entries: self.element(entries, "Chat")))
+        self.tap(self.wait("fold-menu-row", lambda entries: self.element(entries, CHAT, "StaticText")))
+        self.wait("fold-menu-composer", lambda entries: self.element(entries, "Message", "TextArea"))
+
+        def open_menu(name):
+            self.wait(f"{name}-bubble", lambda entries: self.element(entries, label, "StaticText"))
+            self.run("long-press", "--label", label)
+            self.wait(f"{name}-copy", lambda entries: self.element(entries, "Copy", "Button"))
+            time.sleep(self.settle)
+
+        try:
+            open_menu("fold-menu-open")
+            for posture in ("half", "open"):
+                self.run("ios", "fold", posture)
+                time.sleep(self.settle)
+                copy, delete, previews = self.wait(f"fold-menu-{posture}", lambda entries: (
+                    self.element(entries, "Copy", "Button"), self.element(entries, "Delete", "Button"),
+                    [item.get("label") for item in entries if item.get("region", {}).get("label") == "Preview"
+                     and item.get("value") in ("Sent", "Received")]))
+                screenshot = self.output / f"fold-menu-{posture}.png"
+                self.run("screenshot", "--output", str(screenshot))
+                self.tap(self.wait(f"fold-menu-{posture}-dismiss", lambda entries:
+                                   self.element(entries, "Dismiss context menu", "Button")))
+                bubble, title = self.wait(f"fold-menu-{posture}-source", lambda entries: (
+                    self.element(entries, label, "StaticText"), self.element(entries, CHAT, "Heading")))
+                require(all(text == label for text in previews),
+                        f"Keep the lifted message after folding {posture}, got {previews!r}")
+                require(copy["y"] >= bubble["y"] + bubble["height"] - 1,
+                        f"Keep the menu below its original message after folding {posture}")
+                require(title["x"] - 2 <= copy["x"] and delete["x"] + delete["width"] <= 869,
+                        f"Keep the menu inside the detail pane after folding {posture}")
+                x = round(copy["x"] + copy["width"] - 26)
+                y = round(bubble["y"] + bubble["height"] / 2 - 4)
+                pixels = subprocess.check_output([
+                    "ffmpeg", "-v", "error", "-i", str(screenshot), "-vf",
+                    f"scale=951:669,crop=8:8:{x}:{y},format=rgb24",
+                    "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+                ], timeout=15)
+                blue = sum(pixels[i] < 80 and pixels[i + 1] > 70 and pixels[i + 2] > 150
+                           for i in range(0, len(pixels), 3))
+                require(blue >= 16, f"Keep the lifted outgoing bubble's trailing edge after folding {posture}")
+                if posture == "half":
+                    open_menu("fold-menu-half-reopened")
+        finally:
+            self.run("ios", "fold", "open")
+
     def verify_message_menu(self):
         chat = conversation_name(6)
         incoming = RECENT_INCOMING
@@ -1582,6 +1633,8 @@ def main():
                       help="Delete a conversation from its row's context menu in the portrait Chat list")
     mode.add_argument("--message-menu", action="store_true",
                       help="Copy and delete bubbles from the portrait Chat conversation")
+    mode.add_argument("--folded-message-menu", action="store_true",
+                      help="Keep a message menu anchored while folding and unfolding in landscape")
     mode.add_argument("--portrait-swipe-back", action="store_true",
                       help="Check the tab bar stays hidden while swiping back to the portrait list")
     mode.add_argument("--portrait-tab-bar", action="store_true", help="Check Duo inner display navigation placement")
@@ -1637,6 +1690,8 @@ def main():
                 journey.verify_conversation_row_menu()
             elif args.message_menu:
                 journey.verify_message_menu()
+            elif args.folded_message_menu:
+                journey.verify_folded_message_menu()
             elif args.portrait_swipe_back:
                 journey.verify_portrait_swipe_back()
             elif args.portrait_tab_bar:

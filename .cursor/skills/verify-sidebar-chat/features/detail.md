@@ -292,4 +292,43 @@ Run `python3 tests/verify_send_video.py send-right-edge.mp4 --right-edge --start
 
 ## Bubble context menu
 
+### Folding with a menu open
+
+Start on Home on the unfolded Duo inner display in landscape, at the default text
+size and blue tint. Run:
+
+```sh
+python3 tests/verify.py --device "$SIM_USE_DEVICE" --folded-message-menu --record \
+  --settle 1 --output /tmp/folded-message-menu
+```
+
+The check opens Alex Morgan, long-presses “Want to stop by the bookstore afterward?”,
+folds to 130°, dismisses the menu, opens it again while half-open, then unfolds.
+It requires the menu to remain open, stay below the original message and inside
+the detail pane, and preserve the message identity when UIKit exposes its preview.
+It samples the outgoing preview's trailing edge to reject the old white or gray
+strip outside a clipped bubble. Keep both `fold-menu-*.png` screenshots, the JSON
+outlines and `transitions.mp4`.
+
+Repeat in light and dark appearance. Review consecutive recorded frames through
+both hinge changes: the same bubble must retain all its text and rounded corners,
+with no dimmed copy behind it, and Copy and Delete must remain attached below it.
+During dismissal, the preview must fade to the live bubble's current wrapping,
+without flashing an empty preview or switching sizes in one frame. With Slow
+Animations enabled, use `--settle 5` and restore the previous setting afterwards.
+Also check an
+incoming bubble and a two-line bubble using `sim-use long-press --label <message>`.
+
+If accessibility targeting is unavailable, the unscrolled 951 × 669 pt landscape
+steps are: Chat at `(92,147)`, Alex at `(500,116)`, then the outgoing bubble at
+`(740,263)`. Use `sim-use tap --point x,y --coordinate-space ui`,
+`sim-use long-press --point 740,263 --coordinate-space ui`, and
+`sim-use ios fold half` / `sim-use ios fold open`, always with `--device`.
+
+Only `ChatMessageMenuPreview.swift` may crop a snapshot for this menu. The source
+rules still reject snapshots in pane controllers; run
+`python3 -m unittest discover -s tests -p 'test_message_menu_source_rules.py'`.
+
+### Copy, delete and appearance
+
 With bottom tabs, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --message-menu`. The journey opens a conversation, long-presses a bubble in the lower half of the screen and checks that Copy precedes Delete and that the menu opens below the bubble, copies the text and compares it with `xcrun simctl pbpaste`, deletes the latest bubble, and expects the previous message directly above the composer and in the conversation row preview. In split view, long-press a bubble with `sim-use long-press --label <message>` and check that only that bubble lifts inside the detail pane. Also long-press the latest bubble there: it should move up to make room for the menu below it. The journey compares the lifted incoming bubble with its resting color in light appearance. In dark appearance, capture the same long-press with `sim-use screenshot`: the lifted incoming bubble should be lighter than the resting bubbles, about `#39393d` against `#262629`.

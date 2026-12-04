@@ -92,6 +92,21 @@ final class ChatMessageCell: UICollectionViewCell {
 
     var bubbleFrame: CGRect { bubble.frame }
     var bubbleView: UIView { bubbleBackground }
+    func attachMenuPreview(_ preview: UIView) {
+        preview.frame.origin = CGPoint(x: outgoingAlignment.isActive ? -preview.bounds.width : 0, y: 0)
+        bubbleEdge.addSubview(preview)
+    }
+
+    func setMenuSourceHidden(_ hidden: Bool) {
+        bubble.isHidden = hidden
+        bubbleBackground.isHidden = hidden
+    }
+
+    func setMenuSourceAlpha(_ alpha: CGFloat) {
+        bubble.alpha = alpha
+        bubbleBackground.alpha = alpha
+    }
+
     /// The label that currently draws the text.
     var textView: UIView { isResizing ? animatedLabel : messageLabel }
 
