@@ -424,6 +424,32 @@ The title experiment and its recording are under `/tmp/sidebar-followup/title-ex
 The ordinary-open recording is under `/tmp/sidebar-followup/open-recorded`.
 No thresholds were widened during this triage.
 
+### Reusing message measurements on 2026-12-04
+
+Closing and reopening previously measured the same 28 messages at the same width
+several times: 252 measurements, including 168 duplicates. The controller now
+reuses the result for an immutable message ID, cell width, bubble width limit,
+trailing inset, resolved body font, display scale and layout direction. Font and
+width changes get separate entries. When Send needs the source bubble geometry,
+the sizing cell is configured for that message before its frame is read, even
+when its measured size was cached.
+
+`close-then-reopen` now requires zero duplicate inputs and at most 84 measurements.
+Evaluating the captured pre-fix trace with this suite fails both checks. The
+experimental `duplicate-sizing` defect discards cached measurements before its
+forced layout so it still exercises repeated measurement.
+
+Three normal-speed runs of `close-then-reopen` pass with 84 measurements and no
+duplicates. Evidence for this change is under `/tmp/sidebar-render-fixes/cache-final`.
+All fourteen non-rotation scenarios pass three required-check runs each (42 pass,
+zero fail or inconclusive), at 1-minute host loads 5.93–8.11. The three normal-speed
+rotation runs remain inconclusive because portrait arrives after the open ends;
+their launch load was 8.92. Optional title and oldest-end findings remain open.
+The recording-backed close/reopen and Send runs also pass; consecutive recorded
+frames were reviewed. `--chat-inputs` passes, including multiline and consecutive
+sends, and all 28 portrait/landscape, light/dark screen comparisons pass without
+changing references. Source checks and the eight video-checker unit tests pass.
+
 The Release app was built with the existing local development identity and installed
 on the physical iPhone Duo. CoreDevice's installed-app query confirmed bundle
 `com.example.SidebarChatApp`, version 1.0, build 1. Signing settings in the project

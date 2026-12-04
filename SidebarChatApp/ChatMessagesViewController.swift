@@ -66,6 +66,16 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private lazy var sizingCell = ChatMessageCell()
+    private struct MeasurementInput: Hashable {
+        let message: ChatMessage.ID
+        let width: CGFloat
+        let maximumBubbleWidth: CGFloat
+        let trailingInset: CGFloat
+        let font: UIFont
+        let scale: CGFloat
+        let layoutDirection: UITraitEnvironmentLayoutDirection
+    }
+    private var measurements: [MeasurementInput: CGSize] = [:]
     private var bubbleDisplayLink: CADisplayLink?
     /// The pane's width on screen when the current resize began, and the width it is moving to.
     private var resizingPaneWidths: (start: CGFloat, end: CGFloat) = (0, 0)
@@ -482,32 +492,58 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         // Measure before scrolling so the flipped content extent stays fixed as cells appear.
         let width = max(1, collectionView.bounds.width - Self.horizontalInset)
         let item = message(at: indexPath)
-        let size = AppInstrumentation.shared.measure("message.size", input: [
-            "message": item.id.uuidString,
-            "width": "\(width)",
-            "maximumBubbleWidth": "\(maximumBubbleWidth)",
-            "trailingInset": "\(trailingBubbleInset)",
-            "contentSize": traitCollection.preferredContentSizeCategory.rawValue,
-        ]) {
+        let input = MeasurementInput(
+            message: item.id, width: width, maximumBubbleWidth: maximumBubbleWidth,
+            trailingInset: trailingBubbleInset,
+            font: .preferredFont(forTextStyle: .body, compatibleWith: traitCollection),
+            scale: traitCollection.displayScale, layoutDirection: traitCollection.layoutDirection
+        )
+        let measurement: CGSize
+        if let cached = measurements[input] {
+            measurement = cached
+        } else {
+            measurement = AppInstrumentation.shared.measure("message.size", input: [
+                "message": item.id.uuidString,
+                "width": "\(width)",
+                "maximumBubbleWidth": "\(maximumBubbleWidth)",
+                "trailingInset": "\(trailingBubbleInset)",
+                "contentSize": traitCollection.preferredContentSizeCategory.rawValue,
+                "font": input.font.fontName,
+                "pointSize": "\(input.font.pointSize)",
+                "scale": "\(input.scale)",
+                "layoutDirection": "\(input.layoutDirection.rawValue)",
+            ]) {
+                traitCollection.performAsCurrent {
+                    sizingCell.updateSizingFont(compatibleWith: traitCollection)
+                    configure(sizingCell, for: item)
+                }
+                let size = sizingCell.contentView.systemLayoutSizeFitting(
+                    CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                    withHorizontalFittingPriority: .required,
+                    verticalFittingPriority: .fittingSizeLevel
+                )
+                return CGSize(width: width, height: ceil(size.height * input.scale) / input.scale)
+            }
+            measurements[input] = measurement
+        }
+        if indexPath.item == 0, let layout = layout as? ChatMessageLayout, layout.sendSourceFrame != nil {
+            // A cache hit may leave the sizing cell configured for a different message.
             traitCollection.performAsCurrent {
                 sizingCell.updateSizingFont(compatibleWith: traitCollection)
                 configure(sizingCell, for: item)
             }
-            return sizingCell.contentView.systemLayoutSizeFitting(
-                CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
-                withHorizontalFittingPriority: .required,
-                verticalFittingPriority: .fittingSizeLevel
-            )
-        }
-        let scale = traitCollection.displayScale
-        let cellSize = CGSize(width: width, height: ceil(size.height * scale) / scale)
-        if indexPath.item == 0, let layout = layout as? ChatMessageLayout, layout.sendSourceFrame != nil {
-            sizingCell.bounds = CGRect(origin: .zero, size: cellSize)
+            sizingCell.bounds = CGRect(origin: .zero, size: measurement)
             sizingCell.layoutIfNeeded()
             layout.sendBubbleFrame = sizingCell.bubbleFrame
         }
-        return cellSize
+        return measurement
     }
+
+    #if ANIMATION_TESTING_DEFECTS
+    func discardMeasurementsForTesting() {
+        measurements.removeAll()
+    }
+    #endif
 
     func contextMenuInteraction(
         _ interaction: UIContextMenuInteraction,

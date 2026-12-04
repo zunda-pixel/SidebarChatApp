@@ -395,12 +395,10 @@ enum AnimationScenario: String, CaseIterable {
                 Check("bubbles-no-overlap", .noOverlap(NoOverlap(
                     elements: "message.*", window: TimeWindow(from: reopening.start, to: .traceEnd)
                 ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
-                // The close measures every message several times at the outgoing width. Reported, not
-                // required; the count guards against further passes. See the README.
-                Check("sizing-no-repeats", required: false, .eventBudget(EventBudget(
+                Check("sizing-no-repeats", .eventBudget(EventBudget(
                     name: "message.size", window: .wholeTrace, maximumDuplicates: 0, minimumCount: 1
                 ))),
-                Self.sizingBudget(252),
+                Self.sizingBudget(84),
                 Check("no-work-after-reopen", .quiescence(Quiescence(events: ["message.size", "list.row.*"], window: reopened))),
                 Check("panes-still-after-reopen", .quiescence(Quiescence(
                     stillElements: "message.*", tolerance: 0.5, window: reopened
@@ -751,6 +749,7 @@ enum ExperimentalDefects {
     static func didFinishOpening(messages: ChatMessagesViewController, reselect: () -> Void) {
         switch active {
         case "duplicate-sizing":
+            messages.discardMeasurementsForTesting()
             messages.collectionView.collectionViewLayout.invalidateLayout()
             messages.collectionView.layoutIfNeeded()
         case "stale-completion":
