@@ -276,6 +276,86 @@ Findings in the current app, reported by optional checks:
 - The first sample of a reopen with the tiled sidebar visible reads the detail title far to the
   right of the window (x about 1774 pt) before it enters with the pane. It is offscreen there.
 
+### Handoff verification on 2026-12-04
+
+Rebuilt and installed app commit `377ca1f` on iPhone Duo 2, iOS 27.3, Debug,
+inner display in landscape, light appearance and default text size L.
+Ran every scenario three times at normal speed after the 1-minute host load stayed
+below 12 for three consecutive 20-second observations. Simulator boot briefly raised
+that load to 118 before these measurements. Each run records all three load averages
+before and after execution in `host-load.json`.
+
+The table reports required checks. Load is the range of the 1-minute host load at
+those observations. The 5-minute and 15-minute averages still included simulator boot.
+
+| Scenario | Pass | Fail | Inconclusive | 1-minute host load |
+| --- | --- | --- | --- | --- |
+| `close-then-reopen` | 3 | 0 | 0 | 8.36 to 9.70 |
+| `expand-restore` | 3 | 0 | 0 | 9.06 to 10.88 |
+| `expand-restore-at-oldest` | 3 | 0 | 0 | 10.85 to 12.69 |
+| `expand-restore-in-history` | 3 | 0 | 0 | 9.46 to 10.85 |
+| `expand-reverse` | 3 | 0 | 0 | 8.67 to 14.36 |
+| `open-conversation` | 3 | 0 | 0 | 10.89 to 12.56 |
+| `open-reverse` | 3 | 0 | 0 | 8.32 to 8.70 |
+| `open-scrub` | 3 | 0 | 0 | 8.70 to 9.45 |
+| `open-scrub-curved` | 3 | 0 | 0 | 9.45 to 9.71 |
+| `open-then-close` | 3 | 0 | 0 | 9.91 to 11.05 |
+| `reselect-during-close` | 3 | 0 | 0 | 9.44 to 10.75 |
+| `rotate-during-open` | 0 | 0 | 3 | 9.00 to 9.82 |
+| `send-message` | 3 | 0 | 0 | 8.99 to 9.46 |
+| `switch-during-open` | 3 | 0 | 0 | 9.00 to 10.19 |
+| `type-draft` | 3 | 0 | 0 | 9.48 to 9.98 |
+
+All 45 traces started with the sidebar hidden and the list at x=0, width=867 pt.
+Slow Animations calibration ranged from 0.986 to 1.000. The new 1.5-second launch
+wait was sufficient in these runs. No required check failed. The sampling-gap
+inconclusives reported under the previous host load of 57 to 140 did not recur.
+This supports host load as the cause of those missing samples; it does not prove
+that sampling will remain complete under other conditions.
+
+`rotate-during-open` was inconclusive in all three normal-speed runs. Portrait state
+arrived at 1.877 to 2.614 seconds, after the open ended at 0.828 to 0.858 seconds.
+The required event sequence therefore did not occur. An additional run with Slow
+Animations and `--time-scale 10` passed: portrait arrived at 3.353 seconds, before
+the open ended at 3.739 seconds. Measured speed was 0.100 and 1-minute load was
+9.91 to 11.40. The additional recording's sync-marker matching failed across the
+orientation change, so it is not evidence of precise frame-to-trace alignment.
+
+Optional findings remain: title tracking and post-open motion in `open-conversation`,
+title envelopes in scrub and reverse, immediate display after scrub steps, repeated
+sizing during reopen, and the bottom row's motion at the oldest end. Each occurs
+in all three runs of its scenario. The optional main-thread selection check has too
+few samples in all three `open-conversation` runs. These are excluded from the
+required-check counts above.
+
+Evidence remains locally under `/tmp/sidebar-handoff/animation`, with console and
+host-load logs in `/tmp/sidebar-handoff/scenarios-duo2.log`. The additional slow
+rotation run is under `/tmp/sidebar-handoff/rotate-slow`.
+
+The selection-video audit reproduced a separate checker regression: the old 53 pt
+row stride found no highlight for Avery Brooks. The checker now uses measured
+87 pt preview rows and adds the 20 pt highlight inset to recover the list edge.
+The default and explicit `--row 5` checks passed the full-resolution slow recording
+with 74 title, 74 divider and 61 message frames. `--divider-entry --row 5` also
+passed its 1,378 frames. The motion frames were visually reviewed. Half-scale
+recordings erased the moving divider, so the selection procedure now records at
+full resolution.
+
+The interrupted recording also exposed avatar pixels being counted as sidebar
+background. At 7.367 seconds the old scan reported width 253 px while the connected
+sidebar background was only 178 px. Captured-image regression tests cover both
+checker fixes. On a second recording at 1-minute load 9.18, `--interrupted --row 3`
+recognized the partial sidebar and the correct row, then reported title spacing,
+message position and width errors at 5.53 to 5.73 seconds, plus too few divider
+frames. Those motion frames were reviewed, but those geometry assertions remain
+unresolved. No application animation code was changed during this audit.
+
+Duo 1's Slow Animations setting was restored to enabled. Duo 2 was left open in
+landscape with its original normal animation speed. Duo 3 was not needed and was
+left shut down. Physical-device verification remains manual: relaunch, choose Chat
+with the tiled sidebar visible, select a conversation, and verify that the divider
+moves along the list's trailing edge without crossing the selected row.
+
 ### Physical device
 
 Measured on 2026-12-02: iPhone Duo (iPhone19,4) on iOS 27.3, inner display in landscape, Release
