@@ -158,7 +158,7 @@ sim-use ios batch --device "$SIM_USE_DEVICE" --step 'tap --point 150,116' --step
 python3 tests/verify_selection_video.py --interrupted --row 3 reversal.mp4
 ```
 
-Keep recording for two seconds after the batch. Use the final heading to determine the selected row and substitute its number in the check. The tiled sidebar must reverse before reaching its fully open width, and the full title must be visible as soon as it fits left of the clock. Keep the complete recording and the timestamps of any clipped frames.
+Keep recording for two seconds after the batch. Use the final heading to determine the selected row and substitute its number in the check. The tiled sidebar must reverse before reaching its fully open width, and the full title must be visible as soon as it fits left of the clock. The check measures the continuous sidebar background from the window's leading edge, excluding the avatars in the moving list. Keep the complete recording and the timestamps of any clipped frames.
 
 ### Reselection in a scrolled list
 

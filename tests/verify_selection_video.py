@@ -201,17 +201,24 @@ def verify_reversal(path):
     print(f"Reversal passed ({len(positions)} frames, {len(moved)} Select positions).")
 
 
+def sidebar_width(frame):
+    # Below its controls the tiled sidebar is a continuous blue-gray area at the
+    # window's leading edge. Row avatars farther right can have the same color test.
+    width = 0
+    for x in range(4, WIDTH // 3):
+        pixel = (450 * WIDTH + x) * 3
+        if not (frame[pixel] < 244 and frame[pixel + 2] - frame[pixel] >= 4):
+            break
+        width = x + 1
+    return width
+
+
 def verify(path, row=None, interrupted=False):
     measured = []
     widest_sidebar = 0
     for index, frame in enumerate(frames(path)):
         if interrupted:
-            # The light tiled sidebar is blue-gray below its controls.
-            y = 450
-            for x in range(4, WIDTH // 3):
-                pixel = (y * WIDTH + x) * 3
-                if frame[pixel] < 244 and frame[pixel + 2] - frame[pixel] >= 4:
-                    widest_sidebar = max(widest_sidebar, x + 1)
+            widest_sidebar = max(widest_sidebar, sidebar_width(frame))
         edge = list_edge(frame, row)
         if edge is not None:
             measured.append((index, edge, divider_x(frame, edge), *measure(frame, edge)))
