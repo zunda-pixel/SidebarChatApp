@@ -74,7 +74,7 @@ output="$(mktemp -d /tmp/sidebar-title-settle.XXXXXX)"
 sim-use record-video --fps 60 --scale 0.5 --output "$output/settle.mp4" &
 recording=$!
 sleep 1.5
-sim-use tap --label 'Avery Brooks'
+sim-use tap --point 500,465
 sleep 3
 kill -INT "$recording"
 wait "$recording"
@@ -129,7 +129,7 @@ Use a light-mode iPhone Duo simulator with the inner display open in landscape-l
 
 ```sh
 output="$(mktemp -d /tmp/sidebar-selection.XXXXXX)"
-sim-use record-video --fps 60 --scale 0.5 --output "$output/selection.mp4" &
+sim-use record-video --fps 60 --output "$output/selection.mp4" &
 recording=$!
 sleep 1
 sim-use tap --label 'Avery Brooks'
@@ -139,9 +139,9 @@ wait "$recording"
 python3 tests/verify_selection_video.py "$output/selection.mp4"
 ```
 
-The check requires FFmpeg. It compares visible intermediate frames with the settled frame. It locates the vertical divider above the rows, verifies that it follows the selected row edge, and checks that the title keeps the same gap once the title fits onscreen. It uses the selected row edge for frames where video compression obscures the thin line. It also checks title width and leftward motion, and compares the first message's vertical position and offset from the selected row edge. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output.
+Record at full resolution: half-scale compression can erase the moving hairline and leave too few divider frames. The check requires FFmpeg. It compares visible intermediate frames with the settled frame. It tracks row 5 by default; pass `--row N` for another visible row in an unscrolled list. At default text size, rows are 87 pt apart (sample y = 116 + 87 × (N − 1)), and the highlight ends 20 pt inside the list edge. It locates the vertical divider above the rows, verifies that it follows the list edge, and checks that the title keeps the same gap once the title fits onscreen. It infers the list edge from the highlight for frames where video compression obscures the thin line. It also checks title width and leftward motion, and compares the first message's vertical position and offset from the list edge. Review how the right edge enters the viewport and confirm that the pane reveals at its settled width. Keep the recording and the timestamps from the test output. Run `python3 -m unittest discover -s tests -p 'test_selection_video.py'` for the captured row-tracking regression check.
 
-With Avery Brooks still selected and the sidebar closed, start a second 60 fps recording using the same command with `deselection.mp4` as the output. Run `sim-use tap --point 150,320` to tap the selected fifth row, wait six seconds and stop recording.
+With Avery Brooks still selected and the sidebar closed, start a second 60 fps recording using the same command with `deselection.mp4` as the output. Run `sim-use tap --point 150,465` to tap the selected fifth row, wait six seconds and stop recording.
 
 ```sh
 python3 tests/verify_selection_video.py --deselection "$output/deselection.mp4"
@@ -154,8 +154,8 @@ The check verifies a steady horizontal gap between the detail title and first me
 Use the inner display in landscape-left with light appearance, default text size and Slow Animations off. Select Alex Morgan and let it settle. Record at 60 fps and send the two taps in one batch.
 
 ```sh
-sim-use ios batch --device "$SIM_USE_DEVICE" --step 'tap --point 150,105' --step 'sleep 0.12' --step 'tap --point 430,320'
-python3 tests/verify_selection_video.py --interrupted --row 7 reversal.mp4
+sim-use ios batch --device "$SIM_USE_DEVICE" --step 'tap --point 150,116' --step 'sleep 0.12' --step 'tap --point 430,291'
+python3 tests/verify_selection_video.py --interrupted --row 3 reversal.mp4
 ```
 
 Keep recording for two seconds after the batch. Use the final heading to determine the selected row and substitute its number in the check. The tiled sidebar must reverse before reaching its fully open width, and the full title must be visible as soon as it fits left of the clock. Keep the complete recording and the timestamps of any clipped frames.

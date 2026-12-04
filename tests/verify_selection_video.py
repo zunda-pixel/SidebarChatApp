@@ -26,10 +26,17 @@ def frames(path, fps=FPS):
             raise ValueError("Could not decode the recording")
 
 
+def row_sample_y(row):
+    # Unscrolled Duo, default text size: row frames start at 82 + 87 * (row - 1) pt.
+    return round((116 + 87 * (row - 1)) * HEIGHT / 669)
+
+
 def list_edge(frame, row=None):
-    # At the default text size each row is 53 points on the 669-point display.
-    sample_lines = (99, 269) if row is None else (round((124 + 53 * (row - 1)) * HEIGHT / 669),)
+    # The opening procedure selects row 5, at the top of the unscrolled list.
+    sample_lines = (row_sample_y(row or 5),)
     for y in sample_lines:
+        if not 0 <= y < HEIGHT:
+            continue
         start = None
         for x in range(WIDTH):
             index = (y * WIDTH + x) * 3
@@ -40,7 +47,8 @@ def list_edge(frame, row=None):
             elif start is not None:
                 # The list highlight starts before the detail's blue bubbles.
                 if start < WIDTH // 3 and x - start >= 100 and x > WIDTH // 3:
-                    return x
+                    # The single-selection background ends 20 pt inside the list.
+                    return x + round(20 * WIDTH / 951)
                 start = None
     return None
 
@@ -333,8 +341,7 @@ def verify_divider_entry(path, row=None):
     # A full-height hairline left of that position is the divider travelling in from the
     # leading edge of the screen. The divider also stays outside the selected row's highlight,
     # which ends before the list edge.
-    # Rows with a two-line preview are 87.5 points apart at the default text size.
-    center = round((116 + 87.5 * ((row or 2) - 1)) * HEIGHT / 669)
+    center = row_sample_y(row or 2)
     highlight_lines = range(center - 20, center + 21, 5)
 
     def crosses_highlight(frame):
