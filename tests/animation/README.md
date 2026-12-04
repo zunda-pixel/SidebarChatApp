@@ -10,7 +10,7 @@ uses UIKit private API for this; the probe reads public presentation layers and 
 ## How it works
 
 `SidebarChatApp/AnimationTestingSupport.swift` runs a scenario when the app is launched with
-`ANIMATION_TESTING_SCENARIO`. It selects the Chat tab, waits 1.5 s, measures Slow Animations,
+`ANIMATION_TESTING_SCENARIO`. It selects the Chat tab, hides the sidebar, waits 1.5 s, measures Slow Animations,
 starts the probe, shows a magenta sync marker, performs the scenario's steps in-process, waits for
 the end condition, shows a second marker and writes `tmp/AnimationTesting/<scenario>.json` and
 `<scenario>.suite.json` in the app container. Without the variable nothing runs.
@@ -55,7 +55,8 @@ python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario open-conver
 python3 tests/animation/metrics.py /tmp/animation/open
 ```
 
-Use the inner display in landscape with the sidebar hidden, as in the verification skill. Each run
+Use the inner display in landscape, as in the verification skill. The app hides the sidebar
+itself before a scenario, because choosing Chat leaves it open. Each run
 leaves `trace.json`, `suite.json`, `report.json`, `report.txt` and, with `--record`,
 `recording.mp4` aligned to the trace. The script exits 0 when all runs pass, 1 on any failure
 and 2 on inconclusive results.

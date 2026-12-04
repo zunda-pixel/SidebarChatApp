@@ -24,6 +24,10 @@ enum AnimationTestingSupport {
         try? FileManager.default.removeItem(at: folder)
         guard let tabs = window.rootViewController as? UITabBarController else { return }
         tabs.selectedTab = tabs.tabs.first { $0.identifier == "chat" }
+        // The scenarios open the first conversation from the full-width list.
+        if tabs.sidebar.preferredPlacement != .tabBar {
+            tabs.sidebar.isHidden = true
+        }
         // Let the launch and tab change settle before the scenario starts.
         Task {
             try? await Task.sleep(for: .seconds(1.5 * timeScale))
