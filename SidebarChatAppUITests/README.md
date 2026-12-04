@@ -12,7 +12,7 @@ changes anywhere in the app. Each test needs one layout and skips in the other.
 | Layout | Screens |
 | --- | --- |
 | Portrait, bottom tabs | Home, Home detail (Item 3), Chat list, Chat selection mode with two rows checked, conversation (Taylor Reed), Meeting Place |
-| Landscape, sidebar | Home, Home detail, Chat list, conversation in split view, expanded conversation, tiled sidebar opened from a conversation, selection mode with two rows checked, Meeting Place in the detail |
+| Landscape, sidebar | Home, Home detail, Chat list beside the sidebar, conversation in split view, expanded conversation, tiled sidebar opened from a conversation, selection mode with two rows checked, Meeting Place in the detail |
 
 `ContextMenuUITests` covers the long-press menus:
 
@@ -22,6 +22,12 @@ changes anywhere in the app. Each test needs one layout and skips in the other.
 | `testCopyPutsTheBubbleTextOnThePasteboard` | Copy, checked by pasting into the composer |
 | `testDeleteRemovesTheBubbleAndUpdatesThePreview` | The latest bubble disappears, the gap above the composer closes and the row shows the new latest message |
 | `testRowMenuDeletesOnlyThatConversation` | Delete in a row's menu, the confirmation dialog, only that row removed, no selection mode, snapshot of the lifted row and its menu |
+
+`SidebarUITests` covers the sidebar's visibility in landscape and skips in portrait:
+
+| Test | Checks |
+| --- | --- |
+| `testChoosingChatKeepsTheSidebarOpen` | With the sidebar open on Home after launch, choosing Chat shows the conversation list beside the sidebar, which keeps its Hide Sidebar button |
 
 ## Run
 

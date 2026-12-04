@@ -44,7 +44,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var pendingConversation: Conversation.ID?
     private var sidebarTransition: UUID?
     private var separatorPosition: NSLayoutConstraint?
-    private var hasAppeared = false
     private var allowsSidebarButtonOverride = false
     private var nativeSidebarAction: (item: UIBarButtonItem, action: UIAction?)?
     private lazy var openTiledSidebarAction = UIAction { [weak self] _ in
@@ -196,11 +195,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             window.addSubview(transitionControl)
         }
         updateScrollIndicator()
-        guard let sidebar = tabBarController?.sidebar else { return }
-        if !hasAppeared && sidebar.preferredPlacement != .tabBar {
-            sidebar.isHidden = true
-        }
-        hasAppeared = true
     }
 
     override func viewDidDisappear(_ animated: Bool) {
