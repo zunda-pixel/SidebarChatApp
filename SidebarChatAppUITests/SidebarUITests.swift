@@ -3,7 +3,7 @@ import XCTest
 /// The sidebar's visibility across tab changes in landscape.
 final class SidebarUITests: SnapshotUITestCase {
     /// Choosing Chat in the sidebar for the first time after launch leaves the sidebar open.
-    func testChoosingChatKeepsTheSidebarOpen() throws {
+    func testLandscapeChoosingChatKeepsTheSidebarOpen() throws {
         try XCTSkipUnless(isLandscape, "Rotate the device to landscape for the sidebar")
         // UIKit restores the sidebar's visibility from the previous launch.
         let open = app.buttons["Toggle sidebar"]

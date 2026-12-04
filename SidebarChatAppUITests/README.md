@@ -27,7 +27,7 @@ changes anywhere in the app. Each test needs one layout and skips in the other.
 
 | Test | Checks |
 | --- | --- |
-| `testChoosingChatKeepsTheSidebarOpen` | With the sidebar open on Home after launch, choosing Chat shows the conversation list beside the sidebar, which keeps its Hide Sidebar button |
+| `testLandscapeChoosingChatKeepsTheSidebarOpen` | With the sidebar open on Home after launch, choosing Chat shows the conversation list beside the sidebar, which keeps its Hide Sidebar button |
 
 ## Run
 
@@ -38,12 +38,23 @@ screenshots do not depend on the clock, and restores the simulator afterwards (s
 appearance, landscape).
 
 ```sh
+python3 tests/ui_snapshots.py --device "$DUO_1" "$DUO_2" "$DUO_3"
 python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE"
 python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --orientation portrait --appearance dark
 python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --only AppScreenSnapshotTests
 ```
 
-A full run takes about 25 minutes. To run once in the current state, rotate first and override the
+Pass several iPhone Duo simulators to share the work. The app is built once, each test class in
+each combination is one job, and every simulator takes the next job when it is free. Simulators
+that were shut down are booted and stay booted. A full run takes about 7 minutes on three
+simulators and about 20 minutes on one.
+
+Tests named `testPortrait…` or `testLandscape…` are left out of the other orientation, so name a
+test that needs one layout that way. A job fails when any of its tests skips, because a skip means
+the simulator was not in the job's orientation. The tests launch the app in English (`en-US`):
+line breaks in long messages depend on the simulator's preferred language.
+
+To run once in the current state, rotate first and override the
 status bar yourself:
 
 ```sh

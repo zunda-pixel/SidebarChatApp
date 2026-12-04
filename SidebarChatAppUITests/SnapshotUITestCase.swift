@@ -17,6 +17,8 @@ class SnapshotUITestCase: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
+        // Line breaks depend on the preferred language, so pin it for every simulator.
+        app.launchArguments += ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
     }
 
