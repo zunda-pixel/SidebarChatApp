@@ -1,9 +1,12 @@
 """Regression coverage using the current default-size, unscrolled Duo list."""
 from pathlib import Path
+import contextlib
+import io
 import subprocess
 import unittest
+from unittest.mock import patch
 
-from verify_selection_video import divider_x, list_edge, sidebar_width
+from verify_selection_video import WIDTH, divider_x, list_edge, sidebar_width, verify
 
 
 class SelectionRowTrackingTests(unittest.TestCase):
@@ -32,6 +35,29 @@ class SelectionRowTrackingTests(unittest.TestCase):
         frame = self.frame("selection-interrupted.png")
         self.assertEqual(sidebar_width(frame), 178)
         self.assertEqual(sidebar_width(self.frame("selection-row5.png")), 0)
+
+    def test_reversal_tracks_the_incoming_detail_separately_from_the_list(self):
+        recording = [self.frame("selection-reversing.png"), self.frame("selection-row3.png")]
+        with patch("verify_selection_video.frames", return_value=iter(recording)), contextlib.redirect_stdout(io.StringIO()):
+            verify("captured-reversal", row=3, interrupted=True)
+        # The ordinary open must still keep the title and message with the list edge.
+        with patch("verify_selection_video.frames", return_value=iter(recording)):
+            with self.assertRaisesRegex(ValueError, "title changes spacing"):
+                verify("captured-reversal", row=3)
+
+    def test_reversal_still_rejects_vertical_message_motion(self):
+        original = self.frame("selection-reversing.png")
+        shifted = bytearray(original)
+        for y in range(84, 104):
+            start, end = (y * WIDTH + 435) * 3, (y * WIDTH + 693) * 3
+            shifted[start:end] = (
+                original[start + 8 * WIDTH * 3:end + 8 * WIDTH * 3]
+                if y + 8 < 104 else b"\xff" * (end - start)
+            )
+        recording = [bytes(shifted), self.frame("selection-row3.png")]
+        with patch("verify_selection_video.frames", return_value=iter(recording)):
+            with self.assertRaisesRegex(ValueError, "message moves vertically"):
+                verify("shifted-reversal", row=3, interrupted=True)
 
 
 if __name__ == "__main__":

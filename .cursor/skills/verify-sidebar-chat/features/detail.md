@@ -160,6 +160,8 @@ python3 tests/verify_selection_video.py --interrupted --row 3 reversal.mp4
 
 Keep recording for two seconds after the batch. Use the final heading to determine the selected row and substitute its number in the check. The tiled sidebar must reverse before reaching its fully open width, and the full title must be visible as soon as it fits left of the clock. The check measures the continuous sidebar background from the window's leading edge, excluding the avatars in the moving list. Keep the complete recording and the timestamps of any clipped frames.
 
+During the reversal, the list and detail follow independent trajectories. The interrupted check follows the incoming message relative to its title and checks its full width and vertical position. The ordinary selection check still requires a steady title offset from the list edge. The interrupted check requires the settled divider and checks any detectable moving divider, but does not require a line while the divider fades out.
+
 ### Reselection in a scrolled list
 
 Start from the landscape Chat list with nothing selected and the list at the top. The check selects Sam Rivera, scrolls Jamie Chen under the navigation bar, then taps Sam Rivera twice in one batch: once to deselect it and again 0.15 seconds later while the tiled sidebar opens.

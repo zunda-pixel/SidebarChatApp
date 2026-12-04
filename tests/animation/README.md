@@ -356,6 +356,24 @@ left shut down. Physical-device verification remains manual: relaunch, choose Ch
 with the tiled sidebar visible, select a conversation, and verify that the divider
 moves along the list's trailing edge without crossing the selected row.
 
+### Interrupted-video follow-up on 2026-12-04
+
+The interrupted-selection errors above came from applying ordinary-open geometry
+to a reversal. At 5.60 seconds the list edge was x=432 px, the incoming title x=468,
+and its message x=479. The title-to-message gap was the settled 11 px. Cropping
+the message from the list edge truncated its right side by 27 px and reported a
+width change. The interrupted check now follows the message relative to the title.
+The ordinary-open check keeps its list-relative title and message requirements.
+
+The reversal also fades the divider out. The interrupted check requires its settled
+line and checks any detectable moving line, but does not require a moving line
+while it is faded. Captured-frame tests cover the independent trajectories and still
+reject vertical message motion. Both saved interrupted recordings and three fresh
+60 fps recordings pass. The fresh runs used 1-minute host loads of 10.73, 10.08 and
+13.59; their motion frames were visually reviewed. The ordinary opening recording
+still passes its 74 title, 74 divider and 61 message frames. All four captured-image
+tests and `python3 tests/verify.py` pass. Evidence is under `/tmp/sidebar-followup`.
+
 ### Physical device
 
 Measured on 2026-12-02: iPhone Duo (iPhone19,4) on iOS 27.3, inner display in landscape, Release

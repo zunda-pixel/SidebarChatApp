@@ -66,9 +66,13 @@ def ink_bounds(frame, left, right, top, bottom, threshold):
             min(y for _, y in points), max(y for _, y in points))
 
 
-def measure(frame, edge):
+def measure(frame, edge, relative_to_title=False):
     title = ink_bounds(frame, edge, min(edge + 190, CONTENT_RIGHT), 27, 50, 170)
-    message = ink_bounds(frame, edge + 19, min(edge + 230, CONTENT_RIGHT), 84, 104, 140)
+    # On a sidebar reversal the detail and list have independent trajectories.
+    # A list-relative crop cuts off the incoming message even when it fits onscreen.
+    reference = title[0] if relative_to_title and title else edge
+    leading = 3 if relative_to_title else 19
+    message = ink_bounds(frame, reference + leading, min(reference + 230, CONTENT_RIGHT), 84, 104, 140)
     return title, message
 
 
@@ -221,7 +225,7 @@ def verify(path, row=None, interrupted=False):
             widest_sidebar = max(widest_sidebar, sidebar_width(frame))
         edge = list_edge(frame, row)
         if edge is not None:
-            measured.append((index, edge, divider_x(frame, edge), *measure(frame, edge)))
+            measured.append((index, edge, divider_x(frame, edge), *measure(frame, edge, relative_to_title=interrupted)))
     if not measured:
         raise ValueError("No highlighted target row found in the recording")
     if interrupted and not 0 < widest_sidebar < round(WIDTH * 280 / 951) - 5:
@@ -252,20 +256,27 @@ def verify(path, row=None, interrupted=False):
                     if abs(divider - edge) > 3:
                         errors.append(f"{timestamp}: the divider is detached from the list")
                     reference = divider
-                if abs(title[0] - reference - (final_title[0] - final_divider)) > 3:
+                if not interrupted and abs(title[0] - reference - (final_title[0] - final_divider)) > 3:
                     errors.append(f"{timestamp}: the title changes spacing from the divider")
                 if title[0] > previous_title_x + 3:
                     errors.append(f"{timestamp}: the title moves back to the right")
                 previous_title_x = title[0]
-        if final_message[1] + edge - final_edge < CONTENT_RIGHT - 7:
+        # In a reversal follow the incoming detail's title, not the departing list.
+        if interrupted and not title:
+            continue
+        message_reference = title[0] if interrupted else edge
+        final_reference = final_title[0] if interrupted else final_edge
+        if final_message[1] + message_reference - final_reference < CONTENT_RIGHT - 7:
             message_checks += 1
-            if not message or abs(message[0] - edge - (final_message[0] - final_edge)) > 8:
+            if not message or abs(message[0] - message_reference - (final_message[0] - final_reference)) > 8:
                 errors.append(f"{timestamp}: the message shifts relative to the pane")
             if message and abs((message[1] - message[0]) - (final_message[1] - final_message[0])) > 6:
                 errors.append(f"{timestamp}: the visible message width changes")
             if message and any(abs(message[i] - final_message[i]) > 3 for i in (2, 3)):
                 errors.append(f"{timestamp}: the message moves vertically")
-    if not title_checks or not message_checks or not divider_checks:
+    # clearConversation fades the divider out before a reversal. Its settled line
+    # is required above; a visible moving line is checked whenever one is detected.
+    if not title_checks or not message_checks or (not interrupted and not divider_checks):
         errors.append("Too few intermediate frames. Record at 60 fps with Slow Animations enabled.")
     if errors:
         raise ValueError("\n".join(errors))
