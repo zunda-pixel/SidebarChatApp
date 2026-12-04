@@ -327,6 +327,63 @@ def verify_sidebar_entry(path):
     print(f"Sidebar entry passed ({seen} frames with an incoming bubble under the toolbar).")
 
 
+def verify_divider_entry(path, row=None):
+    # Open the first conversation after launch while the tiled sidebar is visible. The divider
+    # belongs to the list's trailing edge, which only moves left toward its settled position.
+    # A full-height hairline left of that position is the divider travelling in from the
+    # leading edge of the screen. The divider also stays outside the selected row's highlight,
+    # which ends before the list edge.
+    # Rows with a two-line preview are 87.5 points apart at the default text size.
+    center = round((116 + 87.5 * ((row or 2) - 1)) * HEIGHT / 669)
+    highlight_lines = range(center - 20, center + 21, 5)
+
+    def crosses_highlight(frame):
+        # A lighter column through the whole highlight, with the saturated tint on both sides.
+        def red(x, y):
+            return frame[(y * WIDTH + x) * 3]
+
+        for x in range(WIDTH // 4, CONTENT_RIGHT - 3):
+            if all(red(x - 3, y) < 60 and red(x + 3, y) < 60 and red(x, y) - red(x - 3, y) >= 30
+                   for y in highlight_lines):
+                return x
+        return None
+
+    lines = range(4, HEIGHT - 4, 6)
+
+    def hairlines(frame, columns):
+        found = []
+        for x in columns:
+            hits = 0
+            for y in lines:
+                index = (y * WIDTH + x) * 3
+                value = frame[index]
+                if frame[index - 9] - value >= 12 and frame[index + 9] - value >= 12:
+                    hits += 1
+            if hits >= len(lines) * 0.7:
+                found.append(x)
+        return found
+
+    # The line crosses the list in a few frames, so keep every frame of a 60 fps recording.
+    fps = 60
+    recording = list(frames(path, fps))
+    if not recording:
+        raise ValueError("The recording has no frames.")
+    settled = hairlines(recording[-1], range(WIDTH // 4, CONTENT_RIGHT - 3))
+    if not settled:
+        raise ValueError("Keep the settled split view with its divider at the end of the recording.")
+    limit = settled[0] - 4
+    errors = []
+    for index, frame in enumerate(recording):
+        stray = hairlines(frame, range(3, limit))
+        if stray:
+            errors.append(f"{index / fps:.2f}s: a divider is drawn at x={stray[0]}, left of the list edge at x={settled[0]}")
+        elif (inside := crosses_highlight(frame)) is not None:
+            errors.append(f"{index / fps:.2f}s: the divider at x={inside} crosses the selected row")
+    if errors:
+        raise ValueError("\n".join(errors))
+    print(f"Divider entry passed (divider settles at x={settled[0]}, none left of it in {len(recording)} frames).")
+
+
 def verify_deselection(path):
     visible = []
     cleared_frames = 0
@@ -394,6 +451,8 @@ if __name__ == "__main__":
     parser.add_argument("--select-button", action="store_true", help="check Select during tiled sidebar opening")
     parser.add_argument("--sidebar-entry", action="store_true",
                         help="check that bubbles are not drawn twice when opening with the tiled sidebar visible")
+    parser.add_argument("--divider-entry", action="store_true",
+                        help="check that the divider does not cross the list on the first open after launch")
     parser.add_argument("--settle", action="store_true",
                         help="check that the title settles without overshoot when opening from the full-width list")
     parser.add_argument("--row", type=int, choices=range(1, 11), metavar="1–10",
@@ -411,6 +470,8 @@ if __name__ == "__main__":
             verify_title_settle(args.video)
         elif args.sidebar_entry:
             verify_sidebar_entry(args.video)
+        elif args.divider_entry:
+            verify_divider_entry(args.video, args.row)
         elif args.deselection:
             verify_deselection(args.video)
         else:

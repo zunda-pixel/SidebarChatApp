@@ -194,6 +194,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             transitionControl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             window.addSubview(transitionControl)
         }
+        // The split view installs the list after this view's first layout. Attach the divider
+        // now so the first open does not attach it inside the animation, away from the list edge.
+        alignSeparator()
         updateScrollIndicator()
     }
 

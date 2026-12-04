@@ -101,6 +101,28 @@ python3 tests/verify_selection_video.py --sidebar-entry "$output/entry.mp4"
 
 The check requires FFmpeg and keeps every frame of the 60 fps recording. It looks at the strip left of the vertical toolbar buttons while the detail enters and fails when an incoming bubble's fill is taller than one bubble, which happens when a copy of the bubble is drawn offset vertically. Before the fix, UIKit sometimes applied a transient leading safe-area inset to the detail while the sidebar hid. The flipped message list was resized inside the animation, its scroll position jumped and returned, and a copy of “They make their own iced tea, too.” drifted up behind the title. The failure is intermittent, so relaunch and repeat the recording at least six times, alternating Sam Rivera and Jordan Park (`520,387`). Before the fix it failed in four of six runs. Review the frames where the pane first appears under the toolbar and keep the recordings.
 
+### Divider on the first open after launch
+
+Use the inner iPhone Duo display in landscape-left with light appearance and default text size. Terminate the app so the recording shows the first selection after launch. Launch it, select Chat in the sidebar and leave the sidebar open. Record selecting Jamie Chen, the second row, and keep the settled split view. With Slow Animations enabled, wait ten seconds after the tap instead of three.
+
+```sh
+output="$(mktemp -d /tmp/divider-entry.XXXXXX)"
+xcrun simctl launch --terminate-running-process "$SIM_USE_DEVICE" com.example.SidebarChatApp
+sleep 3
+sim-use tap --point 92,147
+sleep 2
+sim-use record-video --fps 60 --output "$output/entry.mp4" &
+recording=$!
+sleep 2
+sim-use tap --point 500,180
+sleep 3
+kill -INT "$recording"
+wait "$recording"
+python3 tests/verify_selection_video.py --divider-entry "$output/entry.mp4"
+```
+
+The check requires FFmpeg and keeps every frame of the 60 fps recording. It takes the divider position from the last frame and fails when a full-height hairline is drawn left of it, or when a lighter column runs through the selected row's highlight. Pass `--row` when selecting another row. The split view installs the list after the Chat view's first layout, so the divider used to be attached to the list edge inside the first sidebar animation. It travelled from the leading edge of the Chat view across the list to its settled position. Later opens in the same launch were unaffected, so always relaunch before recording. Compare the frames with a second open in the same launch: the divider stays just outside the selected row's highlight in both.
+
 ### Selection slide regression
 
 Use a light-mode iPhone Duo simulator with the inner display open in landscape-left, default text size and Slow Animations enabled. Scroll to the top and open the sidebar with no conversation selected. The fifth row must be visible. Record this single selection and keep the settled result at the end.
