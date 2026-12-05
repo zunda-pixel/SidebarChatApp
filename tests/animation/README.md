@@ -1,0 +1,508 @@
+# Animation Testing scenarios
+
+SidebarChatApp is the first app verified with
+[Animation Testing](https://github.com/zunda-pixel/swift-animation-testing). The app links the
+`AnimationTesting` library pinned to its published tag, 0.1.0. `run.py` drives the
+`animation-testing` command-line tool from a sibling checkout of the same tag
+(`../swift-animation-testing`). The app never
+uses UIKit private API for this; the probe reads public presentation layers and app-owned events.
+
+## How it works
+
+`SidebarChatApp/AnimationTestingSupport.swift` runs a scenario when the app is launched with
+`ANIMATION_TESTING_SCENARIO`. It selects the Chat tab, hides the sidebar, waits 1.5 s, measures Slow Animations,
+starts the probe, shows a magenta sync marker, performs the scenario's steps in-process, waits for
+the end condition, shows a second marker and writes `tmp/AnimationTesting/<scenario>.json` and
+`<scenario>.suite.json` in the app container. Without the variable nothing runs.
+
+The open animation is a `UIViewPropertyAnimator` started through
+`AppInstrumentation.animators`. With no scenario driver the hub starts it unchanged; the scrub and
+reverse scenarios claim the same production animator.
+
+Instrumented work: `transition.open`, `transition.sidebar` and `transition.detailSize` animation
+intervals, `message.size` for each message measurement with its full input, `message.send`,
+`list.row.configure` and `list.row.selection`. Tracked elements: the list, divider, both titles,
+the detail pane, the composer, Select and every visible bubble.
+
+| Scenario | Steps | Main checks |
+| --- | --- | --- |
+| `open-conversation` | Select Alex Morgan | Title envelope, no vertical message jumps, visibility, overlap, sizing repeats, work and motion after the open, main-thread intervals, duration |
+| `open-then-close` | Select, then deselect 120 ms later | Final closed state stable for 0.8 s, no work after the sidebar settles |
+| `switch-during-open` | Select Alex Morgan, then Jamie Chen 120 ms later | Final state on Jamie Chen |
+| `rotate-during-open` | Select, then request portrait 120 ms later | Conversation kept in the compact stack |
+| `type-draft` | Open, then type 10 characters | No list row updates or message sizing while typing |
+| `open-scrub`, `open-scrub-curved` | Pause the open animator and hold fractions 0, 0.25, 0.5, 0.75 and 1 | Display after each `fractionComplete` change, animator states, completion position |
+| `open-reverse` | Start, reverse after 120 ms, resume forward 80 ms later | Animator states, completion at the end, final state |
+| `close-then-reopen` | Open, deselect at 1.5 s, select again at 3 s with the tiled sidebar visible | Closed and reopened states, no vertical message jumps in either direction, list title visible, no overlap, sizing count, nothing moving after the reopen |
+| `reselect-during-close` | Open, deselect at 1.5 s, select Jamie Chen 120 ms later | Final state on Jamie Chen, no vertical jumps while the sidebar reverses, messages inside the window, sizing count |
+| `expand-restore` | Open, expand at 1.5 s, restore at 3 s | Expanded and restored states, title and messages visible and inside the window, rows and bubble heights change without a step from before each resize until it settles, resizing text never taller than its bubble and always 14 pt inside its side edges, no overlap, sizing count |
+| `expand-restore-at-oldest` | Open, scroll to the oldest message at 1 s, expand at 1.5 s, restore at 3 s | The oldest message stays 39.7 pt below the title before, during and after the resize; the long third message, a middle row and a row above the composer move without a step; resizing text stays inside its bubble |
+| `expand-restore-in-history` | Open, scroll back so message 21 is just above the composer at 1 s, expand at 1.5 s, restore at 3 s | Message 21 stays 10 pt below the composer's top edge before, during and after the resize; resizing text stays inside its bubble |
+| `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
+| `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
+
+## Run
+
+```sh
+git clone --branch 0.1.0 https://github.com/zunda-pixel/swift-animation-testing ../swift-animation-testing
+swift build --package-path ../swift-animation-testing
+export SIM_USE_DEVICE='<booted iPhone Duo simulator UUID>'
+xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
+  -destination "id=$SIM_USE_DEVICE" -derivedDataPath DerivedData build
+xcrun simctl install "$SIM_USE_DEVICE" DerivedData/Build/Products/Debug-iphonesimulator/SidebarChatApp.app
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario open-conversation --runs 20 --output /tmp/animation/open
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario open-conversation --record --output /tmp/animation/open-video
+python3 tests/animation/metrics.py /tmp/animation/open
+```
+
+Use the inner display in landscape, as in the verification skill. The app hides the sidebar
+itself before a scenario, because choosing Chat leaves it open. Each run
+leaves `trace.json`, `suite.json`, `report.json`, `report.txt` and, with `--record`,
+`recording.mp4` aligned to the trace. The script exits 0 when all runs pass, 1 on any failure
+and 2 on inconclusive results.
+
+### Slow Animations
+
+Slow Animations can be switched without the Simulator's menu:
+
+```sh
+xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -s com.apple.UIKit.SimulatorSlowMotionAnimationState 1
+xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -p com.apple.UIKit.SimulatorSlowMotionAnimationState
+```
+
+Set the state back to 0 and post again afterwards. With Slow Animations enabled, pass `--time-scale 10`. The app waits ten times longer
+before the scenario and between its steps, and the script waits ten times longer for the trace.
+Checks with fixed offsets after an event still use real time: `open-duration` reports unsupported
+and `send-message` judges its settled windows too early. Geometry checks of the other scenarios
+apply unchanged.
+
+### Recording synchronization across rotation
+
+`run.py --record` uses `video_sync.py` to align the video. A failed alignment makes
+the run inconclusive unless a required functional check already failed. `sync.txt`
+contains the reason.
+
+The published CLI uses one marker rectangle and the trace's final window size.
+During rotation, start and end markers have different window sizes. The wrapper
+passes a temporary projection for each marker to the same CLI, then combines the
+clock offsets and their error bounds. The original frames, events, marker records
+and environment are preserved. `sync-markers.json` keeps the separate alignments.
+The app's AnimationTesting dependency remains pinned to its published tag.
+
+Run the regression checks with:
+
+```sh
+python3 -m unittest discover -s tests/animation -p 'test_video_sync.py'
+```
+
+The recovered slow-rotation recording from the handoff matches all four marker
+transitions with offset −19.156737 seconds and error bound 86.3 ms. The larger bound
+includes the difference between the start and end alignments. Frame-to-trace
+comparisons must allow that uncertainty.
+
+A fresh `open-conversation --record` run passed with four matched edges and a
+35.7 ms bound. A fresh slow `rotate-during-open --record --time-scale 10` run also
+passed with four matched edges and a 59.2 ms bound. Its original geometry and
+events were retained. Unit tests also verify that a missing end marker leaves
+the trace unchanged and makes a recorded run inconclusive.
+
+Warming the sim-use daemon did not make normal-speed rotation overlap the open:
+three further runs were inconclusive, with portrait arriving at 1.624 to 1.823 s
+after opens ending at 0.825 to 0.859 s. Their 1-minute host load ranged from
+18.59 down to 13.50. Keep the event-sequence precondition; these runs do not verify
+rotation during the normal-speed open. Evidence is in `/tmp/sidebar-followup`.
+
+### Comparing two builds while refactoring
+
+`characterize.py` compares the traces of two builds. Record every scenario with the build to keep,
+change the code, record again and compare:
+
+```sh
+for scenario in open-conversation open-then-close switch-during-open type-draft open-scrub open-reverse \
+    close-then-reopen reselect-during-close expand-restore expand-reverse send-message; do
+  python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario $scenario --runs 6 --output /tmp/animation/before/$scenario
+done
+# Change the code, build, install, then record to /tmp/animation/after with --runs 3.
+python3 tests/animation/characterize.py /tmp/animation/before /tmp/animation/after
+```
+
+The baseline runs give the accepted range of each value. A candidate run differs when an event
+count, the sequence of app states or the set of visible elements changes, when a settled element
+frame, read just before each step that follows a settled state and at the end, moves by more than 0.5 pt, when the extremes of an element's position or size during the run
+move by more than 4 pt (one sample at each extreme is set aside; the suites judge single-frame jumps), or when a transition's duration moves by more than 60 ms. Extremes and
+durations that vary between baseline runs, such as how far an interrupted transition gets, are
+given that much more room. It exits 1 on any difference. The suites judge fixed rules; this comparison catches changes the rules do not name, so
+use both. Record both sides on the same simulator, appearance and text size.
+
+### Experimental defects
+
+Defects compile only with an extra condition and never in the normal build:
+
+```sh
+xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
+  -destination "id=$SIM_USE_DEVICE" -derivedDataPath DerivedData-defects \
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) ANIMATION_TESTING_DEFECTS' build
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario open-conversation --defect title-lag --runs 5
+```
+
+| Defect | Change | Scenario |
+| --- | --- | --- |
+| `title-lag` | Aligns the title with the pane position from two frames earlier | `open-conversation` |
+| `message-jump` | Shifts message layers 24 pt down for 50 ms during the slide | `open-conversation` |
+| `duplicate-sizing` | Invalidates and lays out the messages again after the open | `open-conversation` |
+| `main-thread-delay` | Blocks the main thread for 120 ms during the slide | `open-conversation` |
+| `stale-completion` | Reselects the conversation from the open animator's completion | `open-then-close` |
+
+## Results
+
+Measured on 2026-12-01: iPhone Duo simulator (iOS 27.3), inner display in landscape, Debug build,
+light appearance, default text size, Slow Animations disabled (measured speed about 0.98), host
+macOS 27.2.1 with Xcode 27.3. These are simulator functional results, not performance baselines.
+
+### Normal runs
+
+| Scenario | Runs | Required checks |
+| --- | --- | --- |
+| `open-conversation` | 20 | 20 pass |
+| `open-then-close` | 20 | 20 pass |
+| `switch-during-open` | 20 | 20 pass |
+| `open-scrub`, `open-scrub-curved`, `open-reverse` | 5 each | 5 pass each |
+| `type-draft` | 5 | 5 pass |
+| `rotate-during-open` | 1 | inconclusive: the sim-use rotation landed about 1.7 s after the step, after the 0.3 s open ended |
+
+Metric ranges in the 20 `open-conversation` runs, used for the thresholds in
+`AnimationThresholds`: title minus divider −6.4 to +37.7 pt; vertical message motion 0 pt;
+longest display-link interval inside the open 17–28 ms; open 367–389 ms; 28 message
+measurements with no repeats; title motion after the open 9.1–10.2 pt.
+
+### Experimental defects (5 runs each)
+
+| Defect | Detected | By |
+| --- | --- | --- |
+| `title-lag` | 5 of 5 | `title-within-baseline-envelope` (up to 108 pt from the divider) |
+| `message-jump` | 5 of 5 | `messages-no-vertical-jump` (24 pt steps) |
+| `duplicate-sizing` | 5 of 5 | `sizing-no-repeats` (28 repeated inputs) |
+| `main-thread-delay` | 5 of 5 | `main-thread-during-open` (about 150 ms interval). The stall leaves 125–153 ms unsampled; geometry checks fail when the sampled frames already break their limits (the title envelope in 3 of 5 runs) and are otherwise inconclusive |
+| `stale-completion` | 5 of 5 | `closed-state` (conversation reselected after closing) |
+
+Re-run on 2026-12-02 after geometry checks started treating unsampled intervals as missing
+evidence (Codex review of the library): the same counts held, 60 of 60 normal runs passing and
+5 of 5 detections per defect. The delay from the open's start to its first sample is 58–84 ms in
+the Debug simulator and 31–35 ms on device, from the selection work, so open windows allow a
+100 ms leading delay (`AnimationThresholds.leadingSampleDelay`) while interior gaps keep 50 ms.
+
+These counts are the provisional acceptance target from the task (0 false detections in 20 normal
+runs, 5 of 5 per defect). They are not an accuracy guarantee.
+
+### Findings in the current app
+
+- The detail title does not stay at a fixed distance from the pane during the open. Relative to
+  the divider it moves from about −6 to +37 pt around its settled +20 pt, jumps about 12 pt when
+  the open ends, and drifts back over about 300 ms. A 60 fps recording aligned with the trace
+  showed the same positions within about 1 pt. The optional checks `title-follows-pane` and
+  `title-still-after-open` report this in every run; the required envelope check guards against
+  regressions beyond it.
+- With a paused or reversed animator the title does not follow the panes, because UIKit animates
+  the navigation title separately. During a reversal, presentation and the recording disagreed for
+  the title, so geometry inside a reversal is presentation-only.
+- Selecting a conversation blocks the main thread for about 200 ms before the open starts in the
+  Debug simulator build. This is main-thread time, not a measured display hitch.
+- Replacing the open's `UIView.animate` with `UIViewPropertyAnimator` and `startAnimation()` added a
+  layout pass at an intermediate width (140 measurements, 84 repeats, +46 ms). The app uses
+  `runningPropertyAnimator` with the original options, which matched the original.
+
+### Close, resize and send scenarios
+
+Measured on 2026-12-03 on the same simulator setup (iOS 27.3, Debug, light, text size L), 6 runs
+each before a refactoring and 2 to 6 after it: `close-then-reopen`, `reselect-during-close`,
+`expand-restore`, `expand-reverse` and `send-message` passed every required check, and
+`characterize.py` found no difference between the two builds in any of the 11 compared scenarios.
+Message measurements were the same in every run: 252 for `close-then-reopen` and
+`reselect-during-close`, 168 for `expand-restore`, 112 for `expand-reverse` and 57 for
+`send-message`.
+
+Findings in the current app, reported by optional checks:
+
+- Fixed after these runs: when an expansion ended, bubbles that fit on fewer lines at the wider
+  width shrank in one step and the rows above them moved 22 pt; restoring reserved the taller rows
+  in one step before it started. The rows now take their new heights inside the resize animation.
+  Verified on 2026-12-03 at normal speed: `expand-restore` and `expand-reverse` passed 6 of 6
+  runs and the other ten scenarios 3 of 3. `characterize.py` against the traces from before the
+  fix differs only in `expand-reverse`, where the rows now move during the interrupted expansion
+  (lowest two-line bubble height 46–47 pt instead of 60 pt) and the rows are measured 168 times
+  instead of 112, because a resize now measures them for the new width when it starts. With Slow
+  Animations enabled and `--time-scale 10` (measured speed 0.10), `expand-restore` passed 3 of 3
+  runs. A 60 fps recording at each speed shows the bubble and the rows above it moving through
+  the whole resize.
+- Fixed after that: with the rows resizing, a two-line message stayed wrapped until its bubble
+  reached the final width, so for the last five to eight frames the bubble was up to 4 pt shorter
+  than the two lines and clipped about 2 pt at the top and bottom. `text-fits-its-bubble` counts
+  the frames in which the resizing text is taller than its bubble: 9 in each `expand-restore` run
+  before the fix, 0 after it in 6 of 6 runs of `expand-restore` and `expand-reverse`. Resizing
+  text now borrows up to 16 pt from the side margins when the bubble is within that distance of
+  its final width, so it takes its final wrapping earlier. In the recording the sample message
+  becomes one line about two thirds of the way through the expansion. A message whose last line
+  break disappears in the final fifth of a resize wider than about 90 pt could still exceed its
+  bubble; the sample conversation has none.
+- Fixed on 2026-12-03: scrolled to the oldest message, expanding and then restoring left the list
+  44 pt further up, with the first message under the title. The position was kept relative to a
+  row near the composer, and the rows above it grew back after the expansion had already stopped
+  at the oldest end. The list now stays at the oldest end while it is there.
+  `expand-restore-at-oldest` reproduced the shift (the oldest bubble at y 98, 98 and 54 pt) and
+  passed 4 of 4 runs after the fix.
+- That scenario's long messages widen by about 170 pt and fit on one line only at the end, the case
+  the 16 pt borrowing does not cover: the text was 1.9 pt taller than its bubble for two to three
+  frames. Such text now keeps its last line inside and overflows at the top, where a line has
+  about 3 pt above its letters, and `message.text.clipped` is recorded only beyond that room.
+- With the list held at the oldest message, the row under the composer at the bottom edge starts
+  44 pt lower when the resize begins and travels 88 pt instead of 44, and the next row enters from
+  108 pt below. About 12 pt of that row is on screen. The optional `no-vertical-jump-message.*`
+  check reports it in every run; it was the same before the fix.
+- Fixed on 2026-12-03, replacing the 16 pt borrowing above: while resizing, the text of a
+  bubble that changed its line count moved to 6 pt from the bubble's side edges instead of 14 pt.
+  `text-leading-padding` and `text-trailing-padding` reproduced it in 33 of 186 frames. The
+  bubble's background and resizing text are now laid out on every frame with the settled 14 pt
+  margins. The bubble's width changes in the half of the resize where the bubble is taller,
+  first when it gets shorter and last when it gets taller, so the text has room for its lines
+  when they change: the sample message goes from 342 to 380 pt while its height is 60 to 49 pt,
+  then becomes one line. The background sits in a zero-width view on the bubble's fixed side, so
+  an outgoing bubble's right edge stays at the pane's edge. `expand-restore`, `expand-reverse`
+  and `expand-restore-at-oldest` passed 5 of 5 runs and the other ten scenarios 2 of 2.
+  Tracked elements now include each visible bubble's text as `text.<index>`.
+- Slow Animations, measured on 2026-12-03 after the padding fix with `--time-scale 10` (measured
+  speed 0.10): `expand-restore` passed 3 of 3 runs, `expand-reverse` 2 of 2 and
+  `expand-restore-at-oldest` 2 of 2 for required checks. `open-then-close`, `switch-during-open`,
+  `reselect-during-close`, `type-draft` and `open-reverse` passed their one run. `open-conversation`
+  and `open-scrub` failed only the optional checks listed above, and `open-duration` is
+  unsupported there. `send-message` judges its settled windows too early, as described under Slow
+  Animations. `close-then-reopen` failed `messages-no-vertical-jump-reopening` in 1 of 2 runs: the
+  first sample of the reopen read every bubble at the top of the list, 149 ms before the next
+  sample. The other run was recorded and its bubbles enter on their rows, so this is the sampling
+  artifact of freshly placed cells, which the leading gap hides at normal speed.
+- Portrait with bottom tabs, checked on 2026-12-03 after the padding fix: `tests/verify.py` with
+  `--portrait-tab-bar`, `--message-menu`, `--portrait-quick-switch`, `--portrait-swipe-back`,
+  `--conversation-row-menu` and `--chat-inputs` all pass. Rotate to portrait before each one; the
+  tab bar journey ends in landscape.
+- Half-open hinge, checked on 2026-12-03: `tests/verify.py --folded-detail` passed on the build from
+  before this session's changes but failed on `main` after the bubble padding fix, at
+  `expanded-scroll-anchor`. Scrolled back in history, expanding moved the row being read 25 to
+  31 pt up, because the rows are laid out more than once on the way to the new width and only
+  the first pass kept the reading position. `expand-restore-in-history` reproduced it (the read
+  row went from −10 to −35.7 pt below the composer's top edge). The position is now kept on every
+  layout pass of a resize and applied once more when it ends. After the fix the scenario held the
+  row within 0.33 pt in 3 of 3 runs, `--folded-detail` passed twice with a recording, and the
+  other twelve scenarios, the landscape journey and the resize video check passed.
+- Re-run on 2026-12-03 after the reading position fix: the six portrait journeys pass, and with
+  Slow Animations and `--time-scale 10` `expand-restore-in-history`, `expand-restore`,
+  `expand-reverse` and `expand-restore-at-oldest` passed 2 of 2 runs for required checks.
+- The half-open hinge recording from `--folded-detail` was reviewed at 1 and 10 frames per second.
+  Each fold shows the system's blurred snapshot, and on folding the expanded conversation a dark
+  gradient over the left half, for about 0.6 s before the new layout appears; both come from the
+  system's posture change, not the app. After folding the split view, the messages settle about
+  18 pt lower over 0.3 s, within the journey's 24 pt tolerance and the same as on the build from
+  before this session's changes (19 pt). Folding the expanded conversation keeps the messages in
+  place.
+- While a conversation closes, the detail pane leaves faster than the list's trailing edge. The
+  gap between the divider and the first bubble column grows from 20 pt to about 104 pt as the
+  divider fades, and the title moves 16–27 pt from the pane's leading edge around its settled
+  20 pt.
+- Closing measures all 28 messages six more times at a width of 567 pt before the sidebar moves
+  (168 repeated inputs, 50–75 ms). Deselecting leaves 116–164 ms without a sample, and deselecting
+  then selecting another row 120 ms later leaves 314–333 ms.
+- The first sample of a reopen with the tiled sidebar visible reads the detail title far to the
+  right of the window (x about 1774 pt) before it enters with the pane. It is offscreen there.
+
+### Handoff verification on 2026-12-04
+
+Rebuilt and installed app commit `377ca1f` on iPhone Duo 2, iOS 27.3, Debug,
+inner display in landscape, light appearance and default text size L.
+Ran every scenario three times at normal speed after the 1-minute host load stayed
+below 12 for three consecutive 20-second observations. Simulator boot briefly raised
+that load to 118 before these measurements. Each run records all three load averages
+before and after execution in `host-load.json`.
+
+The table reports required checks. Load is the range of the 1-minute host load at
+those observations. The 5-minute and 15-minute averages still included simulator boot.
+
+| Scenario | Pass | Fail | Inconclusive | 1-minute host load |
+| --- | --- | --- | --- | --- |
+| `close-then-reopen` | 3 | 0 | 0 | 8.36 to 9.70 |
+| `expand-restore` | 3 | 0 | 0 | 9.06 to 10.88 |
+| `expand-restore-at-oldest` | 3 | 0 | 0 | 10.85 to 12.69 |
+| `expand-restore-in-history` | 3 | 0 | 0 | 9.46 to 10.85 |
+| `expand-reverse` | 3 | 0 | 0 | 8.67 to 14.36 |
+| `open-conversation` | 3 | 0 | 0 | 10.89 to 12.56 |
+| `open-reverse` | 3 | 0 | 0 | 8.32 to 8.70 |
+| `open-scrub` | 3 | 0 | 0 | 8.70 to 9.45 |
+| `open-scrub-curved` | 3 | 0 | 0 | 9.45 to 9.71 |
+| `open-then-close` | 3 | 0 | 0 | 9.91 to 11.05 |
+| `reselect-during-close` | 3 | 0 | 0 | 9.44 to 10.75 |
+| `rotate-during-open` | 0 | 0 | 3 | 9.00 to 9.82 |
+| `send-message` | 3 | 0 | 0 | 8.99 to 9.46 |
+| `switch-during-open` | 3 | 0 | 0 | 9.00 to 10.19 |
+| `type-draft` | 3 | 0 | 0 | 9.48 to 9.98 |
+
+All 45 traces started with the sidebar hidden and the list at x=0, width=867 pt.
+Slow Animations calibration ranged from 0.986 to 1.000. The new 1.5-second launch
+wait was sufficient in these runs. No required check failed. The sampling-gap
+inconclusives reported under the previous host load of 57 to 140 did not recur.
+This supports host load as the cause of those missing samples; it does not prove
+that sampling will remain complete under other conditions.
+
+`rotate-during-open` was inconclusive in all three normal-speed runs. Portrait state
+arrived at 1.877 to 2.614 seconds, after the open ended at 0.828 to 0.858 seconds.
+The required event sequence therefore did not occur. An additional run with Slow
+Animations and `--time-scale 10` passed: portrait arrived at 3.353 seconds, before
+the open ended at 3.739 seconds. Measured speed was 0.100 and 1-minute load was
+9.91 to 11.40. The additional recording's sync-marker matching failed across the
+orientation change, so it is not evidence of precise frame-to-trace alignment.
+
+Optional findings remain: title tracking and post-open motion in `open-conversation`,
+title envelopes in scrub and reverse, immediate display after scrub steps, repeated
+sizing during reopen, and the bottom row's motion at the oldest end. Each occurs
+in all three runs of its scenario. The optional main-thread selection check has too
+few samples in all three `open-conversation` runs. These are excluded from the
+required-check counts above.
+
+Evidence remains locally under `/tmp/sidebar-handoff/animation`, with console and
+host-load logs in `/tmp/sidebar-handoff/scenarios-duo2.log`. The additional slow
+rotation run is under `/tmp/sidebar-handoff/rotate-slow`.
+
+The selection-video audit reproduced a separate checker regression: the old 53 pt
+row stride found no highlight for Avery Brooks. The checker now uses measured
+87 pt preview rows and adds the 20 pt highlight inset to recover the list edge.
+The default and explicit `--row 5` checks passed the full-resolution slow recording
+with 74 title, 74 divider and 61 message frames. `--divider-entry --row 5` also
+passed its 1,378 frames. The motion frames were visually reviewed. Half-scale
+recordings erased the moving divider, so the selection procedure now records at
+full resolution.
+
+The interrupted recording also exposed avatar pixels being counted as sidebar
+background. At 7.367 seconds the old scan reported width 253 px while the connected
+sidebar background was only 178 px. Captured-image regression tests cover both
+checker fixes. On a second recording at 1-minute load 9.18, `--interrupted --row 3`
+recognized the partial sidebar and the correct row, then reported title spacing,
+message position and width errors at 5.53 to 5.73 seconds, plus too few divider
+frames. Those motion frames were reviewed, but those geometry assertions remain
+unresolved. No application animation code was changed during this audit.
+
+Duo 1's Slow Animations setting was restored to enabled. Duo 2 was left open in
+landscape with its original normal animation speed. Duo 3 was not needed and was
+left shut down. Physical-device verification remains manual: relaunch, choose Chat
+with the tiled sidebar visible, select a conversation, and verify that the divider
+moves along the list's trailing edge without crossing the selected row.
+
+### Interrupted-video follow-up on 2026-12-04
+
+The interrupted-selection errors above came from applying ordinary-open geometry
+to a reversal. At 5.60 seconds the list edge was x=432 px, the incoming title x=468,
+and its message x=479. The title-to-message gap was the settled 11 px. Cropping
+the message from the list edge truncated its right side by 27 px and reported a
+width change. The interrupted check now follows the message relative to the title.
+The ordinary-open check keeps its list-relative title and message requirements.
+
+The reversal also fades the divider out. The interrupted check requires its settled
+line and checks any detectable moving line, but does not require a moving line
+while it is faded. Captured-frame tests cover the independent trajectories and still
+reject vertical message motion. Both saved interrupted recordings and three fresh
+60 fps recordings pass. The fresh runs used 1-minute host loads of 10.73, 10.08 and
+13.59; their motion frames were visually reviewed. The ordinary opening recording
+still passes its 74 title, 74 divider and 61 message frames. All four captured-image
+tests and `python3 tests/verify.py` pass. Evidence is under `/tmp/sidebar-followup`.
+
+### Optional-check triage on 2026-12-04
+
+| Finding | Decision and evidence |
+| --- | --- |
+| `title-follows-pane`, `title-still-after-open`, driven title envelope | Highest-priority app follow-up. A temporary `title.control` probe reproduced the open with the title label and its outer control tracked separately. During the moving interval, the applied correction differed from the current required correction by up to 26.41 pt, but matched the preceding sample's required correction within 0.17 pt. This identifies a one-frame rendering delay in the display-link correction. The ordinary-open video also reports title-spacing changes at 5.10 to 5.23 s, while the title-settle check passes 58 frames. The temporary probe was removed; the app correction has not been changed. |
+| `no-vertical-jump-message.*` at the oldest end | Visual app follow-up. The trace reports a 44 pt step for message 11 near the composer. The oldest-message anchor and the explicitly tracked reading rows pass. Keep this finding open until a recording determines the visible portion affected. |
+| `sizing-no-repeats` while reopening | Optimization follow-up. The baseline has 252 measurements including 168 repeated inputs, about 45 ms total in this Debug run. The required count and settled-work budgets pass. This trace alone does not establish a displayed hitch. |
+| `scrub-display-immediate` | Diagnostic of pre-commit sampling. Immediate reads fail three of five steps, but after-flush and next-commit reads match all five. Judge visible scrub behavior with the required next-commit check. |
+| `main-thread-during-selection` | Missing evidence. The short selection window has fewer than three samples. Do not treat the inconclusive optional result as a pass or as a measured hang. |
+
+The title experiment and its recording are under `/tmp/sidebar-followup/title-experiment`.
+The ordinary-open recording is under `/tmp/sidebar-followup/open-recorded`.
+No thresholds were widened during this triage.
+
+### Reusing message measurements on 2026-12-04
+
+Closing and reopening previously measured the same 28 messages at the same width
+several times: 252 measurements, including 168 duplicates. The controller now
+reuses the result for an immutable message ID, cell width, bubble width limit,
+trailing inset, resolved body font, display scale and layout direction. Font and
+width changes get separate entries. When Send needs the source bubble geometry,
+the sizing cell is configured for that message before its frame is read, even
+when its measured size was cached.
+
+`close-then-reopen` now requires zero duplicate inputs and at most 84 measurements.
+Evaluating the captured pre-fix trace with this suite fails both checks. The
+experimental `duplicate-sizing` defect discards cached measurements before its
+forced layout so it still exercises repeated measurement.
+
+Three normal-speed runs of `close-then-reopen` pass with 84 measurements and no
+duplicates. Evidence for this change is under `/tmp/sidebar-render-fixes/cache-final`.
+All fourteen non-rotation scenarios pass three required-check runs each (42 pass,
+zero fail or inconclusive), at 1-minute host loads 5.93–8.11. The three normal-speed
+rotation runs remain inconclusive because portrait arrives after the open ends;
+their launch load was 8.92. Optional title and oldest-end findings remain open.
+The recording-backed close/reopen and Send runs also pass; consecutive recorded
+frames were reviewed. `--chat-inputs` passes, including multiline and consecutive
+sends, and all 28 portrait/landscape, light/dark screen comparisons pass without
+changing references. Source checks and the eight video-checker unit tests pass.
+
+The Release app was built with the existing local development identity and installed
+on the physical iPhone Duo. CoreDevice's installed-app query confirmed bundle
+`com.example.SidebarChatApp`, version 1.0, build 1. Signing settings in the project
+were preserved. Physical-device animation review remains manual.
+
+### Physical device
+
+Measured on 2026-12-02: iPhone Duo (iPhone19,4) on iOS 27.3, inner display in landscape, Release
+build signed for development, thermal state nominal, charging, Auto-Lock off, text size XS (the
+device's setting; the simulator used L). The display runs up to 120 Hz; the probe's display link
+stayed at 60 Hz. Instruments showed about 120 surface swaps per second during the open, so
+display-link callbacks are not displayed frames.
+
+| Run | Runs | Result |
+| --- | --- | --- |
+| Performance, events only, after 3 warm-up runs | 20 | 20 pass. Open 331–353 ms (median 348 ms); longest callback interval inside the open 17–29 ms; 28 measurements, 10–15 ms total |
+| Functional, geometry sampling | 20 | 20 pass for required checks. Title minus divider −8.8 to +38.6 pt, within the simulator-derived envelope by about 5 pt |
+| Performance with Animation Hitches, after 1 warm-up run | 5 | 5 pass. No hitches inside the open; the selection hang overlaps its first 30–33 ms |
+| Same with `main-thread-delay` (Release build with defects) | 5 | 5 detected by `main-thread-during-open` and `hangs-during-open` |
+
+The Animation Hitches runs use `run.py --physical --xctrace --performance`. The script records
+with xctrace, copies the trace from the app container with devicectl and imports the `hitches`
+and `potential-hangs` tables with `animation-testing import-instruments`, aligned on the
+`transition.open` signpost.
+
+What the device recordings showed:
+
+- The injected 120 ms main-thread block appeared as a 121 ms “Brief Unresponsiveness” hang
+  0.10 s into the open in all 5 runs, at the injected time. Hitch tables showed no hitch inside
+  the open in those runs; one earlier recording showed a single 8.33 ms hitch. Core Animation
+  keeps the slide running in the render server, so a main-thread block mostly shows up as an
+  unresponsive main thread rather than as dropped frames.
+- Every run, with or without defects, had a “Potential Interaction Delay” of 73–80 ms starting
+  about 45 ms before the open begins: the selection work. The probe's optional
+  `main-thread-during-selection` check reports 72.5–79 ms callback intervals in 10 of 20
+  functional runs, the same work seen from inside the app. Two of those stalls appear only
+  as recorded callback gaps whose first callback was not stored as a sample; the check has
+  counted them since the library began reading recorded gaps.
+- Budget windows count work that overlaps them, so that hang contributes 30–33 ms to
+  `hangs-during-open`. `hangTimeDuringOpen` is 80 ms: above those normal runs and below the
+  152–156 ms that the `main-thread-delay` runs total. These numbers come from re-importing the
+  saved recordings above with the current library.
+- Hitches of 16.7–50 ms occurred 1.6–2.2 s before the open, during launch and the tab change.
+  They are outside the checked window.
+- `hitchTimeDuringOpen` is 0 because no normal run had a hitch inside the open (5 runs). That
+  sample is small; widen it with more runs before relying on it in CI.
+
+### Not verified here
+
+- `XCTHitchMetric` in an XCTest performance test: the device hitch numbers come from Instruments
+  through `import-instruments`. The UI test target added later covers menus, not hitches.
+- Slow Animations: the Simulator setting could not be enabled without the menu, so the calibration
+  was only observed at normal speed.
+- Rotation during the open: the host rotation arrives too late at normal speed.
+- The host runs macOS 27.2.1, below the package's macOS 27.3 minimum. The host tools built with a
+  27.3 deployment target ran here, but this is not a supported configuration.

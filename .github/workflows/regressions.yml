@@ -1,0 +1,8 @@
+name: Regression rules
+on: [push, pull_request]
+jobs:
+  source-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/verify.py

@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Run the UI tests on iPhone Duo simulators in each orientation and appearance.
+
+The UI tests run in the orientation and appearance the simulator is in, and XCUIDevice cannot
+rotate the iPhone Duo simulator. This script sets each combination, fixes the status bar at 9:41
+so screenshots do not depend on the clock or battery, runs the tests and restores the simulators.
+
+Pass several simulators to run in parallel. The app is built once. Each test class in each
+combination is one job, and every simulator takes the next job when it is free. Tests named
+testPortrait… or testLandscape… are left out of the other orientation instead of launching the app
+to skip.
+
+    python3 tests/ui_snapshots.py --device "$DUO_1" "$DUO_2" "$DUO_3"
+    python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE"
+    python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --orientation portrait --appearance dark
+    python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --only AppScreenSnapshotTests
+
+A missing reference image is recorded and fails its test once; run again to compare. Exit status
+is 0 when every job passes and 1 otherwise. Result bundles are left in --output. Simulators that
+were shut down are booted and stay booted.
+"""
+import argparse
+import json
+from pathlib import Path
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET = "SidebarChatAppUITests"
+ORIENTATIONS = {"portrait": "portrait", "landscape": "landscape-left"}
+OTHER = {"portrait": "Landscape", "landscape": "Portrait"}
+
+
+def run(*command, check=True):
+    return subprocess.run(command, check=check, capture_output=True, text=True)
+
+
+def current_appearance(device):
+    return run("xcrun", "simctl", "ui", device, "appearance").stdout.strip()
+
+
+def test_classes():
+    """Each test class with its test names, read from the UI test sources."""
+    classes = {}
+    for source in sorted((ROOT / TARGET).glob("*.swift")):
+        text = source.read_text()
+        name = re.search(r"^final class (\w+)\s*:", text, re.MULTILINE)
+        tests = re.findall(r"^\s*func (test\w+)\(\)", text, re.MULTILINE)
+        if name and tests:
+            classes[name.group(1)] = tests
+    return classes
+
+
+def make_jobs(orientations, appearances, only):
+    """Jobs with the most tests first, so the simulators finish at about the same time."""
+    classes = test_classes()
+    if only and "/" in only:
+        return [(appearance, orientation, only, []) for appearance in appearances for orientation in orientations]
+    if only:
+        classes = {only: classes.get(only, [])}
+    jobs = []
+    for appearance in appearances:
+        for orientation in orientations:
+            for name, tests in classes.items():
+                skipped = [test for test in tests if test.startswith("test" + OTHER[orientation])]
+                if tests and len(skipped) == len(tests):
+                    continue
+                jobs.append((len(tests) - len(skipped), appearance, orientation, name, skipped))
+    jobs.sort(key=lambda job: -job[0])
+    return [job[1:] for job in jobs]
+
+
+def skipped_tests(bundle):
+    summary = run("xcrun", "xcresulttool", "get", "test-results", "summary", "--path", str(bundle), check=False)
+    try:
+        return json.loads(summary.stdout)["skippedTests"]
+    except (ValueError, KeyError):
+        return 0
+
+
+def prepare(device):
+    if run("xcrun", "simctl", "bootstatus", device, "-b", check=False).returncode != 0:
+        raise SystemExit(f"Could not boot simulator {device}")
+    run("sim-use", "ios", "fold", "open", "--device", device, check=False)
+    run("xcrun", "simctl", "status_bar", device, "override", "--time", "9:41",
+        "--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3",
+        "--batteryState", "charged", "--batteryLevel", "100")
+
+
+def work(device, jobs, xctestrun, output, results, lock):
+    state = (None, None)
+    while True:
+        try:
+            appearance, orientation, filter_, skipped = jobs.get_nowait()
+        except queue.Empty:
+            return
+        if state[0] != appearance:
+            run("xcrun", "simctl", "ui", device, "appearance", appearance)
+        if state != (appearance, orientation):
+            run("sim-use", "ios", "rotate", ORIENTATIONS[orientation], "--device", device)
+            time.sleep(1)
+        state = (appearance, orientation)
+        name = f"{orientation}-{appearance}-{filter_.replace('/', '-')}"
+        bundle = output / f"{name}.xcresult"
+        subprocess.run(["rm", "-rf", str(bundle)], check=True)
+        started = time.monotonic()
+        test = subprocess.run(
+            ["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun),
+             "-destination", f"id={device}", f"-only-testing:{TARGET}/{filter_}",
+             *[f"-skip-testing:{TARGET}/{filter_}/{skip}" for skip in skipped],
+             "-resultBundlePath", str(bundle)],
+            capture_output=True, text=True)
+        lines = [line for line in test.stdout.splitlines() if " error: " in line or "' failed (" in line]
+        # A test skips when the simulator is not in the job's orientation, and a skip is not a failure.
+        skips = skipped_tests(bundle)
+        if skips:
+            lines.append(f"{skips} tests skipped. Check that the simulator rotated to {orientation}.")
+        passed = test.returncode == 0 and skips == 0
+        with lock:
+            results[name] = passed
+            status = "pass" if passed else "FAIL"
+            print(f"{orientation:9s} {appearance:5s} {filter_:28s} {status}  "
+                  f"{time.monotonic() - started:4.0f} s  {device[:8]}  {bundle}", flush=True)
+            for line in lines:
+                print("    " + line.split(": error: ")[-1][:240], flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--device", required=True, nargs="+",
+                        help="iPhone Duo simulator UDIDs. Jobs are shared between them.")
+    parser.add_argument("--orientation", choices=[*ORIENTATIONS, "both"], default="both")
+    parser.add_argument("--appearance", choices=["light", "dark", "both"], default="both")
+    parser.add_argument("--only", help=f"Test class or class/test, for -only-testing:{TARGET}/<value>")
+    parser.add_argument("--output", type=Path, default=Path("/tmp/sidebar-chat-ui-tests"))
+    args = parser.parse_args()
+
+    orientations = list(ORIENTATIONS) if args.orientation == "both" else [args.orientation]
+    appearances = ["light", "dark"] if args.appearance == "both" else [args.appearance]
+    args.output.mkdir(parents=True, exist_ok=True)
+    jobs = queue.Queue()
+    for job in make_jobs(orientations, appearances, args.only):
+        jobs.put(job)
+    started = time.monotonic()
+    results = {}
+    original = {}
+    products = ROOT / "DerivedData" / "Build" / "Products"
+    try:
+        for device in args.device:
+            prepare(device)
+            original[device] = current_appearance(device)
+        for stale in products.glob("*iphonesimulator*.xctestrun"):
+            stale.unlink()
+        subprocess.run(["xcodebuild", "-project", str(ROOT / "SidebarChatApp.xcodeproj"), "-scheme", "SidebarChatApp",
+                        "-destination", f"id={args.device[0]}", "-derivedDataPath", str(ROOT / "DerivedData"),
+                        "build-for-testing", "-quiet"], check=True)
+        xctestrun = next(products.glob("*iphonesimulator*.xctestrun"))
+        lock = threading.Lock()
+        workers = [threading.Thread(target=work, args=(device, jobs, xctestrun, args.output, results, lock))
+                   for device in args.device]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+    finally:
+        for device in args.device:
+            run("xcrun", "simctl", "status_bar", device, "clear", check=False)
+            if device in original:
+                run("xcrun", "simctl", "ui", device, "appearance", original[device], check=False)
+            run("sim-use", "ios", "rotate", "landscape-left", "--device", device, check=False)
+    print(f"{sum(results.values())} of {len(results)} jobs passed in {time.monotonic() - started:.0f} s", flush=True)
+    sys.exit(0 if results and all(results.values()) else 1)
+
+
+if __name__ == "__main__":
+    main()
