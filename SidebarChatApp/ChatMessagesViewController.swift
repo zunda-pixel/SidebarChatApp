@@ -595,6 +595,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
               let cell = collectionView.cellForItem(at: row) as? ChatMessageCell,
               let preview = ChatMessageMenuPreview(from: cell, backgroundColor: liftedConversationBackground)
         else { return nil }
+        // The preview lies under the live text. Hide the bubble while UIKit scales the preview so its
+        // text is not drawn twice.
+        cell.setMenuSourceHidden(true)
+        cell.setMenuSourceAlpha(0)
         menuSourceCell = cell
         menuPreview = preview
         return preview.targetedPreview

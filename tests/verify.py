@@ -1124,6 +1124,41 @@ class Journey:
         finally:
             self.run("ios", "fold", "open")
 
+    def require_single_pressed_text(self, name, label, label_frame, width):
+        """Long-press a bubble on video and check the highlight draws its text once."""
+        video = self.output / f"{name}.mp4"
+        recording = subprocess.Popen(self.command("record-video", "--fps", "60", "--output", str(video)),
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            time.sleep(1.5)
+            self.run("long-press", "--label", label, "--duration", "1.2")
+            time.sleep(0.5)
+        finally:
+            recording.send_signal(signal.SIGINT)
+            recording.wait(timeout=30)
+
+        def frames(filters, size):
+            raw = subprocess.check_output(
+                ["ffmpeg", "-v", "error", "-i", str(video), "-vf", filters, "-f", "rawvideo", "pipe:1"], timeout=60)
+            return [raw[start:start + size] for start in range(0, len(raw) - size + 1, size)]
+
+        pad = 6
+        x, y = round(label_frame["x"] - pad), round(label_frame["y"] - pad)
+        w, h = round(label_frame["width"] + 2 * pad), round(label_frame["height"] + 2 * pad)
+        text = frames(f"scale={round(width)}:-1,crop={w}:{h}:{x}:{y},format=gray", w * h)
+        brightness = [sum(frame) / len(frame) for frame in frames("scale=16:24,format=gray", 16 * 24)]
+        require(len(text) == len(brightness) > 30, f"Expected a recorded press, got {len(text)} frames")
+        # The highlight runs until the menu starts dimming the conversation.
+        dimmed = next((index for index, value in enumerate(brightness) if value < brightness[0] - 4), None)
+        require(dimmed is not None and dimmed > 10, "Expected the menu to dim the recorded conversation")
+        dark = [sum(value < 96 for value in frame) for frame in text[:dimmed]]
+        require(dark[0] > 0, "Expected the resting text in the recorded bubble")
+        # The scaled preview grows the glyphs slightly. A second copy of the text roughly doubles them.
+        worst = max(range(len(dark)), key=dark.__getitem__)
+        require(dark[worst] <= dark[0] * 1.35,
+                f"Draw the pressed bubble's text once, got {dark[worst]} dark pixels in frame {worst} "
+                f"against {dark[0]} at rest")
+
     def verify_message_menu(self):
         chat = conversation_name(6)
         incoming = RECENT_INCOMING
@@ -1134,9 +1169,9 @@ class Journey:
             require(copy["y"] < delete["y"], "List Copy above Delete in the bubble menu")
             return copy, delete
 
-        def open_menu(name, label):
+        def open_menu(name, label, press=None):
             bubble = self.wait(f"{name}-bubble", lambda entries: self.element(entries, label, "StaticText"))
-            self.run("long-press", "--label", label)
+            (press or (lambda: self.run("long-press", "--label", label)))()
             copy, delete = self.wait(f"{name}-menu", menu)
             return copy, delete, bubble
 
@@ -1160,7 +1195,8 @@ class Journey:
             self.element(entries, edge_label, "StaticText"),
             max(item["frame"]["x"] + item["frame"]["width"] for item in entries)))
         resting_color = bubble_color("message-menu-resting", resting_bubble)
-        copy, _, bubble = open_menu("message-menu-edge", edge_label)
+        copy, _, bubble = open_menu("message-menu-edge", edge_label, lambda: self.require_single_pressed_text(
+            "message-menu-press", edge_label, resting_bubble, width))
         require(copy["y"] >= bubble["y"] + bubble["height"] - 1, "Open the bubble menu below the bubble")
         lifted_color = bubble_color("message-menu-lifted", bubble)
         require(all(abs(lifted - resting) <= 8 for lifted, resting in zip(lifted_color, resting_color)),
