@@ -1694,7 +1694,15 @@ class Journey:
         close = self.wait("contact-inspector-from-expanded", inspector)
         self.run("screenshot", "--output", str(self.output / "contact-inspector-expanded.png"))
         self.tap(close)
-        self.wait("contact-expanded-closed", inspector_closed)
+
+        def expanded_closed(entries):
+            require(not any(item.get("label") == "Conversations" and item["role"] == "Heading" for item in entries),
+                    "Keep the conversation expanded after closing the contact")
+            return self.element(entries, "Show Conversations", "Button"), contact_closed(entries)
+
+        restore, _ = self.wait("contact-expanded-closed", expanded_closed)
+        self.tap(restore)
+        self.wait("contact-restored", inspector_closed)
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.tap(self.wait("contact-portrait-title", title_capsule))

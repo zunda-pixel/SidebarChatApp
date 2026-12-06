@@ -42,6 +42,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     )
     private var conversationIsSelected = false
     private var showsContact = false
+    /// Whether the conversation was expanded when the contact opened, to restore it on close.
+    private var contactEndedExpansion = false
 
     /// The detail size control, hidden while the contact inspector narrows the conversation.
     private var detailSizeItem: UIBarButtonItem? { showsContact ? nil : detailSizeButton }
@@ -671,6 +673,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         navigationItem.setRightBarButton(nil, animated: false)
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
+        contactEndedExpansion = detailIsExpanded
         guard detailIsExpanded, hingePosition == nil else {
             setDetailExpanded(false)
             split.show(.inspector)
@@ -692,8 +695,28 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func hideContact() {
         showsContact = false
-        split.hide(.inspector)
-        updatePrimaryColumnVisibility()
+        let restoresExpansion = contactEndedExpansion && conversationIsSelected
+        contactEndedExpansion = false
+        if restoresExpansion && hingePosition == nil {
+            // The reverse swap: the conversation widens from its trailing edge, then the hidden list
+            // becomes the expansion's leading offset again without moving anything.
+            titleAligner.stop()
+            UIView.animate(withDuration: 0) {
+                self.split.hide(.inspector)
+                self.split.show(.primary)
+                self.setDetailExpanded(true)
+                self.separator.isHidden = true
+                self.view.layoutIfNeeded()
+            }
+            updateNavigationTitles()
+            updateScrollIndicator()
+        } else {
+            split.hide(.inspector)
+            if restoresExpansion {
+                setDetailExpanded(true)
+            }
+            updatePrimaryColumnVisibility()
+        }
         if conversationIsSelected, detailNavigation?.topViewController === detail {
             navigationItem.setRightBarButton(detailSizeItem, animated: false)
             navigationController?.setNeedsUpdateOfVerticalBarConfiguration()

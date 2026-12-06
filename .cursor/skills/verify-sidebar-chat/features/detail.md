@@ -350,19 +350,25 @@ the contact is shown, Expand Conversation and Show Conversations must be absent 
 must lie between the screen's leading edge and the card. Close must restore the conversation list,
 the capsule and Expand Conversation. The check then taps Expand Conversation, opens the contact from
 the expanded detail and repeats the same checks, so the expansion ends instead of pushing the
-conversation off the leading edge, and closing leaves the detail at its split width. It then rotates to portrait, opens the contact
+conversation off the leading edge. Closing that contact must keep the conversation expanded, with
+Show Conversations and no Conversations heading; the check then restores the split view. It then rotates to portrait, opens the contact
 from the full-width conversation as a sheet and closes it, and rotates back to landscape.
 
 Opening the contact from the expanded conversation must only narrow the conversation from its
-trailing edge. Record it in light appearance, from the same starting point:
+trailing edge, and closing it must only widen it again. Record opening in light appearance, from
+the same starting point:
 
 1. Open Jamie Chen and tap Expand Conversation.
 2. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --quality 100 --output /tmp/contact-expanded.mp4`.
 3. After about 1.5 seconds, tap the Jamie Chen title capsule. Wait 2 seconds and stop the recording.
 4. Run `python3 tests/verify_contact_video.py /tmp/contact-expanded.mp4`.
 
-The check passes when the title capsule's avatar and the received bubbles' leading edge stay within
-2 pt of their first position in every frame and the contact picture is visible at the end. Keep
+For closing, open Jamie Chen, tap Expand Conversation and the title capsule, start the recording,
+tap Close after about 1.5 seconds, wait 2 seconds, stop, and run
+`python3 tests/verify_contact_video.py --closing /tmp/contact-expanded-close.mp4`.
+
+Each check passes when the title capsule's avatar and the received bubbles' leading edge stay within
+2 pt of their first position in every frame and the contact picture appears, or with `--closing` disappears, in the recording. Keep
 the recording quality at 100: lower bitrates smear text horizontally in some frames. Review the
 frames around the tap as well; the inspector, the narrower bubbles and their new line breaks
 should appear together, with no frame in which the title or messages slide left.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Check that opening the contact from the expanded conversation only narrows the conversation.
+"""Check that the contact narrows or widens the expanded conversation only at its trailing edge.
 
 Record the landscape iPhone Duo inner display in light appearance from the expanded conversation
-until the contact inspector has settled. The title capsule's avatar and the received bubbles'
-leading edge must stay in place in every frame, and the contact picture must be visible to the
-right at the end.
+until the contact inspector has settled, or with --closing from the open contact until it has
+closed. The title capsule's avatar and the received bubbles' leading edge must stay in place in
+every frame, and the contact picture must appear (or, with --closing, disappear) in the recording.
 """
 import argparse
 import subprocess
@@ -76,19 +76,24 @@ def shows_contact(frame):
     ) >= 200
 
 
-def verify(path, tolerance):
+def verify(path, tolerance, closing=False):
     samples = []
-    first_contact = None
-    last = None
+    change = None
+    first = last = None
     for index, frame in enumerate(frames(path)):
-        if index == 0 and shows_contact(frame):
-            raise ValueError("Start recording before the contact opens")
-        if first_contact is None and shows_contact(frame):
-            first_contact = index
+        shown = shows_contact(frame)
+        if first is None:
+            first = shown
+            if first != closing:
+                raise ValueError("Start recording with the contact open" if closing
+                                 else "Start recording before the contact opens")
+        elif change is None and shown != first:
+            change = index
         samples.append((title_avatar(frame), leading_edge(frame)))
-        last = frame
-    if last is None or first_contact is None or not shows_contact(last):
-        raise ValueError("The recording must end with the contact shown beside the conversation")
+        last = shown
+    if change is None or last == closing:
+        raise ValueError("The recording must end with the contact closed" if closing
+                         else "The recording must end with the contact shown beside the conversation")
     for name, values in (("title avatar", [s[0] for s in samples]),
                          ("received bubbles", [s[1] for s in samples])):
         missing = [index for index, value in enumerate(values) if value is None]
@@ -100,15 +105,17 @@ def verify(path, tolerance):
             raise ValueError(f"The {name} moved from x={values[0]} to x={value} at frame {index}; "
                              "the conversation must only narrow from its trailing edge")
     print(f"Title avatar at x={samples[0][0]} and bubbles at x={samples[0][1]} stayed within "
-          f"{tolerance} pt across {len(samples)} frames; contact appeared at frame {first_contact}.")
+          f"{tolerance} pt across {len(samples)} frames; contact "
+          f"{'closed' if closing else 'appeared'} at frame {change}.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recording")
     parser.add_argument("--tolerance", type=int, default=2, help="Allowed leading-edge motion in points")
+    parser.add_argument("--closing", action="store_true", help="Check closing the contact instead")
     args = parser.parse_args()
-    verify(args.recording, args.tolerance)
+    verify(args.recording, args.tolerance, args.closing)
 
 
 if __name__ == "__main__":
