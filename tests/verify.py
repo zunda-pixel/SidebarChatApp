@@ -1631,9 +1631,10 @@ class Journey:
         """Start from the landscape Chat list with no conversation open."""
         contact_buttons = ("Call", "FaceTime", "Mail")
 
-        def title_capsule(entries):
+        def title_capsule(entries, contact_shown=False):
             title = self.element(entries, CHAT, "Button")
-            require(not any(item.get("label") == CHAT and item["role"] == "Heading" for item in entries),
+            require(contact_shown or not any(item.get("label") == CHAT and item["role"] == "Heading"
+                                             for item in entries),
                     "Show the conversation title only as the capsule button")
             require(title["height"] >= 36, "Draw the conversation title as a glass capsule")
             require(title["width"] >= 30 + 8 + 40, "Show the avatar beside the name in the title capsule")
@@ -1660,16 +1661,40 @@ class Journey:
                     "Close the contact details")
             return title_capsule(entries)
 
+        size_labels = ("Expand Conversation", "Show Conversations")
+
+        def inspector(entries):
+            close = contact(entries, beside=title_capsule(entries, contact_shown=True))
+            require(not any(item.get("label") in size_labels for item in entries),
+                    "Hide the expand button while the contact is shown")
+            call = self.element(entries, "Call", "Button")
+            messages = [item["frame"] for item in entries if item.get("value") in ("Sent", "Received")]
+            require(messages and all(frame["x"] + frame["width"] <= call["x"] for frame in messages),
+                    "Keep messages visible beside the contact")
+            require(min(frame["x"] for frame in messages) >= 0,
+                    "Keep the conversation's leading edge on screen beside the contact")
+            return close
+
+        def inspector_closed(entries):
+            self.element(entries, "Conversations", "Heading")
+            self.element(entries, "Expand Conversation", "Button")
+            return contact_closed(entries)
+
         self.tap(self.wait("contact-list", lambda entries: self.element(entries, CHAT, "StaticText")))
         title = self.wait("contact-title", title_capsule)
         self.run("screenshot", "--output", str(self.output / "contact-title.png"))
         self.tap(title)
-        close = self.wait("contact-inspector", lambda entries: contact(entries, beside=title))
+        close = self.wait("contact-inspector", inspector)
         self.run("screenshot", "--output", str(self.output / "contact-inspector.png"))
         self.tap(close)
-        self.wait("contact-inspector-closed", lambda entries: (
-            self.element(entries, "Conversations", "Heading"), contact_closed(entries)
-        ))
+        self.wait("contact-inspector-closed", inspector_closed)
+        self.tap(self.wait("contact-expand", lambda entries: self.element(entries, "Expand Conversation", "Button")))
+        self.wait("contact-expanded", lambda entries: self.element(entries, "Show Conversations", "Button"))
+        self.tap(self.wait("contact-expanded-title", title_capsule))
+        close = self.wait("contact-inspector-from-expanded", inspector)
+        self.run("screenshot", "--output", str(self.output / "contact-inspector-expanded.png"))
+        self.tap(close)
+        self.wait("contact-expanded-closed", inspector_closed)
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.tap(self.wait("contact-portrait-title", title_capsule))

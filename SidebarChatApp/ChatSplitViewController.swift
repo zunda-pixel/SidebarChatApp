@@ -42,6 +42,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     )
     private var conversationIsSelected = false
     private var showsContact = false
+
+    /// The detail size control, hidden while the contact inspector narrows the conversation.
+    private var detailSizeItem: UIBarButtonItem? { showsContact ? nil : detailSizeButton }
     private var pendingConversation: Conversation.ID?
     private var sidebarTransition: UUID?
     private var separatorPosition: NSLayoutConstraint?
@@ -519,7 +522,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         separator.isHidden = false
         separator.alpha = 1
         if detailNavigation?.transitionCoordinator == nil {
-            navigationItem.setRightBarButton(detailSizeButton, animated: false)
+            navigationItem.setRightBarButton(detailSizeItem, animated: false)
         }
         updateColumnGeometry()
         alignSeparator()
@@ -637,7 +640,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             setDetailTitle(conversation.title)
             showConversation(id)
             messages.restoreScrollPosition(scrollPosition)
-            navigationItem.setRightBarButton(detailSizeButton, animated: false)
+            navigationItem.setRightBarButton(detailSizeItem, animated: false)
         }
     }
 
@@ -645,7 +648,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         DispatchQueue.main.async { [weak self] in
             guard let self, conversationIsSelected, detailNavigation?.topViewController === detail else { return }
             navigationItem.setRightBarButton(nil, animated: false)
-            navigationItem.setRightBarButton(detailSizeButton, animated: false)
+            navigationItem.setRightBarButton(detailSizeItem, animated: false)
             navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         }
     }
@@ -664,14 +667,24 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let contact = ContactDetailViewController(name: name) { [weak self] in
             self?.hideContact()
         }
+        showsContact = true
+        navigationItem.setRightBarButton(nil, animated: false)
+        navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
+        // The inspector replaces the list, so an expanded detail would slide off the leading edge.
+        if detailIsExpanded {
+            toggleDetailSize()
+        }
         split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
         split.show(.inspector)
-        showsContact = true
     }
 
     private func hideContact() {
         showsContact = false
         split.hide(.inspector)
+        if conversationIsSelected, detailNavigation?.topViewController === detail {
+            navigationItem.setRightBarButton(detailSizeItem, animated: false)
+            navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
+        }
     }
 
     private func openMeetingPlace() {
@@ -688,7 +701,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
     ) {
         guard navigationController === detailNavigation, viewController === detail, conversationIsSelected else { return }
-        navigationItem.setRightBarButton(detailSizeButton, animated: false)
+        navigationItem.setRightBarButton(detailSizeItem, animated: false)
         self.navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
     }
 

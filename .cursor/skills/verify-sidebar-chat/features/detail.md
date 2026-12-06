@@ -345,11 +345,16 @@ python3 tests/verify.py --device "$SIM_USE_DEVICE" --contact-details --output /t
 The check opens Alex Morgan and requires the detail title to be one button, not a heading, tall
 enough for the glass capsule and wide enough for the avatar beside the name. It taps the capsule and
 requires the contact card in a column to the right of the conversation: the name as a heading,
-Call, FaceTime and Mail in one row, Close, Edit, the mobile number and the first switches. Close
-must restore the conversation list and the capsule. It then rotates to portrait, opens the contact
+Call, FaceTime and Mail in one row, Close, Edit, the mobile number and the first switches. While
+the contact is shown, Expand Conversation and Show Conversations must be absent and every message
+must lie between the screen's leading edge and the card. Close must restore the conversation list,
+the capsule and Expand Conversation. The check then taps Expand Conversation, opens the contact from
+the expanded detail and repeats the same checks, so the expansion collapses instead of pushing the
+conversation off the leading edge, and closing leaves the detail at its split width. It then rotates to portrait, opens the contact
 from the full-width conversation as a sheet and closes it, and rotates back to landscape.
 
-Review `contact-title.png`, `contact-inspector.png` and `contact-sheet.png` in light and dark
+Review `contact-title.png`, `contact-inspector.png`, `contact-inspector-expanded.png` and
+`contact-sheet.png` in light and dark
 appearance. The capsule should show the round avatar, the name and a small chevron on Liquid Glass,
 vertically centered with the Conversations title and the sidebar button. The contact card should
 match the Messages layout: large avatar, bold name, three round glass buttons, the Info /
