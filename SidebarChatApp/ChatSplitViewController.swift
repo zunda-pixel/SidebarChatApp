@@ -670,17 +670,30 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         showsContact = true
         navigationItem.setRightBarButton(nil, animated: false)
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
-        // The inspector replaces the list, so an expanded detail would slide off the leading edge.
-        if detailIsExpanded {
-            toggleDetailSize()
-        }
         split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
-        split.show(.inspector)
+        guard detailIsExpanded, hingePosition == nil else {
+            setDetailExpanded(false)
+            split.show(.inspector)
+            return
+        }
+        // Swap the expansion's leading offset for a hidden list, so the inspector only narrows the
+        // conversation from its trailing edge. UIKit would animate hiding the list and show its slot
+        // sliding away; the swap looks identical, so a zero duration settles it with the inspector.
+        titleAligner.stop()
+        UIView.animate(withDuration: 0) {
+            self.split.hide(.primary)
+            self.setDetailExpanded(false)
+            self.split.show(.inspector)
+            self.view.layoutIfNeeded()
+        }
+        updateNavigationTitles()
+        updateScrollIndicator()
     }
 
     private func hideContact() {
         showsContact = false
         split.hide(.inspector)
+        updatePrimaryColumnVisibility()
         if conversationIsSelected, detailNavigation?.topViewController === detail {
             navigationItem.setRightBarButton(detailSizeItem, animated: false)
             navigationController?.setNeedsUpdateOfVerticalBarConfiguration()

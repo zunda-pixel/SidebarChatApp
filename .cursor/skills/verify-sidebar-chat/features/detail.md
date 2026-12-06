@@ -349,9 +349,23 @@ Call, FaceTime and Mail in one row, Close, Edit, the mobile number and the first
 the contact is shown, Expand Conversation and Show Conversations must be absent and every message
 must lie between the screen's leading edge and the card. Close must restore the conversation list,
 the capsule and Expand Conversation. The check then taps Expand Conversation, opens the contact from
-the expanded detail and repeats the same checks, so the expansion collapses instead of pushing the
+the expanded detail and repeats the same checks, so the expansion ends instead of pushing the
 conversation off the leading edge, and closing leaves the detail at its split width. It then rotates to portrait, opens the contact
 from the full-width conversation as a sheet and closes it, and rotates back to landscape.
+
+Opening the contact from the expanded conversation must only narrow the conversation from its
+trailing edge. Record it in light appearance, from the same starting point:
+
+1. Open Jamie Chen and tap Expand Conversation.
+2. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --quality 100 --output /tmp/contact-expanded.mp4`.
+3. After about 1.5 seconds, tap the Jamie Chen title capsule. Wait 2 seconds and stop the recording.
+4. Run `python3 tests/verify_contact_video.py /tmp/contact-expanded.mp4`.
+
+The check passes when the title capsule's avatar and the received bubbles' leading edge stay within
+2 pt of their first position in every frame and the contact picture is visible at the end. Keep
+the recording quality at 100: lower bitrates smear text horizontally in some frames. Review the
+frames around the tap as well; the inspector, the narrower bubbles and their new line breaks
+should appear together, with no frame in which the title or messages slide left.
 
 Review `contact-title.png`, `contact-inspector.png`, `contact-inspector-expanded.png` and
 `contact-sheet.png` in light and dark
