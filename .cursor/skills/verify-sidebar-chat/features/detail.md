@@ -348,9 +348,10 @@ requires the contact card in a column to the right of the conversation: the name
 Call, FaceTime and Mail in one row, Close, Edit, the mobile number and the first switches. While
 the contact is shown, Expand Conversation and Show Conversations must be absent and every message
 must lie between the screen's leading edge and the card. Close must restore the conversation list,
-the capsule and Expand Conversation. The check then taps Expand Conversation, opens the contact from
+the capsule and Expand Conversation. The check reopens the contact from the capsule and taps the
+capsule again, which must close it the same way. The check then taps Expand Conversation, opens the contact from
 the expanded detail and repeats the same checks, so the expansion ends instead of pushing the
-conversation off the leading edge. Closing that contact must keep the conversation expanded, with
+conversation off the leading edge. Closing that contact with the capsule must keep the conversation expanded, with
 Show Conversations and no Conversations heading; the check then restores the split view. It then rotates to portrait, opens the contact
 from the full-width conversation as a sheet and closes it, and rotates back to landscape.
 

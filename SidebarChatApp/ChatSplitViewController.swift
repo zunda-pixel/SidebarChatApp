@@ -41,7 +41,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         primaryAction: UIAction { [weak self] _ in self?.toggleDetailSize() }
     )
     private var conversationIsSelected = false
-    private var showsContact = false
+    private var showsContact = false {
+        didSet { (detail.navigationItem.titleView as? ConversationTitleButton)?.showsContact = showsContact }
+    }
     /// Whether the conversation was expanded when the contact opened, to restore it on close.
     private var contactEndedExpansion = false
 
@@ -344,7 +346,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             hideContact()
         }
         detail.navigationItem.setConversationTitle(title) { [weak self] name in
-            self?.showContact(named: name)
+            guard let self else { return }
+            // Tapping the title again closes the contact, as in Messages.
+            if showsContact {
+                hideContact()
+            } else {
+                showContact(named: name)
+            }
         }
     }
 

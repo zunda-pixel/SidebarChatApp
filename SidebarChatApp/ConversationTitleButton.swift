@@ -18,6 +18,11 @@ final class ConversationTitleButton: UIButton {
         }
     }
 
+    /// Whether the contact details are open, so the next tap closes them.
+    var showsContact = false {
+        didSet { accessibilityHint = showsContact ? "Hides contact details" : "Shows contact details" }
+    }
+
     init(name: String, primaryAction: UIAction?) {
         super.init(frame: .zero)
         var configuration = UIButton.Configuration.glass()

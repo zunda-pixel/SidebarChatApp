@@ -1687,13 +1687,17 @@ class Journey:
         close = self.wait("contact-inspector", inspector)
         self.run("screenshot", "--output", str(self.output / "contact-inspector.png"))
         self.tap(close)
-        self.wait("contact-inspector-closed", inspector_closed)
+        self.tap(self.wait("contact-inspector-closed", inspector_closed))
+        self.wait("contact-inspector-again", inspector)
+        # Tapping the title capsule again closes the contact.
+        self.tap(self.wait("contact-title-toggle", lambda entries: title_capsule(entries, contact_shown=True)))
+        self.wait("contact-title-toggled", inspector_closed)
         self.tap(self.wait("contact-expand", lambda entries: self.element(entries, "Expand Conversation", "Button")))
         self.wait("contact-expanded", lambda entries: self.element(entries, "Show Conversations", "Button"))
         self.tap(self.wait("contact-expanded-title", title_capsule))
         close = self.wait("contact-inspector-from-expanded", inspector)
         self.run("screenshot", "--output", str(self.output / "contact-inspector-expanded.png"))
-        self.tap(close)
+        self.tap(self.wait("contact-expanded-title-toggle", lambda entries: title_capsule(entries, contact_shown=True)))
 
         def expanded_closed(entries):
             require(not any(item.get("label") == "Conversations" and item["role"] == "Heading" for item in entries),
