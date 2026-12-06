@@ -5,6 +5,8 @@ Record the landscape iPhone Duo inner display in light appearance from the expan
 until the contact inspector has settled, or with --closing from the open contact until it has
 closed. The title capsule's avatar and the received bubbles' leading edge must stay in place in
 every frame, and the contact picture must appear (or, with --closing, disappear) in the recording.
+The contact must slide in or out through several intermediate positions rather than snapping, so
+the transition is animated and follows Slow Animations.
 """
 import argparse
 import subprocess
@@ -70,6 +72,12 @@ def title_avatar(frame):
     return min(columns) if len(columns) >= 20 else None
 
 
+def contact_position(frame):
+    """The leftmost column of the contact picture while it is at least partly visible."""
+    columns = [x for x in range(WIDTH // 3, WIDTH, 2) for y in range(80, 260, 4) if is_avatar(pixel(frame, x, y))]
+    return min(columns) if len(columns) >= 10 else None
+
+
 def shows_contact(frame):
     return sum(
         is_avatar(pixel(frame, x, y)) for x in range(WIDTH // 2, WIDTH, 3) for y in range(80, 260, 3)
@@ -78,6 +86,7 @@ def shows_contact(frame):
 
 def verify(path, tolerance, closing=False):
     samples = []
+    positions = []
     change = None
     first = last = None
     for index, frame in enumerate(frames(path)):
@@ -90,10 +99,16 @@ def verify(path, tolerance, closing=False):
         elif change is None and shown != first:
             change = index
         samples.append((title_avatar(frame), leading_edge(frame)))
+        positions.append(contact_position(frame))
         last = shown
     if change is None or last == closing:
         raise ValueError("The recording must end with the contact closed" if closing
                          else "The recording must end with the contact shown beside the conversation")
+    settled = next(p for p in (positions if closing else reversed(positions)) if p is not None)
+    moving = {p for p in positions if p is not None and abs(p - settled) > 4}
+    if len(moving) < 4:
+        raise ValueError(f"The contact must slide {'out' if closing else 'in'} through intermediate "
+                         f"positions; found {len(moving)}")
     for name, values in (("title avatar", [s[0] for s in samples]),
                          ("received bubbles", [s[1] for s in samples])):
         missing = [index for index, value in enumerate(values) if value is None]

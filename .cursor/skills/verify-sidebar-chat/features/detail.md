@@ -369,10 +369,13 @@ tap Close after about 1.5 seconds, wait 2 seconds, stop, and run
 `python3 tests/verify_contact_video.py --closing /tmp/contact-expanded-close.mp4`.
 
 Each check passes when the title capsule's avatar and the received bubbles' leading edge stay within
-2 pt of their first position in every frame and the contact picture appears, or with `--closing` disappears, in the recording. Keep
+2 pt of their first position in every frame and the contact picture appears, or with `--closing` disappears, in the recording. The
+contact picture must also pass through at least four intermediate positions, so the contact slides
+rather than snapping. Repeat both recordings with Slow Animations enabled, waiting 8 seconds before
+stopping; the slide must then take several seconds. Keep
 the recording quality at 100: lower bitrates smear text horizontally in some frames. Review the
-frames around the tap as well; the inspector, the narrower bubbles and their new line breaks
-should appear together, with no frame in which the title or messages slide left.
+frames around the tap as well; the contact must slide in or out whole, with its rows and
+background intact, while the bubbles reflow, with no frame in which the title or messages slide left.
 
 Review `contact-title.png`, `contact-inspector.png`, `contact-inspector-expanded.png` and
 `contact-sheet.png` in light and dark

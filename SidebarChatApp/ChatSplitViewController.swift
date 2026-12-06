@@ -46,6 +46,26 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
     /// Whether the conversation was expanded when the contact opened, to restore it on close.
     private var contactEndedExpansion = false
+    /// How far the split extends past the trailing edge while the contact inspector slides in or out
+    /// beside an expanded conversation.
+    private var contactInspectorOffset: CGFloat = 0
+    /// The contact inspector's content. UIKit keeps its column inside the visible area as the split
+    /// widens, so the slide moves the content instead.
+    private var contactInspectorColumn: UIView? {
+        split.viewController(for: .inspector)?.view
+    }
+    private var contactInspectorWidth: CGFloat {
+        contactInspectorColumn?.superview?.frame.width ?? 0
+    }
+
+    /// Fixes the inspector's width while it slides, because UIKit sizes it relative to the split,
+    /// which widens past the trailing edge. Pass nil to return the width to UIKit.
+    private func pinContactInspectorWidth(_ width: CGFloat?) {
+        let width = width ?? UISplitViewController.automaticDimension
+        split.minimumInspectorColumnWidth = width
+        split.maximumInspectorColumnWidth = width
+        split.preferredInspectorColumnWidth = width
+    }
 
     /// The detail size control, hidden while the contact inspector narrows the conversation.
     private var detailSizeItem: UIBarButtonItem? { showsContact ? nil : detailSizeButton }
@@ -346,7 +366,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             hideContact()
         }
         detail.navigationItem.setConversationTitle(title) { [weak self] name in
-            guard let self else { return }
+            // Let a contact slide finish before reversing it.
+            guard let self, detailSizeTransition == nil else { return }
             // Tapping the title again closes the contact, as in Messages.
             if showsContact {
                 hideContact()
@@ -405,7 +426,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split.minimumSecondaryColumnWidth = minimumSecondaryWidth
         }
         let outgoingInset = !conversationIsSelected && detailConversationID != nil ? toolbarInset : 0
-        let trailing = conversationIsSelected ? 0 : detailWidth + outgoingInset
+        let trailing = conversationIsSelected ? contactInspectorOffset : detailWidth + outgoingInset
         let primary = conversationIsSelected ? listWidth : max(0, view.bounds.width - toolbarInset + outgoingInset)
         let listInset = -outgoingInset
         if listTrailing.constant != listInset {
@@ -687,18 +708,53 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split.show(.inspector)
             return
         }
-        // Swap the expansion's leading offset for a hidden list, so the inspector only narrows the
-        // conversation from its trailing edge. UIKit would animate hiding the list and show its slot
-        // sliding away; the swap looks identical, so a zero duration settles it with the inspector.
+        // Swap the expansion's leading offset for a hidden list, then show the inspector past the
+        // trailing edge so the conversation keeps its width. Both steps look identical to the expanded
+        // conversation, and UIKit would animate them as sliding columns, so a zero duration settles
+        // them. Bringing the split's trailing edge back then slides the inspector in while the
+        // conversation narrows from its trailing edge.
         titleAligner.stop()
+        messages.beginBubbleResize()
+        let transition = UUID()
+        detailSizeTransition = transition
         UIView.animate(withDuration: 0) {
             self.split.hide(.primary)
             self.setDetailExpanded(false)
             self.split.show(.inspector)
             self.view.layoutIfNeeded()
+            let width = self.contactInspectorWidth
+            self.pinContactInspectorWidth(width)
+            self.contactInspectorOffset = width
+            self.updateColumnGeometry()
+            self.view.layoutIfNeeded()
+            self.contactInspectorColumn?.transform = CGAffineTransform(translationX: width, y: 0)
         }
-        updateNavigationTitles()
-        updateScrollIndicator()
+        animateContactInspector(transition, offset: 0, paneWidth: splitDetailWidth) {
+            self.pinContactInspectorWidth(nil)
+        }
+    }
+
+    /// Slides the contact inspector by moving the split's trailing edge. UIKit keeps an opening
+    /// inspector on screen, so its content carries the slide, while a closing one moves with the edge.
+    private func animateContactInspector(
+        _ transition: UUID, offset: CGFloat, contentOffset: CGFloat = 0, paneWidth: CGFloat,
+        completion: (() -> Void)? = nil
+    ) {
+        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
+            self.contactInspectorOffset = offset
+            self.updateColumnGeometry()
+            self.messages.resizeBubbles(toPaneWidth: paneWidth)
+            self.view.layoutIfNeeded()
+            self.contactInspectorColumn?.transform = CGAffineTransform(translationX: contentOffset, y: 0)
+        } completion: { [weak self] _ in
+            guard let self, detailSizeTransition == transition else { return }
+            completion?()
+            detailSizeTransition = nil
+            messages.finishBubbleResize()
+            updateColumnGeometry()
+            updateNavigationTitles()
+            updateScrollIndicator()
+        }
     }
 
     private func hideContact() {
@@ -706,18 +762,26 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let restoresExpansion = contactEndedExpansion && conversationIsSelected
         contactEndedExpansion = false
         if restoresExpansion && hingePosition == nil {
-            // The reverse swap: the conversation widens from its trailing edge, then the hidden list
-            // becomes the expansion's leading offset again without moving anything.
+            // The reverse: push the split's trailing edge out by the inspector's width so the contact
+            // slides away while the conversation widens, then return to the expanded layout, which
+            // looks identical, without animating it.
             titleAligner.stop()
-            UIView.animate(withDuration: 0) {
-                self.split.hide(.inspector)
-                self.split.show(.primary)
-                self.setDetailExpanded(true)
-                self.separator.isHidden = true
-                self.view.layoutIfNeeded()
+            messages.beginBubbleResize()
+            let transition = UUID()
+            detailSizeTransition = transition
+            let width = contactInspectorWidth
+            pinContactInspectorWidth(width)
+            animateContactInspector(transition, offset: width, paneWidth: expandedDetailWidth) {
+                UIView.animate(withDuration: 0) {
+                    self.split.hide(.inspector)
+                    self.split.show(.primary)
+                    self.contactInspectorOffset = 0
+                    self.setDetailExpanded(true)
+                    self.separator.isHidden = true
+                    self.view.layoutIfNeeded()
+                }
+                self.pinContactInspectorWidth(nil)
             }
-            updateNavigationTitles()
-            updateScrollIndicator()
         } else {
             split.hide(.inspector)
             if restoresExpansion {
