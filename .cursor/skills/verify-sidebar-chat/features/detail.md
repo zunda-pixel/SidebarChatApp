@@ -371,7 +371,9 @@ tap Close after about 1.5 seconds, wait 2 seconds, stop, and run
 Each check passes when the title capsule's avatar and the received bubbles' leading edge stay within
 2 pt of their first position in every frame and the contact picture appears, or with `--closing` disappears, in the recording. The
 contact picture must also pass through at least four intermediate positions, so the contact slides
-rather than snapping. Repeat both recordings with Slow Animations enabled, waiting 8 seconds before
+rather than snapping, and the outgoing bubbles' trailing edge must move only toward its settled
+position while the contact is visible, so the conversation narrows (or widens) with the contact
+instead of widening first or jumping when the slide ends. Repeat both recordings with Slow Animations enabled, waiting 8 seconds before
 stopping; the slide must then take several seconds. Keep
 the recording quality at 100: lower bitrates smear text horizontally in some frames. Review the
 frames around the tap as well; the contact must slide in or out whole, with its rows and

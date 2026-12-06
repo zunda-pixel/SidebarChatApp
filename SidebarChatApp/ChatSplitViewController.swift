@@ -58,13 +58,26 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         contactInspectorColumn?.superview?.frame.width ?? 0
     }
 
-    /// Fixes the inspector's width while it slides, because UIKit sizes it relative to the split,
-    /// which widens past the trailing edge. Pass nil to return the width to UIKit.
-    private func pinContactInspectorWidth(_ width: CGFloat?) {
-        let width = width ?? UISplitViewController.automaticDimension
-        split.minimumInspectorColumnWidth = width
-        split.maximumInspectorColumnWidth = width
-        split.preferredInspectorColumnWidth = width
+    /// Has UIKit size the inspector for the split's current width. UIKit sizes the inspector relative
+    /// to the split and otherwise keeps that width until one of its width settings changes.
+    private func resizeContactInspector() {
+        split.preferredInspectorColumnWidth = contactInspectorWidth + 1
+        split.preferredInspectorColumnWidth = UISplitViewController.automaticDimension
+    }
+
+    /// Widens the split past the trailing edge until the gain equals the width UIKit gives the
+    /// inspector, which places the inspector just off screen, and returns that offset.
+    private func moveContactInspectorOffscreen() -> CGFloat {
+        var offset = contactInspectorWidth
+        for _ in 0..<8 {
+            contactInspectorOffset = offset
+            updateColumnGeometry()
+            resizeContactInspector()
+            view.layoutIfNeeded()
+            if abs(contactInspectorWidth - offset) < 0.5 { break }
+            offset = contactInspectorWidth
+        }
+        return offset
     }
 
     /// The detail size control, hidden while the contact inspector narrows the conversation.
@@ -721,31 +734,37 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             self.split.hide(.primary)
             self.setDetailExpanded(false)
             self.split.show(.inspector)
-            self.view.layoutIfNeeded()
-            let width = self.contactInspectorWidth
-            self.pinContactInspectorWidth(width)
-            self.contactInspectorOffset = width
             self.updateColumnGeometry()
             self.view.layoutIfNeeded()
-            self.contactInspectorColumn?.transform = CGAffineTransform(translationX: width, y: 0)
+            _ = self.moveContactInspectorOffscreen()
+            self.setContactToolbarMargin(true)
+            self.view.layoutIfNeeded()
         }
-        animateContactInspector(transition, offset: 0, paneWidth: splitDetailWidth) {
-            self.pinContactInspectorWidth(nil)
+        animateContactInspector(transition, offset: 0, toolbarMargin: false, paneWidth: splitDetailWidth)
+    }
+
+    /// Keeps the conversation clear of the vertical toolbar's safe area, which the inspector takes
+    /// from it, so the conversation does not widen as the contact starts or finishes sliding.
+    private func setContactToolbarMargin(_ visible: Bool) {
+        let inset = visible ? view.safeAreaInsets.right : 0
+        if detailNavigation?.additionalSafeAreaInsets.right != inset {
+            detailNavigation?.additionalSafeAreaInsets.right = inset
         }
     }
 
-    /// Slides the contact inspector by moving the split's trailing edge. UIKit keeps an opening
-    /// inspector on screen, so its content carries the slide, while a closing one moves with the edge.
+    /// Slides the contact inspector, which stays at the split's trailing edge, by moving that edge,
+    /// so the conversation narrows or widens as the contact enters or leaves.
     private func animateContactInspector(
-        _ transition: UUID, offset: CGFloat, contentOffset: CGFloat = 0, paneWidth: CGFloat,
+        _ transition: UUID, offset: CGFloat, toolbarMargin: Bool, paneWidth: CGFloat,
         completion: (() -> Void)? = nil
     ) {
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.contactInspectorOffset = offset
             self.updateColumnGeometry()
+            self.resizeContactInspector()
+            self.setContactToolbarMargin(toolbarMargin)
             self.messages.resizeBubbles(toPaneWidth: paneWidth)
             self.view.layoutIfNeeded()
-            self.contactInspectorColumn?.transform = CGAffineTransform(translationX: contentOffset, y: 0)
         } completion: { [weak self] _ in
             guard let self, detailSizeTransition == transition else { return }
             completion?()
@@ -762,17 +781,24 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let restoresExpansion = contactEndedExpansion && conversationIsSelected
         contactEndedExpansion = false
         if restoresExpansion && hingePosition == nil {
-            // The reverse: push the split's trailing edge out by the inspector's width so the contact
+            // The reverse: push the split's trailing edge out until the inspector is off screen so the contact
             // slides away while the conversation widens, then return to the expanded layout, which
             // looks identical, without animating it.
             titleAligner.stop()
             messages.beginBubbleResize()
             let transition = UUID()
             detailSizeTransition = transition
-            let width = contactInspectorWidth
-            pinContactInspectorWidth(width)
-            animateContactInspector(transition, offset: width, paneWidth: expandedDetailWidth) {
+            var offscreen: CGFloat = 0
+            UIView.animate(withDuration: 0) {
+                offscreen = self.moveContactInspectorOffscreen()
+                self.contactInspectorOffset = 0
+                self.updateColumnGeometry()
+                self.resizeContactInspector()
+                self.view.layoutIfNeeded()
+            }
+            animateContactInspector(transition, offset: offscreen, toolbarMargin: true, paneWidth: expandedDetailWidth) {
                 UIView.animate(withDuration: 0) {
+                    self.setContactToolbarMargin(false)
                     self.split.hide(.inspector)
                     self.split.show(.primary)
                     self.contactInspectorOffset = 0
@@ -780,7 +806,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                     self.separator.isHidden = true
                     self.view.layoutIfNeeded()
                 }
-                self.pinContactInspectorWidth(nil)
             }
         } else {
             split.hide(.inspector)

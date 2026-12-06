@@ -6,7 +6,9 @@ until the contact inspector has settled, or with --closing from the open contact
 closed. The title capsule's avatar and the received bubbles' leading edge must stay in place in
 every frame, and the contact picture must appear (or, with --closing, disappear) in the recording.
 The contact must slide in or out through several intermediate positions rather than snapping, so
-the transition is animated and follows Slow Animations.
+the transition is animated and follows Slow Animations. The conversation's trailing edge, read from
+its outgoing bubbles, must narrow (or widen) steadily as the contact slides, without moving back,
+and must still be moving while the contact is visible.
 """
 import argparse
 import subprocess
@@ -78,6 +80,38 @@ def contact_position(frame):
     return min(columns) if len(columns) >= 10 else None
 
 
+def is_outgoing_bubble(color):
+    red, green, blue = color
+    return blue > 200 and red < 80 and 100 < green < 180
+
+
+def conversation_edge(frame, limit):
+    """The rightmost outgoing-bubble column left of the contact, or None without bubbles."""
+    edges = [next((x for x in range(limit - 1, -1, -1) if is_outgoing_bubble(pixel(frame, x, y))), None)
+             for y in range(80, 540, 4)]
+    edges = [edge for edge in edges if edge is not None]
+    return max(edges) if edges else None
+
+
+def check_conversation_edge(edges, positions, closing, tolerance=6):
+    """The edge must move one way only and keep moving while the contact is partly visible."""
+    known = [(index, edge) for index, edge in enumerate(edges) if edge is not None]
+    extreme = known[0][1]
+    for index, edge in known:
+        moved_back = edge < extreme - tolerance if closing else edge > extreme + tolerance
+        if moved_back:
+            raise ValueError(f"The conversation {'narrowed' if closing else 'widened'} from x={extreme} to "
+                             f"x={edge} at frame {index}; it must only {'widen' if closing else 'narrow'}")
+        extreme = max(extreme, edge) if closing else min(extreme, edge)
+    start, end = known[0][1], known[-1][1]
+    low, high = min(start, end) + tolerance, max(start, end) - tolerance
+    moving = sum(1 for edge, position in zip(edges, positions)
+                 if edge is not None and position is not None and low < edge < high)
+    if moving < 3:
+        raise ValueError(f"The conversation must {'widen' if closing else 'narrow'} while the contact "
+                         f"slides; found {moving} frames")
+
+
 def shows_contact(frame):
     return sum(
         is_avatar(pixel(frame, x, y)) for x in range(WIDTH // 2, WIDTH, 3) for y in range(80, 260, 3)
@@ -87,6 +121,7 @@ def shows_contact(frame):
 def verify(path, tolerance, closing=False):
     samples = []
     positions = []
+    edges = []
     change = None
     first = last = None
     for index, frame in enumerate(frames(path)):
@@ -99,7 +134,9 @@ def verify(path, tolerance, closing=False):
         elif change is None and shown != first:
             change = index
         samples.append((title_avatar(frame), leading_edge(frame)))
-        positions.append(contact_position(frame))
+        position = contact_position(frame)
+        positions.append(position)
+        edges.append(conversation_edge(frame, position - 60 if position else WIDTH))
         last = shown
     if change is None or last == closing:
         raise ValueError("The recording must end with the contact closed" if closing
@@ -109,6 +146,7 @@ def verify(path, tolerance, closing=False):
     if len(moving) < 4:
         raise ValueError(f"The contact must slide {'out' if closing else 'in'} through intermediate "
                          f"positions; found {len(moving)}")
+    check_conversation_edge(edges, positions, closing)
     for name, values in (("title avatar", [s[0] for s in samples]),
                          ("received bubbles", [s[1] for s in samples])):
         missing = [index for index, value in enumerate(values) if value is None]
