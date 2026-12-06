@@ -628,7 +628,15 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     ) {
         let preview = menuPreview
         menuSourceCell?.setMenuSourceHidden(false)
+        // Crossfade only when a hinge change rewrapped the bubble while the menu was open. Otherwise
+        // the live text would appear under the returning preview, so swap them once it lands.
+        let rewrapped = if let preview, let cell = menuSourceCell {
+            !preview.matches(cell.bubbleFrame.size)
+        } else {
+            false
+        }
         let animations = { [weak cell = menuSourceCell] in
+            guard rewrapped else { return }
             cell?.setMenuSourceAlpha(1)
             preview?.fadeOut()
         }

@@ -1124,15 +1124,15 @@ class Journey:
         finally:
             self.run("ios", "fold", "open")
 
-    def require_single_pressed_text(self, name, label, label_frame, width):
-        """Long-press a bubble on video and check the highlight draws its text once."""
+    def record_menu_action(self, name, action):
+        """Record an action on the open conversation and return the video's frame reader."""
         video = self.output / f"{name}.mp4"
         recording = subprocess.Popen(self.command("record-video", "--fps", "60", "--output", str(video)),
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             time.sleep(1.5)
-            self.run("long-press", "--label", label, "--duration", "1.2")
-            time.sleep(0.5)
+            action()
+            time.sleep(1.2)
         finally:
             recording.send_signal(signal.SIGINT)
             recording.wait(timeout=30)
@@ -1141,7 +1141,12 @@ class Journey:
             raw = subprocess.check_output(
                 ["ffmpeg", "-v", "error", "-i", str(video), "-vf", filters, "-f", "rawvideo", "pipe:1"], timeout=60)
             return [raw[start:start + size] for start in range(0, len(raw) - size + 1, size)]
+        return frames
 
+    def require_single_pressed_text(self, name, label, label_frame, width):
+        """Long-press a bubble on video and check the highlight draws its text once."""
+        frames = self.record_menu_action(
+            name, lambda: self.run("long-press", "--label", label, "--duration", "1.2"))
         pad = 6
         x, y = round(label_frame["x"] - pad), round(label_frame["y"] - pad)
         w, h = round(label_frame["width"] + 2 * pad), round(label_frame["height"] + 2 * pad)
@@ -1158,6 +1163,30 @@ class Journey:
         require(dark[worst] <= dark[0] * 1.35,
                 f"Draw the pressed bubble's text once, got {dark[worst]} dark pixels in frame {worst} "
                 f"against {dark[0]} at rest")
+
+    def require_single_dismissed_text(self, name, dismiss, resting, lifted, width):
+        """Dismiss a moved message menu on video and check its text returns as one copy."""
+        frames = self.record_menu_action(name, dismiss)
+        # Watch the path between the lifted and resting text. Its leading part avoids outgoing bubbles.
+        x = round(resting["x"])
+        w = round(min(resting["width"], 110))
+        top = round(min(resting["y"], lifted["y"]) - 4)
+        h = round(max(resting["y"] + resting["height"], lifted["y"] + lifted["height"]) + 4) - top
+        path = frames(f"scale={round(width)}:-1,crop={w}:{h}:{x}:{top},format=gray", w * h)
+        require(len(path) > 60, f"Expected a recorded dismissal, got {len(path)} frames")
+
+        def text_rows(frame):
+            ink = sorted(frame)[len(frame) // 2] - 60
+            return sum(sum(value < ink for value in frame[row * w:(row + 1) * w]) >= 2 for row in range(h))
+
+        rows = [text_rows(frame) for frame in path]
+        settled = rows[-1]
+        require(settled > 0, "Expected the resting text after dismissing the menu")
+        # The returning preview spans one line of text. A live copy fading in below it adds a second.
+        worst = max(range(len(rows)), key=rows.__getitem__)
+        require(rows[worst] <= settled * 1.35,
+                f"Return the dismissed bubble's text as one copy, got {rows[worst]} text rows in frame {worst} "
+                f"against {settled} at rest")
 
     def verify_message_menu(self):
         chat = conversation_name(6)
@@ -1203,6 +1232,16 @@ class Journey:
                 f"Keep the lifted bubble's resting color, got {tuple(lifted_color)} from {tuple(resting_color)}")
         self.tap(self.wait("message-menu-dismiss",
                            lambda entries: self.element(entries, "Dismiss context menu", "Button")))
+        # This bubble sits close enough to the composer that the menu moves it up.
+        resting_incoming = self.wait("message-dismissal-resting",
+                                     lambda entries: self.element(entries, incoming, "StaticText"))
+        self.run("long-press", "--label", incoming)
+        lifted, dismiss = self.wait("message-dismissal-menu", lambda entries: (
+            menu(entries) and self.element(entries, incoming, "GenericElement"),
+            self.element(entries, "Dismiss context menu", "Button")))
+        require(lifted["y"] < resting_incoming["y"] - 8, "Move the bubble up to fit the menu below it")
+        self.require_single_dismissed_text("message-menu-dismissal", lambda: self.tap(dismiss),
+                                           resting_incoming, lifted, width)
         self.tap(open_menu("message-copy", incoming)[0])
         copied = subprocess.check_output(["xcrun", "simctl", "pbpaste", self.device], text=True, timeout=15)
         require(copied == incoming, f"Copy the bubble text, got {copied!r}")

@@ -36,6 +36,10 @@ final class ChatMessageMenuPreview {
         targetedPreview = UITargetedPreview(view: view, parameters: parameters)
     }
 
+    func matches(_ size: CGSize) -> Bool {
+        abs(view.bounds.width - size.width) < 0.5 && abs(view.bounds.height - size.height) < 0.5
+    }
+
     func fadeOut() {
         content.alpha = 0
     }
