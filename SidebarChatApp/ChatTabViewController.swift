@@ -16,7 +16,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     var splitChat: ChatSplitViewController { chat }
     var compactState: (usesCompactStack: Bool, title: String?) {
-        (usesCompactStack, viewControllers.contains(compactDetailPane) ? compactDetailPane.title : nil)
+        (usesCompactStack, viewControllers.contains(compactDetailPane) ? compactDetailPane.navigationItem.title : nil)
     }
 
     var hasSelectedSplitConversation: Bool {
@@ -186,8 +186,24 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     private func configureCompactConversation(_ id: Conversation.ID) {
-        compactDetailPane.title = chat.messageSession.conversation(withID: id)?.title
+        compactDetailPane.navigationItem.setConversationTitle(
+            chat.messageSession.conversation(withID: id)?.title
+        ) { [weak self] name in
+            self?.showCompactContact(named: name)
+        }
         compactMessages.showConversation(id)
+    }
+
+    /// With bottom tabs, the contact slides up in a sheet over the conversation.
+    private func showCompactContact(named name: String) {
+        let pane = compactDetailPane
+        guard topViewController === pane, pane.presentedViewController == nil else { return }
+        let contact = ContactDetailViewController(name: name) { [weak pane] in
+            pane?.dismiss(animated: true)
+        }
+        let navigation = UINavigationController(rootViewController: contact)
+        navigation.modalPresentationStyle = .pageSheet
+        pane.present(navigation, animated: true)
     }
 
     private func openCompactConversation(_ id: Conversation.ID) {

@@ -332,3 +332,26 @@ rules still reject snapshots in pane controllers; run
 ### Copy, delete and appearance
 
 With bottom tabs, launch the app on Home in portrait. Run `python3 tests/verify.py --device "$SIM_USE_DEVICE" --message-menu`. The journey opens a conversation, records a long-press on a bubble in the lower half of the screen as `message-menu-press.mp4`, and compares the dark text pixels in each frame before the menu dims the screen with the resting bubble: more than 1.35 times as many means the live text shows under the scaled preview. It also long-presses “Will do. See you Saturday!”, which the menu moves up, records the dismissal as `message-menu-dismissal.mp4`, and counts the rows containing text between the lifted and resting positions: more than 1.35 times the settled count means the live bubble faded in below the returning preview. It then checks that Copy precedes Delete and that the menu opens below the bubble, copies the text and compares it with `xcrun simctl pbpaste`, deletes the latest bubble, and expects the previous message directly above the composer and in the conversation row preview. In split view, long-press a bubble with `sim-use long-press --label <message>` and check that only that bubble lifts inside the detail pane. Also long-press the latest bubble there: it should move up to make room for the menu below it. The journey compares the lifted incoming bubble with its resting color in light appearance. In dark appearance, capture the same long-press with `sim-use screenshot`: the lifted incoming bubble should be lighter than the resting bubbles, about `#39393d` against `#262629`.
+
+## Conversation title and contact details
+
+Start at the unselected Chat list on the unfolded Duo inner display in landscape-left, with the
+tiled sidebar hidden, at the default text size. Run:
+
+```sh
+python3 tests/verify.py --device "$SIM_USE_DEVICE" --contact-details --output /tmp/contact-details
+```
+
+The check opens Alex Morgan and requires the detail title to be one button, not a heading, tall
+enough for the glass capsule and wide enough for the avatar beside the name. It taps the capsule and
+requires the contact card in a column to the right of the conversation: the name as a heading,
+Call, FaceTime and Mail in one row, Close, Edit, the mobile number and the first switches. Close
+must restore the conversation list and the capsule. It then rotates to portrait, opens the contact
+from the full-width conversation as a sheet and closes it, and rotates back to landscape.
+
+Review `contact-title.png`, `contact-inspector.png` and `contact-sheet.png` in light and dark
+appearance. The capsule should show the round avatar, the name and a small chevron on Liquid Glass,
+vertically centered with the Conversations title and the sidebar button. The contact card should
+match the Messages layout: large avatar, bold name, three round glass buttons, the Info /
+Backgrounds / Photos / Links picker and inset grouped rows. The simulator checks compare the
+vertical centers of the list title and the capsule, because the capsule is taller than a text title.

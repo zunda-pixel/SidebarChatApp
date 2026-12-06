@@ -28,6 +28,13 @@ def conversation_name(number):
 CHAT = conversation_name(1)
 RECENT_INCOMING = "Will do. See you Saturday!"
 LATEST_MESSAGE = "See you at two!"
+# Conversation titles are glass capsule buttons that open the contact. Other titles are headings.
+TITLE_ROLES = ("Heading", "Button")
+CONTACT_PHONE = "+1 (555) 0138"
+
+
+def center_y(frame):
+    return frame["y"] + frame["height"] / 2
 
 
 def require(condition, message):
@@ -222,8 +229,9 @@ class Journey:
 
     @staticmethod
     def element(entries, label, role=None):
+        roles = (role,) if isinstance(role, str) else role
         matches = [item for item in entries if item.get("label") == label
-                   and (role is None or item["role"] == role)]
+                   and (roles is None or item["role"] in roles)]
         require(len(matches) == 1, f"Expected one {role or 'element'} labelled {label}, got {len(matches)}")
         return matches[0]["frame"]
 
@@ -237,7 +245,7 @@ class Journey:
         require(sum(item.get("label") in ("Hide Sidebar", "Toggle sidebar")
                     for item in entries) == 1, "Exactly one sidebar button must be visible")
         require(not any(item.get("label") in (RECENT_INCOMING, "Expand Conversation", "Show Conversations")
-                        or (item.get("label") == CHAT and item["role"] == "Heading")
+                        or (item.get("label") == CHAT and item["role"] in TITLE_ROLES)
                         for item in entries), "Selection must be cleared")
         return self.element(entries, CHAT, "StaticText")
 
@@ -251,7 +259,7 @@ class Journey:
                 "A newly opened conversation must show its latest message above the composer")
 
     def detail(self, entries, expanded=False):
-        title = self.element(entries, CHAT, "Heading")
+        title = self.element(entries, CHAT, TITLE_ROLES)
         message = self.element(entries, RECENT_INCOMING, "StaticText")
         button = self.element(entries, "Show Conversations" if expanded else "Expand Conversation", "Button")
         reply = self.element(entries, LATEST_MESSAGE, "StaticText")
@@ -269,7 +277,7 @@ class Journey:
             header = self.element(entries, "Conversations", "Heading")
             row = self.element(entries, CHAT, "StaticText")
             edge = row["x"] + row["width"]
-            require(abs(header["y"] - title["y"]) <= 2, "Align both navigation titles vertically")
+            require(abs(center_y(header) - center_y(title)) <= 2, "Align both navigation titles vertically")
             require(edge <= title["x"] <= edge + 32, "Align the detail title to the pane's leading edge")
             require(message["x"] >= edge and message["x"] + message["width"] <= button["x"],
                     "The message must fit in the detail pane")
@@ -368,7 +376,7 @@ class Journey:
         self.tap(done)
         self.wait("selection-mode-dismissed", lambda entries: self.element(entries, "Select", "Button"))
         self.tap(first)
-        self.wait("conversation-opened", lambda entries: self.element(entries, conversation_name(1), "Heading"))
+        self.wait("conversation-opened", lambda entries: self.element(entries, conversation_name(1), TITLE_ROLES))
 
     def verify_conversation_deletion(self):
         trash = "Delete Selected Conversations"
@@ -378,7 +386,7 @@ class Journey:
             self.tap(self.wait(f"check-{title}", lambda entries: self.element(entries, title, "StaticText")))
 
         def checked(entries):
-            self.element(entries, first, "Heading")
+            self.element(entries, first, TITLE_ROLES)
             item = next((item for item in entries if item.get("label") == trash), {})
             require(item.get("value") == "2 conversations selected", "Keep both conversations checked")
             button = self.element(entries, trash, "Button")
@@ -436,7 +444,7 @@ class Journey:
         restore = "Show Conversations"
 
         def folded(entries, expanded):
-            title = self.element(entries, conversation_name(5), "Heading")
+            title = self.element(entries, conversation_name(5), TITLE_ROLES)
             composer = self.element(entries, "Message", "TextArea")
             button = self.element(entries, restore if expanded else expand, "Button")
             if expanded:
@@ -493,7 +501,7 @@ class Journey:
 
     def verify_sidebar_resume(self):
         def split(entries):
-            self.element(entries, conversation_name(6), "Heading")
+            self.element(entries, conversation_name(6), TITLE_ROLES)
             require(not any(item.get("label") == "Hide Sidebar" for item in entries),
                     "The sidebar must stay closed when returning to the conversation")
             return self.element(entries, conversation_name(7), "StaticText")["width"]
@@ -529,7 +537,7 @@ class Journey:
         def layout(entries, selected):
             rows = [row for name, row in visible_rows(entries).items() if name in names]
             require(len(rows) == len(names), f"Expected rows {names}, got {list(visible_rows(entries))}")
-            headings = {item.get("label") for item in entries if item["role"] == "Heading"}
+            headings = {item.get("label") for item in entries if item["role"] in TITLE_ROLES}
             require((chat in headings) == selected, "Expected the conversation selection to change")
             require(max(row["height"] for row in rows) - min(row["height"] for row in rows) <= 1,
                     f"Scrolled rows have different heights: {[row['height'] for row in rows]}")
@@ -900,7 +908,7 @@ class Journey:
             self.wait(f"rotation-portrait-{attempt}", visible_list)
 
     def compact_detail(self, entries, title=CHAT):
-        self.element(entries, title, "Heading")
+        self.element(entries, title, TITLE_ROLES)
         self.latest_message_above_composer(entries)
         require(not any(item.get("label") in ("Conversations", "Home", "Chat", "Expand Conversation")
                         for item in entries), "Show only the pushed conversation in compact detail")
@@ -985,7 +993,7 @@ class Journey:
         self.tap(first)
 
         def split_row(entries):
-            self.element(entries, CHAT, "Heading")
+            self.element(entries, CHAT, TITLE_ROLES)
             return self.element(entries, conversation_name(2), "StaticText")
 
         row = self.wait("separator-row", split_row)
@@ -1015,7 +1023,7 @@ class Journey:
         self.tap(self.wait("before-width-test", lambda entries: self.element(entries, chat, "StaticText")))
 
         def split_width(entries):
-            self.element(entries, chat, "Heading")
+            self.element(entries, chat, TITLE_ROLES)
             return self.element(entries, chat, "StaticText")["width"]
 
         width = self.wait("split-before-drag", split_width)
@@ -1102,7 +1110,7 @@ class Journey:
                 self.tap(self.wait(f"fold-menu-{posture}-dismiss", lambda entries:
                                    self.element(entries, "Dismiss context menu", "Button")))
                 bubble, title = self.wait(f"fold-menu-{posture}-source", lambda entries: (
-                    self.element(entries, label, "StaticText"), self.element(entries, CHAT, "Heading")))
+                    self.element(entries, label, "StaticText"), self.element(entries, CHAT, TITLE_ROLES)))
                 require(all(text == label for text in previews),
                         f"Keep the lifted message after folding {posture}, got {previews!r}")
                 require(copy["y"] >= bubble["y"] + bubble["height"] - 1,
@@ -1525,7 +1533,7 @@ class Journey:
         target = conversation_name(3)
         above = conversation_name(2)
         self.tap(self.wait("reselect-row", lambda entries: self.element(entries, target, "StaticText")))
-        self.wait("reselect-opened", lambda entries: self.element(entries, target, "Heading"))
+        self.wait("reselect-opened", lambda entries: self.element(entries, target, TITLE_ROLES))
         time.sleep(1.5)
         row = self.wait("reselect-before-scroll", lambda entries: self.element(entries, target, "StaticText"))
         x = row["x"] + row["width"] / 2
@@ -1550,7 +1558,7 @@ class Journey:
 
         def reselected(entries):
             headings = [entry.get("label") for entry in entries
-                        if entry["role"] == "Heading" and entry.get("label") in CONVERSATION_NAMES]
+                        if entry["role"] in TITLE_ROLES and entry.get("label") in CONVERSATION_NAMES]
             require(headings == [target],
                     f"Tapping {target} during deselection must reopen it (detail headings: {headings})")
             self.element(entries, "Expand Conversation", "Button")
@@ -1560,9 +1568,9 @@ class Journey:
 
     def verify_chat_sidebar_titles(self, native_overlay=False):
         def closed_layout(entries, selected=True, expanded=False):
-            leading_title = self.element(entries, CHAT if expanded else "Conversations", "Heading")
+            leading_title = self.element(entries, CHAT if expanded else "Conversations", TITLE_ROLES)
             if selected:
-                require(sum(entry.get("label") == CHAT and entry["role"] == "Heading" for entry in entries) == 1,
+                require(sum(entry.get("label") == CHAT and entry["role"] in TITLE_ROLES for entry in entries) == 1,
                         "Show exactly one conversation detail heading")
             sidebar_buttons = [entry for entry in entries if entry["role"] == "Button"
                                and entry.get("label") in ("Toggle sidebar", "Hide Sidebar")]
@@ -1579,8 +1587,8 @@ class Journey:
                 require(abs(leading_title["y"] + leading_title["height"] / 2 - sidebar_center) <= 2,
                         "Align the list title with the sidebar button")
                 if selected:
-                    detail = self.element(entries, CHAT, "Heading")
-                    require(abs(detail["y"] - leading_title["y"]) <= 2,
+                    detail = self.element(entries, CHAT, TITLE_ROLES)
+                    require(abs(center_y(detail) - center_y(leading_title)) <= 2,
                             "Keep the detail and list titles at the same height")
             if not selected:
                 return self.element(entries, CHAT, "StaticText")
@@ -1619,12 +1627,66 @@ class Journey:
         require(all(abs(message[key] - restored_message[key]) <= 2 for key in message),
                 "Restore the message to its original position and size")
 
+    def verify_contact_details(self):
+        """Start from the landscape Chat list with no conversation open."""
+        contact_buttons = ("Call", "FaceTime", "Mail")
+
+        def title_capsule(entries):
+            title = self.element(entries, CHAT, "Button")
+            require(not any(item.get("label") == CHAT and item["role"] == "Heading" for item in entries),
+                    "Show the conversation title only as the capsule button")
+            require(title["height"] >= 36, "Draw the conversation title as a glass capsule")
+            require(title["width"] >= 30 + 8 + 40, "Show the avatar beside the name in the title capsule")
+            return title
+
+        def contact(entries, beside=None):
+            buttons = [self.element(entries, label, "Button") for label in contact_buttons]
+            require(len({round(button["y"]) for button in buttons}) == 1,
+                    "Lay out call, video and mail in one row")
+            self.element(entries, "Close", "Button")
+            self.element(entries, "Edit", "Button")
+            self.element(entries, f"mobile, {CONTACT_PHONE}")
+            for label in ("Hide Alerts", "Send Read Receipts"):
+                self.element(entries, label, "CheckBox")
+            require(any(item.get("label") == CHAT and item["role"] == "Heading" for item in entries),
+                    "Show the contact name as the card heading")
+            if beside:
+                require(buttons[0]["x"] >= beside["x"] + beside["width"],
+                        "Show the contact in a column beside the conversation")
+            return self.element(entries, "Close", "Button")
+
+        def contact_closed(entries):
+            require(not any(item.get("label") in contact_buttons for item in entries),
+                    "Close the contact details")
+            return title_capsule(entries)
+
+        self.tap(self.wait("contact-list", lambda entries: self.element(entries, CHAT, "StaticText")))
+        title = self.wait("contact-title", title_capsule)
+        self.run("screenshot", "--output", str(self.output / "contact-title.png"))
+        self.tap(title)
+        close = self.wait("contact-inspector", lambda entries: contact(entries, beside=title))
+        self.run("screenshot", "--output", str(self.output / "contact-inspector.png"))
+        self.tap(close)
+        self.wait("contact-inspector-closed", lambda entries: (
+            self.element(entries, "Conversations", "Heading"), contact_closed(entries)
+        ))
+        self.run("ios", "rotate", "portrait")
+        time.sleep(self.settle)
+        self.tap(self.wait("contact-portrait-title", title_capsule))
+        close = self.wait("contact-sheet", contact)
+        self.run("screenshot", "--output", str(self.output / "contact-sheet.png"))
+        self.tap(close)
+        self.wait("contact-sheet-closed", lambda entries: (
+            self.latest_message_above_composer(entries), contact_closed(entries)
+        ))
+        self.run("ios", "rotate", "landscape-left")
+
     def verify_detail_push(self):
         conversation = conversation_name(5)
         action = "Open Meeting Place"
 
         def messages(entries):
-            self.element(entries, conversation, "Heading")
+            self.element(entries, conversation, TITLE_ROLES)
             self.element(entries, "Expand Conversation", "Button")
             return self.element(entries, action, "Button")
 
@@ -1650,7 +1712,7 @@ class Journey:
         self.tap(self.wait("push-other-conversation", lambda entries: self.element(entries, other, "StaticText")))
 
         def new_conversation(entries):
-            self.element(entries, other, "Heading")
+            self.element(entries, other, TITLE_ROLES)
             self.latest_message_above_composer(entries)
             self.element(entries, "Expand Conversation", "Button")
             require(not any(item.get("label") in ("Meeting Place", "Back") for item in entries),
@@ -1719,6 +1781,8 @@ def main():
     mode.add_argument("--conversation-deletion", action="store_true", help="Delete sample chats 5 and 6 from the simulator")
     mode.add_argument("--two-finger-selection", action="store_true", help="Check two-finger conversation selection")
     mode.add_argument("--checkmark-drag", action="store_true", help="Check one-finger selection across checkmarks")
+    mode.add_argument("--contact-details", action="store_true",
+                      help="Open the contact from the conversation title capsule in landscape and portrait")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     mode.add_argument("--scrolled-reselection", action="store_true",
@@ -1783,6 +1847,8 @@ def main():
                 journey.verify_two_finger_selection()
             elif args.checkmark_drag:
                 journey.verify_checkmark_drag()
+            elif args.contact_details:
+                journey.verify_contact_details()
             elif args.detail_push:
                 journey.verify_detail_push()
             elif args.rows_only:

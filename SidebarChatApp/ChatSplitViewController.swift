@@ -41,6 +41,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         primaryAction: UIAction { [weak self] _ in self?.toggleDetailSize() }
     )
     private var conversationIsSelected = false
+    private var showsContact = false
     private var pendingConversation: Conversation.ID?
     private var sidebarTransition: UUID?
     private var separatorPosition: NSLayoutConstraint?
@@ -330,9 +331,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             }
             listColumn.navigationItem.leadingItemGroups = group.map { [$0] } ?? []
         }
-        let title = detailTitle
-        if detail.navigationItem.title != title {
-            detail.navigationItem.title = title
+        setDetailTitle(detailTitle)
+    }
+
+    private func setDetailTitle(_ title: String?) {
+        if showsContact, detail.navigationItem.title != title {
+            hideContact()
+        }
+        detail.navigationItem.setConversationTitle(title) { [weak self] name in
+            self?.showContact(named: name)
         }
     }
 
@@ -440,7 +447,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         let isNewConversation = detailConversationID != id
         detailConversationID = id
-        detail.navigationItem.title = conversation.title
+        setDetailTitle(conversation.title)
         messages.showConversation(id)
         if isNewConversation {
             detailNavigation?.popToRootViewController(animated: conversationIsSelected && sidebarTransition == nil)
@@ -627,7 +634,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         dismissConversation()
         if let id, let conversation = messageSession.conversation(withID: id) {
             list.selectConversation(id)
-            detail.navigationItem.title = conversation.title
+            setDetailTitle(conversation.title)
             showConversation(id)
             messages.restoreScrollPosition(scrollPosition)
             navigationItem.setRightBarButton(detailSizeButton, animated: false)
@@ -646,10 +653,25 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private func hideDetail() {
         detailNavigation?.popToRootViewController(animated: false)
         detailConversationID = nil
-        detail.navigationItem.title = nil
+        setDetailTitle(nil)
         messages.showConversation(nil)
         separator.isHidden = true
         updateColumnGeometry()
+    }
+
+    /// Shows the contact beside the conversation, as Messages does with its inspector column.
+    private func showContact(named name: String) {
+        let contact = ContactDetailViewController(name: name) { [weak self] in
+            self?.hideContact()
+        }
+        split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
+        split.show(.inspector)
+        showsContact = true
+    }
+
+    private func hideContact() {
+        showsContact = false
+        split.hide(.inspector)
     }
 
     private func openMeetingPlace() {
@@ -711,8 +733,9 @@ extension ChatSplitViewController {
             self?.listColumn.navigationController.flatMap { label(in: $0.navigationBar, text: "Conversations") }
         }
         probe.track("title.detail") { [weak self] in
-            guard let self, let title = detailTitle, let bar = detailNavigation?.navigationBar else { return nil }
-            return label(in: bar, text: title)
+            // The title is the glass capsule, so track its leading edge rather than the name inside it.
+            guard let self, detailTitle != nil else { return nil }
+            return detail.navigationItem.titleView as? ConversationTitleButton
         }
         probe.track("detail") { [weak self] in self?.messages.view }
         probe.track("composer") { [weak self] in self?.messages.composer }

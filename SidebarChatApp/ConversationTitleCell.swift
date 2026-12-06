@@ -13,10 +13,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private let titleLabel = UILabel()
     private let previewLabel = UILabel()
     private lazy var textStack = UIStackView(arrangedSubviews: [titleLabel, previewLabel])
-    private let avatar = UIView()
-    private let avatarIcon = UIImageView(image: UIImage(
-        systemName: "person.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 23)
-    ))
+    private let avatar = ConversationAvatarView(diameter: ConversationTitleCell.avatarSize)
     private let selectionBackground = UIView()
     private var fullWidthTrailingInset: CGFloat?
     private lazy var textTrailing = textStack.trailingAnchor.constraint(
@@ -56,13 +53,6 @@ final class ConversationTitleCell: UICollectionViewListCell {
         textStack.spacing = 2
         textStack.translatesAutoresizingMaskIntoConstraints = false
         avatar.translatesAutoresizingMaskIntoConstraints = false
-        avatar.backgroundColor = UIColor(red: 0.15, green: 0.39, blue: 0.43, alpha: 1)
-        avatar.layer.cornerRadius = Self.avatarSize / 2
-        avatar.isUserInteractionEnabled = false
-        avatar.accessibilityElementsHidden = true
-        avatarIcon.translatesAutoresizingMaskIntoConstraints = false
-        avatarIcon.tintColor = .white
-        avatar.addSubview(avatarIcon)
         contentView.addSubview(avatar)
         contentView.addSubview(textStack)
         NSLayoutConstraint.activate([
@@ -74,8 +64,6 @@ final class ConversationTitleCell: UICollectionViewListCell {
             avatar.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Self.verticalPadding),
             avatar.widthAnchor.constraint(equalToConstant: Self.avatarSize),
             avatar.heightAnchor.constraint(equalTo: avatar.widthAnchor),
-            avatarIcon.centerXAnchor.constraint(equalTo: avatar.centerXAnchor),
-            avatarIcon.centerYAnchor.constraint(equalTo: avatar.centerYAnchor),
             textStack.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: 12),
             textTrailing,
             textStack.topAnchor.constraint(equalTo: avatar.topAnchor),

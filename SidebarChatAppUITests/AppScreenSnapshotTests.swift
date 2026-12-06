@@ -50,6 +50,13 @@ final class AppScreenSnapshotTests: SnapshotUITestCase {
         assertScreen(named: "meeting-place")
     }
 
+    func testPortraitContact() throws {
+        try requirePortrait()
+        openConversation("Taylor Reed")
+        openContact("Taylor Reed")
+        assertScreen(named: "contact")
+    }
+
     // MARK: - Landscape, sidebar
 
     func testLandscapeHome() throws {
@@ -110,6 +117,13 @@ final class AppScreenSnapshotTests: SnapshotUITestCase {
         assertScreen(named: "meeting-place")
     }
 
+    func testLandscapeContact() throws {
+        try requireLandscape()
+        openConversation("Taylor Reed")
+        openContact("Taylor Reed")
+        assertScreen(named: "contact")
+    }
+
     // MARK: - Steps
 
     private func requirePortrait() throws {
@@ -131,6 +145,12 @@ final class AppScreenSnapshotTests: SnapshotUITestCase {
         }
         tap(button)
         XCTAssertTrue(app.navigationBars["Meeting Place"].waitForExistence(timeout: timeout), "Open Meeting Place")
+    }
+
+    /// Opens the contact from the conversation title capsule.
+    private func openContact(_ name: String) {
+        tap(app.navigationBars.buttons[name])
+        XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: timeout), "Open \(name)'s contact")
     }
 
     /// Waits for transitions and scroll indicators to settle, then compares the whole screen.

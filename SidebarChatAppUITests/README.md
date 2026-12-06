@@ -11,8 +11,8 @@ changes anywhere in the app. Each test needs one layout and skips in the other.
 
 | Layout | Screens |
 | --- | --- |
-| Portrait, bottom tabs | Home, Home detail (Item 3), Chat list, Chat selection mode with two rows checked, conversation (Taylor Reed), Meeting Place |
-| Landscape, sidebar | Home, Home detail, Chat list beside the sidebar, conversation in split view, expanded conversation, tiled sidebar opened from a conversation, selection mode with two rows checked, Meeting Place in the detail |
+| Portrait, bottom tabs | Home, Home detail (Item 3), Chat list, Chat selection mode with two rows checked, conversation (Taylor Reed), contact sheet, Meeting Place |
+| Landscape, sidebar | Home, Home detail, Chat list beside the sidebar, conversation in split view, expanded conversation, tiled sidebar opened from a conversation, selection mode with two rows checked, contact in the inspector column, Meeting Place in the detail |
 
 `ContextMenuUITests` covers the long-press menus:
 
