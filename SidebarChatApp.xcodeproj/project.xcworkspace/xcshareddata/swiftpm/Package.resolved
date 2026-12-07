@@ -141,8 +141,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zunda-pixel/UIKitCorePrivate",
       "state" : {
-        "revision" : "30610deab6c7eaf13a73b389467004442a721c6b",
-        "version" : "0.0.20"
+        "revision" : "74218efcad888c0f23c89c1931c0318b70c7d4e4",
+        "version" : "0.0.21"
       }
     }
   ],

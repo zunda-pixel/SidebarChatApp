@@ -3,6 +3,7 @@ import UIKit
 import UIKitCorePrivate
 
 final class ChatSplitViewController: UIViewController, UINavigationControllerDelegate {
+    private let searchBarAligner = SearchBarAligner()
     private let split = UISplitViewController(style: .doubleColumn)
     private let listColumn = UIViewController()
     private var detailConversationID: Conversation.ID?
@@ -244,6 +245,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         titleAligner.stop()
+        searchBarAligner.stop()
         transitionControl.removeFromSuperview()
         edgeScrollIndicator.detach()
     }
@@ -269,6 +271,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     func sidebarVisibilityWillChange(
         _ sidebar: UITabBarController.Sidebar, animator: any UITabBarController.Sidebar.Animating
     ) {
+        searchBarAligner.list = list.view
+        searchBarAligner.start()
         let transition = UUID()
         sidebarTransition = transition
         let interval = AppInstrumentation.shared.begin(
@@ -295,6 +299,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 }
             }
             view.layoutIfNeeded()
+            searchBarAligner.tick()
             detailNavigation?.layoutTitle()
         }
         animator.addCompletion { [weak self] in
@@ -309,7 +314,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             if !conversationIsSelected {
                 hideDetail()
             }
+            view.layoutIfNeeded()
             titleAligner.stop()
+            searchBarAligner.finish()
             updateNavigationTitles()
             updateScrollIndicator()
         }
@@ -376,7 +383,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func setDetailTitle(_ title: String?) {
         if showsContact, detail.navigationItem.title != title {
-            hideContact(returningToList: false)
+            hideContact()
         }
         detail.navigationItem.setConversationTitle(title) { [weak self] name in
             // Let a contact slide finish before reversing it.
@@ -504,6 +511,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 separator.alpha = 1
             }
             // Lay out the native title while the already-sized detail column is still offscreen.
+            searchBarAligner.tick()
             detailNavigation?.layoutTitle()
             messages.prepareForPresentation()
             startTitleAlignment()
@@ -572,7 +580,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         alignSeparator()
     }
 
-    private func toggleDetailSize(completion: (() -> Void)? = nil) {
+    private func toggleDetailSize() {
         guard conversationIsSelected else { return }
         titleAligner.stop()
         let expanded = !detailIsExpanded
@@ -580,6 +588,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             setDetailExpanded(expanded)
             return
         }
+        searchBarAligner.list = list.view
+        searchBarAligner.start()
         messages.beginBubbleResize()
         let transition = UUID()
         detailSizeTransition = transition
@@ -601,10 +611,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             updateColumnGeometry()
             updateNavigationTitles()
             updateScrollIndicator()
+            searchBarAligner.finish()
             if finished && conversationIsSelected {
                 separator.isHidden = expanded
             }
-            completion?()
         }
     }
 
@@ -708,24 +718,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     /// Shows the contact beside the conversation, as Messages does with its inspector column.
-    private func showContact(named name: String, restoringExpansion: Bool? = nil) {
-        if !detailIsExpanded, hingePosition == nil {
-            // UIKit hides the primary column when showing its inspector. Move the live list and
-            // its toolbar out together before handing the offscreen column back to UIKit.
-            toggleDetailSize { [weak self] in
-                guard self?.detail.navigationItem.title == name else { return }
-                self?.showContact(named: name, restoringExpansion: false)
-            }
-            return
-        }
+    private func showContact(named name: String) {
         let contact = ContactDetailViewController(name: name) { [weak self] in
             self?.hideContact()
         }
         showsContact = true
         navigationItem.setRightBarButton(nil, animated: false)
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
+        searchBarAligner.list = list.view
+        searchBarAligner.start(contact: true)
         split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
-        contactEndedExpansion = restoringExpansion ?? detailIsExpanded
+        contactEndedExpansion = detailIsExpanded
         guard detailIsExpanded, hingePosition == nil else {
             setDetailExpanded(false)
             split.show(.inspector)
@@ -777,7 +780,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// so the conversation narrows or widens as the contact enters or leaves.
     private func animateContactInspector(
         _ transition: UUID, offset: CGFloat, toolbarMargin: Bool, paneWidth: CGFloat,
-        completion: (() -> Void)? = nil, onFinished: (() -> Void)? = nil
+        completion: (() -> Void)? = nil
     ) {
         UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
             self.contactInspectorOffset = offset
@@ -794,15 +797,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             updateColumnGeometry()
             updateNavigationTitles()
             updateScrollIndicator()
-            onFinished?()
         }
     }
 
-    private func hideContact(returningToList: Bool = true) {
+    private func hideContact() {
+        searchBarAligner.start(contact: true)
         showsContact = false
         let restoresExpansion = contactEndedExpansion && conversationIsSelected
         contactEndedExpansion = false
-        if hingePosition == nil, conversationIsSelected, split.isShowing(.inspector), returningToList || restoresExpansion {
+        if restoresExpansion && hingePosition == nil {
             // The reverse: push the split's trailing edge out until the inspector is off screen so the contact
             // slides away while the conversation widens, then return to the expanded layout, which
             // looks identical, without animating it.
@@ -828,8 +831,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                     self.separator.isHidden = true
                     self.view.layoutIfNeeded()
                 }
-            } onFinished: {
-                if !restoresExpansion { self.toggleDetailSize() }
             }
         } else {
             split.hide(.inspector)

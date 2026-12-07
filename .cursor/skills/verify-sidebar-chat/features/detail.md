@@ -360,8 +360,8 @@ at its final position, or jump at the end. Capture the original recording, a fra
 before each tap, intermediate frames showing the search capsule and selected row,
 and settled frames. Also open the contact from expanded detail and close it:
 the list and search must remain offscreen until Show Conversations is tapped.
-From split detail, the list and search leave together before the contact enters;
-on Close, the contact leaves before the list and search return together.
+From split detail, the list and search must move while the contact enters or leaves,
+within the same animation. Reject an opening or closing that runs in two stages.
 
 Start at the unselected Chat list on the unfolded Duo inner display in landscape-left, with the
 tiled sidebar hidden, at the default text size. Run:
@@ -414,3 +414,21 @@ vertically centered with the Conversations title and the sidebar button. The con
 match the Messages layout: large avatar, bold name, three round glass buttons and inset grouped
 rows, with no Info / Backgrounds / Photos / Links picker. The simulator checks compare the
 vertical centers of the list title and the capsule, because the capsule is taller than a text title.
+
+For a recording of Jamie Chen opening and closing the contact from split detail, run
+`python3 tests/verify_contact_list_video.py /tmp/contact-list.mp4`. It checks that the
+selected row moves through intermediate positions in both directions while the contact
+moves at the same time. A recording with two separate stages must fail this check.
+Review the search bar in that same recording; its glass and field must travel with the list.
+
+### Search position while deselecting
+
+On the unfolded Duo in landscape-left, with the sidebar hidden, select Jamie Chen.
+Record `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --quality 100 --output /tmp/search-deselect.mp4`.
+Tap the selected row at `130,205` with `sim-use tap`, wait for the tiled sidebar to
+settle, and stop recording. Repeat with the sidebar button at `44,48`, and with
+Slow Animations enabled. Review consecutive frames of the search field and list
+rows: both translate smoothly; the field may resize and recenter continuously as
+the list widens, but must not jump at the start or completion. Capture the raw
+recording and the last pre-tap frame, intermediate frames and final frame.
+Restore the original Slow Animations setting after capturing the evidence.

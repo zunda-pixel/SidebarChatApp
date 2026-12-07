@@ -1,0 +1,77 @@
+import UIKit
+import UIKitCorePrivate
+
+/// UIKit can replace and reposition its floating search independently of the moving list.
+/// Correct the whole rendering host after layout so its field and glass follow the live pane.
+@MainActor
+final class SearchBarAligner: NSObject {
+    var list: UIView?
+    private var link: UIUpdateLink?
+    private weak var host: UIView?
+    private var automaticFinish = false
+    private var started: CFTimeInterval = 0
+    private var finishing = false
+    private var settledFrames = 0
+    private var previousTarget: CGFloat?
+    func start(contact: Bool = false) {
+        automaticFinish = contact
+        started = CACurrentMediaTime()
+        finishing = false
+        settledFrames = 0
+        previousTarget = nil
+        guard link == nil else { return }
+        guard let list else { return }
+        let link = UIUpdateLink(view: list)
+        link.addAction(to: .afterCATransactionCommit) { [weak self] _, _ in self?.tick() }
+        self.link = link
+        link.requiresContinuousUpdates = true
+        link.isEnabled = true
+    }
+    func finish() { finishing = true }
+    func stop() {
+        link?.isEnabled = false
+        link = nil
+        host?.layer.transform = CATransform3DIdentity
+        host = nil
+    }
+    func tick() {
+        guard link != nil else { return }
+        guard let list, let window = list.window else {
+            if automaticFinish { stop() }
+            return
+        }
+        let layer = list.layer.presentation() ?? list.layer
+        let root = window.layer.presentation() ?? window.layer
+        let left = layer.convert(layer.bounds.origin, to: root).x
+        let right = layer.convert(CGPoint(x: layer.bounds.maxX, y: 0), to: root).x
+        if automaticFinish, CACurrentMediaTime() - started > 0.3 {
+            let settled = list.convert(list.bounds, to: window)
+            finishing = abs(left - settled.minX) < 0.5 && abs(right - settled.maxX) < 0.5
+        }
+        guard let glass = floatingSearchControl(in: window),
+              let hosting = floatingBarRenderingHost(containing: glass) else {
+            if finishing { stop() }
+            return
+        }
+        if host !== hosting { host = hosting }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let width = min(440, right - left - 40)
+        let target = (left + right - width) / 2
+        let local = glass.layer.convert(CGPoint.zero, to: hosting.layer)
+        let renderedHost = hosting.layer.presentation() ?? hosting.layer
+        let actual = renderedHost.convert(local, to: root).x
+        let previousOffset = hosting.layer.presentation()?.transform.m41 ?? hosting.layer.transform.m41
+        let offset = previousOffset + target - actual
+        if abs(hosting.layer.transform.m41 - offset) > 0.1 {
+            hosting.layer.transform = CATransform3DMakeTranslation(offset, 0, 0)
+        }
+        settledFrames = previousTarget.map { abs($0 - target) < 0.1 } == true ? settledFrames + 1 : 0
+        previousTarget = target
+        if finishing && settledFrames >= 6 && abs(offset) < 0.5 {
+            stop()
+        }
+        CATransaction.commit()
+        CATransaction.flush()
+    }
+}
