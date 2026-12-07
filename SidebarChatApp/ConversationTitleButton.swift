@@ -3,7 +3,7 @@ import UIKit
 /// The conversation's navigation title, shown as Messages does: a Liquid Glass capsule with the
 /// contact's picture, name and a disclosure chevron that opens the contact details.
 final class ConversationTitleButton: UIButton {
-    static let avatarDiameter: CGFloat = 30
+    static let avatarDiameter: CGFloat = 36
     private let avatar = ConversationAvatarView(diameter: ConversationTitleButton.avatarDiameter)
     private let nameLabel = UILabel()
     private let chevron = UIImageView()

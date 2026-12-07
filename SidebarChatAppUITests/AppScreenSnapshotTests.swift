@@ -81,6 +81,9 @@ final class AppScreenSnapshotTests: SnapshotUITestCase {
     func testLandscapeConversation() throws {
         try requireLandscape()
         openConversation("Taylor Reed")
+        // Select's native glass extends beyond its accessibility frame; its visible capsule is 48 pt.
+        XCTAssertEqual(app.buttons["Taylor Reed"].frame.height, 48,
+                       accuracy: 1, "Match the visible Select capsule without enlarging the inner padding")
         assertScreen(named: "conversation")
     }
 
