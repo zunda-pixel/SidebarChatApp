@@ -85,7 +85,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var detailSizeItem: UIBarButtonItem? { showsContact ? nil : detailSizeButton }
     private var pendingConversation: Conversation.ID?
     private var sidebarTransition: UUID?
-    private var separatorPosition: NSLayoutConstraint?
     private var allowsSidebarButtonOverride = false
     private var nativeSidebarAction: (item: UIBarButtonItem, action: UIAction?)?
     private lazy var openTiledSidebarAction = UIAction { [weak self] _ in
@@ -182,11 +181,14 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         separator.isUserInteractionEnabled = false
         separator.isHidden = true
         separator.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(separator)
+        // UIKit reparents this column while presenting its inspector. Keep the divider
+        // inside the column, outside the scrolling list, so its constraints stay attached.
+        listColumn.view.addSubview(separator)
         NSLayoutConstraint.activate([
             separator.widthAnchor.constraint(equalToConstant: 1),
-            separator.topAnchor.constraint(equalTo: view.topAnchor),
-            separator.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            separator.trailingAnchor.constraint(equalTo: list.view.trailingAnchor),
+            separator.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
+            separator.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
     }
 
@@ -236,9 +238,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             transitionControl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             window.addSubview(transitionControl)
         }
-        // The split view installs the list after this view's first layout. Attach the divider
-        // now so the first open does not attach it inside the animation, away from the list edge.
-        alignSeparator()
         updateScrollIndicator()
     }
 
@@ -356,7 +355,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateHingePosition()
         updateNavigationTitles()
         updateColumnGeometry()
-        alignSeparator()
         updateScrollIndicator()
     }
 
@@ -476,16 +474,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
     }
 
-    private func alignSeparator() {
-        guard list.view.isDescendant(of: view),
-              separatorPosition?.isActive != true else { return }
-
-        let position = separator.centerXAnchor.constraint(equalTo: list.view.trailingAnchor)
-        position.isActive = true
-        separatorPosition = position
-        view.bringSubviewToFront(separator)
-    }
-
     private func selectConversation(_ id: Conversation.ID) {
         guard let conversation = messageSession.conversation(withID: id) else { return }
         if let sidebar = tabBarController?.sidebar,
@@ -573,7 +561,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             navigationItem.setRightBarButton(detailSizeItem, animated: false)
         }
         updateColumnGeometry()
-        alignSeparator()
     }
 
     private func toggleDetailSize() {
@@ -730,6 +717,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             setDetailExpanded(false)
             startTitleAlignment(followingPane: true)
             split.show(.inspector)
+            updateMessagesTrailingInset()
             return
         }
         // Swap the expansion's leading offset for a hidden list, then show the inspector past the
@@ -768,7 +756,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// Outgoing bubbles reach the vertical toolbar's safe area, which already separates them from
     /// the screen edge. Beside the contact, they keep the leading margin instead, as in Messages.
     private func updateMessagesTrailingInset() {
-        let contactBesideMessages = split.isShowing(.inspector)
+        // Native inspector layout can run before isShowing reflects its requested state.
+        // The manual expanded transition swaps columns itself and needs their actual state.
+        let inspectorShown = detailSizeTransition == nil ? showsContact : split.isShowing(.inspector)
+        let contactBesideMessages = inspectorShown
             && (detailNavigation?.additionalSafeAreaInsets.right ?? 0) == 0
         messages.setVerticalToolbarVisible(
             view.safeAreaInsets.right > 0 && tabBarController?.sidebar.isAvailable == true && !contactBesideMessages
@@ -835,6 +826,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         } else {
             startTitleAlignment(followingPane: true)
             split.hide(.inspector)
+            updateMessagesTrailingInset()
             if restoresExpansion {
                 setDetailExpanded(true)
             }

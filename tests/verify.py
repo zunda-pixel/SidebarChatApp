@@ -81,20 +81,25 @@ def screenshot_pixels(path):
 def verify_conversation_divider_screenshot(path):
     """Check the full-height divider on the unfolded landscape Duo, without contacts."""
     width, pixels = screenshot_pixels(path)
-    height = len(pixels) // width
     edge = round(width * 0.42)
+    verify_conversation_divider_pixels(width, pixels, edge, label=path)
+
+
+def verify_conversation_divider_pixels(width, pixels, edge, *, label="frame"):
+    height = len(pixels) // width
     coverage = []
     for x in range(edge - 2, edge + 3):
         visible = 0
         for y in range(8, height - 8):
             value = pixels[y * width + x]
-            left = value - pixels[y * width + x - 4]
-            right = value - pixels[y * width + x + 4]
+            # Leave room for the list's scrollbar beside the divider.
+            left = value - pixels[y * width + x - 10]
+            right = value - pixels[y * width + x + 10]
             if (left >= 8 and right >= 8) or (left <= -8 and right <= -8):
                 visible += 1
         coverage.append(visible / (height - 16))
     require(max(coverage) >= 0.95,
-            f"Expected a continuous conversation divider near {edge} pt: {path}")
+            f"Expected a continuous conversation divider near {edge} pt: {label}")
 
 
 # Messages draws the contact card on a blue-tinted charcoal in dark appearance, with rows one step lighter.
@@ -1675,6 +1680,31 @@ class Journey:
         require(all(abs(message[key] - restored_message[key]) <= 2 for key in message),
                 "Restore the message to its original position and size")
 
+    def verify_divider_after_contact(self):
+        """Start with Alex Morgan selected on the unfolded landscape-left Duo at default text size."""
+        scale = max(1, self.settle / 0.6)
+        phases = (
+            ("reselected", ((44, 48, 0.45), (430, 116, 1.6))),
+            ("restored", ((902, 148, 0.5), (902, 148, 1))),
+            ("contact-closed", ((495, 48, 0.8), (80, 48, 1))),
+        )
+        for repeat in range(3):
+            for name, taps in phases:
+                steps = []
+                for x, y, delay in taps:
+                    steps += ["--step", f"tap --x {x} --y {y}", "--step", f"sleep {delay * scale}"]
+                self.run("ios", "batch", *steps)
+                screenshot = self.output / f"divider-{repeat}-{name}.png"
+                self.run("screenshot", "--output", str(screenshot))
+                verify_conversation_divider_screenshot(screenshot)
+        self.run("swipe", "--from", "200,500", "--to", "200,200", "--duration", "1")
+        time.sleep(self.settle)
+        screenshot = self.output / "divider-scrolled.png"
+        self.run("screenshot", "--output", str(screenshot))
+        verify_conversation_divider_screenshot(screenshot)
+        self.run("swipe", "--from", "200,120", "--to", "200,640", "--duration", "2")
+        time.sleep(self.settle)
+
     def verify_contact_details(self):
         """Start from the landscape Chat list with no conversation open."""
         contact_buttons = ("Call", "FaceTime", "Mail")
@@ -1886,6 +1916,8 @@ def main():
     mode.add_argument("--checkmark-drag", action="store_true", help="Check one-finger selection across checkmarks")
     mode.add_argument("--contact-details", action="store_true",
                       help="Open the contact from the conversation title capsule in landscape and portrait")
+    mode.add_argument("--divider-after-contact", action="store_true",
+                      help="From selected Alex Morgan in landscape-left, repeat sidebar, resize and contact transitions")
     mode.add_argument("--detail-push", action="store_true", help="Verify a message action pushes only inside detail from chat 5")
     mode.add_argument("--rows-only", action="store_true", help="Only check the scrolled list")
     mode.add_argument("--scrolled-reselection", action="store_true",
@@ -1911,7 +1943,7 @@ def main():
         recording = None
         if args.record:
             recording = subprocess.Popen(journey.command(
-                "record-video", "--fps", "60", "--output", str(journey.output / "transitions.mp4")
+                "record-video", "--fps", "60", "--quality", "100", "--output", str(journey.output / "transitions.mp4")
             ))
         try:
             if args.chat_inputs:
@@ -1954,6 +1986,8 @@ def main():
                 journey.verify_checkmark_drag()
             elif args.contact_details:
                 journey.verify_contact_details()
+            elif args.divider_after_contact:
+                journey.verify_divider_after_contact()
             elif args.detail_push:
                 journey.verify_detail_push()
             elif args.rows_only:

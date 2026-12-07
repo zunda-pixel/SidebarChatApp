@@ -421,6 +421,35 @@ selected row moves through intermediate positions in both directions while the c
 moves at the same time. A recording with two separate stages must fail this check.
 Review the search bar in that same recording; its glass and field must travel with the list.
 
+### Divider after resizing and contacts
+
+On the unfolded Duo in landscape-left at default text size, choose Chat, open Alex Morgan,
+and let the split conversation settle with the sidebar hidden and the list at the top.
+Run:
+
+```sh
+python3 tests/verify.py --device "$SIM_USE_DEVICE" --divider-after-contact --record --output /tmp/divider-contact
+```
+
+The check repeats the reported sequence three times: open the tiled sidebar, select Alex Morgan,
+expand and restore the conversation, then open and close the contact by tapping its title.
+It checks a full-height divider in nine settled screenshots, including after each contact closes,
+then scrolls the list and checks a tenth screenshot before scrolling back to the top.
+Review `transitions.mp4` and consecutive frames through the contact transitions: the line must
+stay flush with the list edge as it leaves and returns, with no stray line at the window's leading
+edge. Keep the recording and screenshots. Repeat in dark appearance and with Slow Animations;
+use `--settle 6` for Slow Animations and restore the original settings afterwards.
+
+Before the fix, this sequence removed the divider's cross-hierarchy horizontal constraint while
+UIKit reparented the list. The line remained visible but moved to x=0, and the screenshot check
+failed after the contact closed. The divider and its constraints now belong to the list's
+non-scrolling column, so scrolling the list also leaves the full-height line stationary.
+
+`python3 -m unittest discover -s tests -p 'test_conversation_divider.py'` checks captured
+31-pixel-wide strips around the divider: the reproduced missing line must fail, while the
+visible line beside an active scrollbar must pass. The pixel check samples the background
+10 pt away from the line to avoid mistaking the nearby scrollbar for its background.
+
 ### Divider visibility
 
 On the unfolded Duo in landscape-left at default text size, launch the app, choose Chat
