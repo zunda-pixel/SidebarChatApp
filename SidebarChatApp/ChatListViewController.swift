@@ -107,7 +107,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     func didDismissSearchController(_ searchController: UISearchController) {
         let action = afterSearchDismissal
         afterSearchDismissal = nil
-        action?()
+        if let action {
+            action()
+        } else {
+            setSearchText(searchController.searchBar.text ?? "")
+        }
     }
 
     private func filterConversations() {

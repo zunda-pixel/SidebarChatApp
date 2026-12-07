@@ -900,6 +900,56 @@ class Journey:
 
         self.wait("landscape-search-last-row", last_search_row)
 
+    def verify_chat_search_dismissal(self):
+        """From an open landscape conversation, dismiss matching and empty-result searches."""
+        def unfiltered(entries):
+            field = self.conversation_search_field(entries)
+            require(field.get("value") in ("Search", "", None)
+                    and field.get("label") in ("Search", "Search Conversations"),
+                    "Dismissed search must show its empty placeholder")
+            for name in CONVERSATION_NAMES[:4]:
+                self.element(entries, name, "StaticText")
+            return field["frame"]
+
+        field = self.wait("search-dismissal-start", unfiltered)
+        for index, query in enumerate(("Alex", "No matching conversation")):
+            self.tap(field)
+            self.run("type", query)
+
+            def filtered(entries):
+                search = self.conversation_search_field(entries)
+                require(query in (search.get("value"), search.get("label")), "Show the active search query")
+                require(not any(item.get("label") == "Jamie Chen" for item in entries),
+                        "Apply the search before dismissing it")
+                if index == 0:
+                    self.element(entries, "Alex Morgan", "StaticText")
+                else:
+                    require(not any(item["role"] == "StaticText" and item.get("label") in CONVERSATION_NAMES
+                                    for item in entries), "The unmatched query must return no rows")
+
+            self.wait(f"search-dismissal-filtered-{index}", filtered)
+            self.tap(self.wait(f"search-dismissal-close-{index}",
+                               lambda entries: self.element(entries, "close", "Button")))
+            field = self.wait(f"search-dismissal-restored-{index}", unfiltered)
+            self.run("screenshot", "--output", str(self.output / f"search-dismissal-restored-{index}.png"))
+
+        self.tap(field)
+        self.run("type", "Jamie")
+        self.tap(self.wait("search-result-to-open", lambda entries: self.element(entries, "Jamie Chen", "StaticText")))
+
+        def opened_result(entries):
+            self.element(entries, "Jamie Chen", "Button")
+            field = self.conversation_search_field(entries)
+            require("Jamie" in (field.get("value"), field.get("label")),
+                    "Opening a search result must preserve its displayed query")
+            require(not any(item.get("label") == "Alex Morgan" for item in entries),
+                    "Opening a search result must preserve its filtered list")
+            return field["frame"]
+
+        self.tap(self.wait("search-result-query-preserved", opened_result))
+        self.tap(self.wait("search-result-close", lambda entries: self.element(entries, "close", "Button")))
+        self.wait("search-result-filter-cleared", unfiltered)
+
     def verify_chat_keyboard_focus(self):
         labels = ("Search Conversations", "Message")
         def fields(entries):
@@ -1893,6 +1943,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
     mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
+    mode.add_argument("--chat-search-dismissal", action="store_true", help="Check closing search clears matching and unmatched filters in landscape")
     mode.add_argument("--chat-rotation", action="store_true", help="Check for a blank Chat list after rotating during scrolling")
     mode.add_argument("--conversation-preview", action="store_true", help="Check the latest-message preview across layouts")
     mode.add_argument("--compact-row-margins", action="store_true", help="Check full-width row margins in both orientations and selection mode")
@@ -1950,6 +2001,8 @@ def main():
                 journey.verify_chat_inputs()
             elif args.chat_keyboard_focus:
                 journey.verify_chat_keyboard_focus()
+            elif args.chat_search_dismissal:
+                journey.verify_chat_search_dismissal()
             elif args.chat_rotation:
                 journey.verify_chat_rotation()
             elif args.conversation_preview:
