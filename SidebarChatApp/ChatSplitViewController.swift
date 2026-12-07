@@ -507,9 +507,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             detailNavigation?.popToRootViewController(animated: conversationIsSelected && sidebarTransition == nil)
         }
         if !conversationIsSelected {
-            if separator.isHidden {
-                separator.alpha = 1
-            }
             // Lay out the native title while the already-sized detail column is still offscreen.
             searchBarAligner.tick()
             detailNavigation?.layoutTitle()
@@ -572,7 +569,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         updateScrollIndicator()
         separator.isHidden = false
-        separator.alpha = 1
         if detailNavigation?.transitionCoordinator == nil {
             navigationItem.setRightBarButton(detailSizeItem, animated: false)
         }
@@ -673,7 +669,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detailSizeTransition = nil
         messages.finishBubbleResize()
         updateScrollIndicator()
-        separator.alpha = 0
         navigationItem.setRightBarButton(nil, animated: false)
         setDetailExpanded(false)
         updateColumnGeometry()
@@ -713,6 +708,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detailConversationID = nil
         setDetailTitle(nil)
         messages.showConversation(nil)
+        // Keep the divider opaque with the moving list edge until dismissal finishes,
+        // including when the sidebar reverses to open another conversation.
         separator.isHidden = true
         updateColumnGeometry()
     }

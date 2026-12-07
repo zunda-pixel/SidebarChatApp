@@ -169,7 +169,7 @@ python3 tests/verify_selection_video.py --interrupted --row 3 reversal.mp4
 
 Keep recording for two seconds after the batch. Use the final heading to determine the selected row and substitute its number in the check. The tiled sidebar must reverse before reaching its fully open width, and the full title must be visible as soon as it fits left of the clock. The check measures the continuous sidebar background from the window's leading edge, excluding the avatars in the moving list. Keep the complete recording and the timestamps of any clipped frames.
 
-During the reversal, the list and detail follow independent trajectories. The interrupted check follows the incoming message relative to its title and checks its full width and vertical position. The ordinary selection check still requires a steady title offset from the list edge. The interrupted check requires the settled divider and checks any detectable moving divider, but does not require a line while the divider fades out.
+During the reversal, the list and detail follow independent trajectories. The interrupted check follows the incoming message relative to its title and checks its full width and vertical position. The ordinary selection check still requires a steady title offset from the list edge. The interrupted video check requires the settled divider and checks any detectable moving divider. Also run the Animation Testing `divider-visible-reversing` check below: the moving divider must remain opaque.
 
 ### Reselection in a scrolled list
 
@@ -420,6 +420,33 @@ For a recording of Jamie Chen opening and closing the contact from split detail,
 selected row moves through intermediate positions in both directions while the contact
 moves at the same time. A recording with two separate stages must fail this check.
 Review the search bar in that same recording; its glass and field must travel with the list.
+
+### Divider visibility
+
+On the unfolded Duo in landscape-left at default text size, launch the app, choose Chat
+and open Alex Morgan. Record at 60 fps with `sim-use record-video --device "$SIM_USE_DEVICE"
+--fps 60 --quality 100 --output /tmp/divider-visibility.mp4`.
+Run `sim-use ios batch --device "$SIM_USE_DEVICE" --step "tap --x 150 --y 116"
+--step "sleep 0.12" --step "tap --x 430 --y 291" --step "sleep 2"` to reverse
+the opening tiled sidebar by choosing Sam Rivera. Verify the final title is Sam Rivera,
+then stop the recording with Ctrl-C.
+Also close and reopen a conversation after the sidebar has fully settled, and expand
+and restore the detail. Repeat with Slow Animations, waiting eight seconds for each
+settled state, then restore the original setting.
+
+Pass when the divider stays opaque and flush with the list's trailing edge while that
+edge is onscreen, including during reversal. It must reach the top and bottom, and
+leave with the pane rather than fade separately. Review consecutive frames and retain
+the recordings, moving frames and settled screenshots in both light and dark appearance.
+For each settled split screenshot without contacts, run
+`python3 tests/verify.py --conversation-divider-screenshots /tmp/divider-split.png`.
+The pixel check requires a continuous line and rejects the reported missing-divider image.
+
+Run `python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario reselect-during-close
+--record --output /tmp/divider-reversing` and repeat with `--scenario close-then-reopen`.
+The `divider-visible-reversing` and `divider-visible-reopening` checks require at least
+99% opacity throughout their measured transitions, and the settled reselection requires
+a visible divider. Use `--time-scale 10` when Slow Animations is enabled.
 
 ### Search position while deselecting
 

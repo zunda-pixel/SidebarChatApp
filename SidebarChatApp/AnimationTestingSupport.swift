@@ -378,11 +378,13 @@ enum AnimationScenario: String, CaseIterable {
             return CheckSuite(id: rawValue, checks: [
                 Check("closed-state", .finalState(FinalState(
                     at: Self.step(2, offset: -0.05), state: Self.closedState,
-                    elements: [ElementExpectation(id: "list", visible: true)], stableFor: 0.5
+                    elements: [ElementExpectation(id: "list", visible: true),
+                               ElementExpectation(id: "divider", visible: false)], stableFor: 0.5
                 ))),
                 Check("reopened-state", .finalState(FinalState(
                     at: .traceEnd, state: Self.openedState("Alex Morgan"),
-                    elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
+                    elements: [ElementExpectation(id: "title.detail", visible: true),
+                               ElementExpectation(id: "divider", visible: true)], stableFor: 0.8
                 ))),
                 Self.noVerticalJump("messages-no-vertical-jump-closing", closing, leadingGap: AnimationThresholds.sidebarLeadingSampleDelay),
                 Self.noVerticalJump("messages-no-vertical-jump-reopening", reopening, leadingGap: AnimationThresholds.sidebarLeadingSampleDelay),
@@ -391,6 +393,8 @@ enum AnimationScenario: String, CaseIterable {
                 Check("list-title-visible-reopening", .visibility(Visibility(elements: "title.list", window: reopening)
                     .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
                 Check("title-visible-reopening", .visibility(Visibility(elements: "title.detail", window: reopening)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("divider-visible-reopening", .visibility(Visibility(elements: "divider", window: reopening)
                     .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
                 Check("bubbles-no-overlap", .noOverlap(NoOverlap(
                     elements: "message.*", window: TimeWindow(from: reopening.start, to: .traceEnd)
@@ -412,8 +416,11 @@ enum AnimationScenario: String, CaseIterable {
             return CheckSuite(id: rawValue, checks: [
                 Check("reselected-state", .finalState(FinalState(
                     at: .traceEnd, state: Self.openedState("Jamie Chen"),
-                    elements: [ElementExpectation(id: "title.detail", visible: true)], stableFor: 0.8
+                    elements: [ElementExpectation(id: "title.detail", visible: true),
+                               ElementExpectation(id: "divider", visible: true)], stableFor: 0.8
                 ))),
+                Check("divider-visible-reversing", .visibility(Visibility(elements: "divider", window: reversing)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
                 Self.noVerticalJump("messages-no-vertical-jump", reversing, leadingGap: AnimationThresholds.sidebarLeadingSampleDelay),
                 Check("list-title-visible", .visibility(Visibility(
                     elements: "title.list", window: reversing

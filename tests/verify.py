@@ -78,6 +78,25 @@ def screenshot_pixels(path):
     return width, pixels
 
 
+def verify_conversation_divider_screenshot(path):
+    """Check the full-height divider on the unfolded landscape Duo, without contacts."""
+    width, pixels = screenshot_pixels(path)
+    height = len(pixels) // width
+    edge = round(width * 0.42)
+    coverage = []
+    for x in range(edge - 2, edge + 3):
+        visible = 0
+        for y in range(8, height - 8):
+            value = pixels[y * width + x]
+            left = value - pixels[y * width + x - 4]
+            right = value - pixels[y * width + x + 4]
+            if (left >= 8 and right >= 8) or (left <= -8 and right <= -8):
+                visible += 1
+        coverage.append(visible / (height - 16))
+    require(max(coverage) >= 0.95,
+            f"Expected a continuous conversation divider near {edge} pt: {path}")
+
+
 # Messages draws the contact card on a blue-tinted charcoal in dark appearance, with rows one step lighter.
 CONTACT_COLORS = {
     "dark": ((24, 28, 31), (51, 57, 64)),
@@ -1839,6 +1858,8 @@ def main():
     parser.add_argument("--bubble-toolbar-screenshots", nargs="+", type=Path, help="Check the light-mode gap beside the toolbar")
     parser.add_argument("--detail-rotation-video", type=Path, help="Check for blank frames in an open conversation rotation")
     parser.add_argument("--detail-soft-edge-video", type=Path, help="Check the light-mode detail title during scrolling")
+    parser.add_argument("--conversation-divider-screenshots", nargs="+", type=Path,
+                        help="Check the full-height divider in unfolded landscape split conversations")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--chat-inputs", action="store_true", help="Check search and local send from the portrait Chat list")
     mode.add_argument("--chat-keyboard-focus", action="store_true", help="Check keyboard tracking with a conversation open in landscape")
@@ -1872,6 +1893,8 @@ def main():
     parser.add_argument("--settle", type=float, default=0.6, help="Seconds to wait after each tap")
     args = parser.parse_args()
     source_rules(args.source_root)
+    for screenshot in args.conversation_divider_screenshots or []:
+        verify_conversation_divider_screenshot(screenshot)
     if args.soft_edge_screenshot:
         verify_soft_edge_screenshot(args.soft_edge_screenshot)
     if args.home_soft_edge_screenshot:
