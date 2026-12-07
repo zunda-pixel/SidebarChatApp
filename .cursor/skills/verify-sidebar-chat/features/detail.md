@@ -335,6 +335,25 @@ With bottom tabs, launch the app on Home in portrait. Run `python3 tests/verify.
 
 ## Conversation title and contact details
 
+### Search follows the conversation list
+
+On the unfolded Duo in landscape-left, close the sidebar and open Jamie Chen.
+Record with `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --quality 100 --output /tmp/search-follow.mp4`.
+Use `sim-use tap --device "$SIM_USE_DEVICE" --x 903 --y 148` to expand,
+wait for the animation to settle, then tap the same point to restore.
+Tap the title capsule at `495,48` to open the contact, wait for it to settle,
+then tap Close at `590,48`. Stop recording after the list returns.
+Repeat with Slow Animations enabled and restore the previous setting afterward.
+Review consecutive frames around all four taps. The search capsule must translate
+left with the conversation rows as the list leaves, and right with the rows as it
+returns, keeping its width and vertical position. It must not stay behind, fade in
+at its final position, or jump at the end. Capture the original recording, a frame
+before each tap, intermediate frames showing the search capsule and selected row,
+and settled frames. Also open the contact from expanded detail and close it:
+the list and search must remain offscreen until Show Conversations is tapped.
+From split detail, the list and search leave together before the contact enters;
+on Close, the contact leaves before the list and search return together.
+
 Start at the unselected Chat list on the unfolded Duo inner display in landscape-left, with the
 tiled sidebar hidden, at the default text size. Run:
 
