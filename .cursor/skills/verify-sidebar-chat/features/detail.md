@@ -550,3 +550,26 @@ Normal-speed simulator recordings can have large compression fringes even at qua
 100. Inspect the actual frame whenever a drift is reported, and do not infer an app
 animation defect from a fringe. This observation does not establish an independent
 title-position regression; no title implementation change was retained.
+
+A direct BGRA capture of split contact opening and closing kept the title gap within
+1 pt in all 21 captured frames (the 42-frame checker result repeats each source
+frame). Capture from selected Alex Morgan in landscape-left, light appearance:
+
+```sh
+sim-use stream-video --device "$SIM_USE_DEVICE" --format bgra --fps 30 --scale 0.5 > /tmp/contact-title.bgra
+```
+
+While it runs, use `sim-use ios batch` to tap (495, 48), wait 2 seconds, tap
+(80, 48), and wait 2 seconds. Stop the stream with SIGINT. On the open Duo this
+half-scale capture is 1003 × 1426 BGRA. Convert without temporal compression:
+
+```sh
+ffmpeg -f rawvideo -pixel_format bgra -video_size 1003x1426 -framerate 30 \
+  -i /tmp/contact-title.bgra -c:v ffv1 /tmp/contact-title-raw.mkv
+python3 tests/verify_contact_title_video.py /tmp/contact-title-raw.mkv --tolerance 1
+```
+
+Review the actual captured frames too. Raw output has no timestamps; the assigned
+30 fps is only for decoding, so this check measures relative position, not motion
+duration or smoothness. GIF recording internally transcodes H.264 and does not
+remove its existing fringes. The MJPEG mode cannot capture the Duo's inner display.
