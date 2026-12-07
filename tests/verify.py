@@ -1705,6 +1705,17 @@ class Journey:
                     "Keep messages visible beside the contact")
             require(min(frame["x"] for frame in messages) >= 0,
                     "Keep the conversation's leading edge on screen beside the contact")
+            # Messages leaves the same margin beside the contact as at the conversation's leading edge.
+            column = min((item["frame"] for item in entries if item["role"] == "Group"
+                          and item["frame"]["x"] <= call["x"] < item["frame"]["x"] + item["frame"]["width"]),
+                         key=lambda frame: frame["width"])
+            sent = [item["frame"] for item in entries if item.get("value") == "Sent"]
+            received = [item["frame"] for item in entries if item.get("value") == "Received"]
+            trailing_gap = column["x"] - max(frame["x"] + frame["width"] for frame in sent)
+            leading_gap = min(frame["x"] for frame in received)
+            require(abs(trailing_gap - leading_gap) <= 2,
+                    f"Leave the leading margin between outgoing bubbles and the contact "
+                    f"({trailing_gap:g} pt beside the contact, {leading_gap:g} pt at the leading edge)")
             return close
 
         def inspector_closed(entries):

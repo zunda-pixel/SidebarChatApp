@@ -427,7 +427,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let listWidth = splitListWidth
         let toolbarInset = view.safeAreaInsets.right
         list.separatorsExtendToTrailingEdge = !conversationIsSelected
-        messages.setVerticalToolbarVisible(toolbarInset > 0 && tabBarController?.sidebar.isAvailable == true)
+        updateMessagesTrailingInset()
         let detailWidth = splitDetailWidth
         if detailSizeTransition == nil {
             messages.updatePaneWidth(detailIsExpanded ? expandedDetailWidth : detailWidth)
@@ -750,6 +750,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if detailNavigation?.additionalSafeAreaInsets.right != inset {
             detailNavigation?.additionalSafeAreaInsets.right = inset
         }
+        updateMessagesTrailingInset()
+    }
+
+    /// Outgoing bubbles reach the vertical toolbar's safe area, which already separates them from
+    /// the screen edge. Beside the contact, they keep the leading margin instead, as in Messages.
+    private func updateMessagesTrailingInset() {
+        let contactBesideMessages = split.isShowing(.inspector)
+            && (detailNavigation?.additionalSafeAreaInsets.right ?? 0) == 0
+        messages.setVerticalToolbarVisible(
+            view.safeAreaInsets.right > 0 && tabBarController?.sidebar.isAvailable == true && !contactBesideMessages
+        )
     }
 
     /// Slides the contact inspector, which stays at the split's trailing edge, by moving that edge,
