@@ -432,3 +432,33 @@ rows: both translate smoothly; the field may resize and recenter continuously as
 the list widens, but must not jump at the start or completion. Capture the raw
 recording and the last pre-tap frame, intermediate frames and final frame.
 Restore the original Slow Animations setting after capturing the evidence.
+
+### Title follows the conversation while opening contacts
+
+On the unfolded Duo in landscape-left, light appearance and default text size,
+select Jamie Chen with the sidebar hidden. Record at 60 fps and quality 100 with
+`sim-use record-video`. Tap the title capsule at `495,48`, wait two seconds, then
+tap the capsule at its new position `80,48` to close the contact. Wait two seconds
+before stopping. For the normal-speed run, start this recorder:
+
+```sh
+sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --quality 100 --output /tmp/contact-title.mp4
+```
+
+In another terminal, run:
+
+```sh
+sim-use ios batch --device "$SIM_USE_DEVICE" --step "tap --x 495 --y 48" --step "sleep 2" --step "tap --x 80 --y 48" --step "sleep 2"
+```
+
+Wait another three seconds after the batch returns, then stop the recorder with
+Ctrl-C. Repeat with Slow Animations, waiting eight seconds after each tap.
+Also repeat from expanded detail: tap Expand at `903,148` before recording, then
+tap the capsule at `80,48` for both opening and closing.
+
+Run `python3 tests/verify_contact_title_video.py /tmp/contact-title.mp4`. The title
+avatar must keep the same horizontal gap from the received bubbles throughout
+both slides. Review consecutive frames as well: the whole glass capsule, avatar
+and name must move together with the conversation, without disappearing, wobbling
+or drifting after the pane stops. Keep the original recordings and before, moving
+and settled frames. Restore Slow Animations afterward.

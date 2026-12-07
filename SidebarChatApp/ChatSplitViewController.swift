@@ -18,8 +18,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var detailNavigation: ChatDetailNavigationController?
     private lazy var titleAligner = DetailTitleAligner(
         geometry: { [weak self] in
-            guard let self, let bar = detailNavigation?.navigationBar, let window = view.window else { return nil }
-            return .init(navigationBar: bar, listColumn: listColumn.view, list: list.view, window: window)
+            guard let self, let navigation = detailNavigation, let window = view.window else { return nil }
+            return .init(navigationBar: navigation.navigationBar, listColumn: listColumn.view, list: list.view, pane: messages.view, window: window)
         },
         onSettle: { [weak self] in self?.updateScrollIndicator() }
     )
@@ -557,8 +557,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         AppInstrumentation.animators.adopt(animator, name: "transition.open")
     }
 
-    private func startTitleAlignment(outgoing: Bool = false) {
-        if titleAligner.start(outgoing: outgoing) {
+    private func startTitleAlignment(outgoing: Bool = false, followingPane: Bool = false) {
+        if titleAligner.start(outgoing: outgoing, followingPane: followingPane) {
             updateScrollIndicator()
         }
     }
@@ -731,6 +731,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         contactEndedExpansion = detailIsExpanded
         guard detailIsExpanded, hingePosition == nil else {
             setDetailExpanded(false)
+            startTitleAlignment(followingPane: true)
             split.show(.inspector)
             return
         }
@@ -753,6 +754,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             self.setContactToolbarMargin(true)
             self.view.layoutIfNeeded()
         }
+        startTitleAlignment(followingPane: true)
         animateContactInspector(transition, offset: 0, toolbarMargin: false, paneWidth: splitDetailWidth)
     }
 
@@ -821,6 +823,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 self.resizeContactInspector()
                 self.view.layoutIfNeeded()
             }
+            startTitleAlignment(followingPane: true)
             animateContactInspector(transition, offset: offscreen, toolbarMargin: true, paneWidth: expandedDetailWidth) {
                 UIView.animate(withDuration: 0) {
                     self.setContactToolbarMargin(false)
@@ -833,6 +836,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 }
             }
         } else {
+            startTitleAlignment(followingPane: true)
             split.hide(.inspector)
             if restoresExpansion {
                 setDetailExpanded(true)
