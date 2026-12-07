@@ -907,6 +907,9 @@ extension ChatSplitViewController {
             guard let self, detailTitle != nil else { return nil }
             return detail.navigationItem.titleView as? ConversationTitleButton
         }
+        probe.track("title.content") { [weak self] in
+            self?.detail.navigationItem.titleView?.subviews.first { $0 is UIStackView }
+        }
         probe.track("detail") { [weak self] in self?.messages.view }
         probe.track("composer") { [weak self] in self?.messages.composer }
         probe.track("select") { [weak self] in self?.list.selectBar }
@@ -926,6 +929,8 @@ extension ChatSplitViewController {
             "detailTitle": detail.navigationItem.title ?? "none",
             "detailExpanded": "\(detailIsExpanded)",
             "messages": "\(messages.messageCount)",
+            "contactShown": "\(showsContact)",
+            "titleAlignmentActive": "\(titleAligner.isActive)",
             "sidebar": tabBarController.map { $0.sidebar.isHidden ? "hidden" : "visible" } ?? "unavailable",
         ]
     }
@@ -936,6 +941,10 @@ extension ChatSplitViewController {
 
     func typeForTesting(_ text: String) {
         messages.composer.insertTextForTesting(text)
+    }
+
+    func toggleContactForTesting() {
+        (detail.navigationItem.titleView as? UIButton)?.sendActions(for: .primaryActionTriggered)
     }
 
     func toggleDetailSizeForTesting() {

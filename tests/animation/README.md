@@ -39,6 +39,7 @@ the detail pane, the composer, Select and every visible bubble.
 | `expand-restore-at-oldest` | Open, scroll to the oldest message at 1 s, expand at 1.5 s, restore at 3 s | The oldest message stays 39.7 pt below the title before, during and after the resize; the long third message, a middle row and a row above the composer move without a step; resizing text stays inside its bubble |
 | `expand-restore-in-history` | Open, scroll back so message 21 is just above the composer at 1 s, expand at 1.5 s, restore at 3 s | Message 21 stays 10 pt below the composer's top edge before, during and after the resize; resizing text stays inside its bubble |
 | `expand-reverse` | Open, expand at 1.5 s, restore 120 ms later | Restored state, no vertical jumps, messages inside the window, sizing count |
+| `contact-title`, `contact-title-expanded` | Open Alex Morgan, optionally expand, open the contact and close it with the same title action | Contact opens/closes, title alignment finishes, title stays 20 pt from the pane at y=24 with content 6 pt inside the capsule, within 0.15 pt through the slide’s end and native-host restoration |
 | `send-message` | Open, type a draft, send | One more message, bubbles rise without jumps, composer stays put, no overlap when settled, sizing count |
 
 ## Run
@@ -506,3 +507,36 @@ What the device recordings showed:
 - Rotation during the open: the host rotation arrives too late at normal speed.
 - The host runs macOS 27.2.1, below the package's macOS 27.3 minimum. The host tools built with a
   27.3 deployment target ran here, but this is not a supported configuration.
+
+### Contact-title host restoration
+
+`contact-title` invokes the live title button's primary action. It tracks the
+capsule and its content stack separately from the detail pane. Each required
+window starts 50 ms before the actual `title.hostRestore` interval and ends 800 ms
+after it. This captures the frame after reparenting and the native inset's remaining
+motion without conflating it with earlier native column construction.
+Contact requests are separated by two seconds, and
+the trace continues for two seconds after closing, providing the required quiet
+window after native springs and correction have finished. The final state also
+requires the alignment driver to have stopped, so keeping the title under permanent
+correction cannot pass. Keep the 50 ms sample-gap limit; a missing interval
+is inconclusive. Review a complete normal and Slow Animations recording separately
+for the beginning of the slide.
+
+```sh
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title --runs 20 --output /tmp/contact-title-normal
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title-expanded --runs 20 --output /tmp/contact-title-expanded-normal
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title --time-scale 10 --record --output /tmp/contact-title-slow
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title-expanded --time-scale 10 --record --output /tmp/contact-title-expanded-slow
+```
+
+The same position checks reject the captured pre-fix trace: its horizontal coordinate
+changes for one sample at each host restoration; top and internal content spacing
+remain constant. Under Slow Animations, the previous speed-only stopping rule
+also hands back while the native inset is still about 0.4 pt off target, causing a
+small oscillation after the pane has already stopped. Require the native host and
+the displayed title to agree within a quarter of a
+physical pixel before handing control back; a low per-frame speed alone is not
+settled under Slow Animations. Finish the restored host's layout inside the
+disabled-actions transaction and flush it before normal UIKit ownership resumes.
+No title frame, font, size or appearance is changed.

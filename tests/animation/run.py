@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.example.SidebarChatApp"
 SCENARIOS = ("open-conversation", "open-then-close", "switch-during-open", "rotate-during-open", "type-draft", "open-scrub-curved",
              "open-scrub", "open-reverse", "close-then-reopen", "reselect-during-close", "expand-restore", "expand-reverse", "expand-restore-at-oldest", "expand-restore-in-history",
-             "send-message")
+             "send-message", "contact-title", "contact-title-expanded")
 
 
 def default_cli():
@@ -107,7 +107,7 @@ def run_once(args, scenario, index, out):
     video = out / "recording.mp4"
     if args.record:
         recorder = subprocess.Popen(
-            ["sim-use", "record-video", "--device", args.device, "--fps", "60", "--output", str(video)],
+            ["sim-use", "record-video", "--device", args.device, "--fps", "60", "--quality", "100", "--output", str(video)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1.5)
     instruments = None

@@ -1,3 +1,4 @@
+import AnimationTesting
 import UIKit
 import UIKitCorePrivate
 
@@ -71,6 +72,10 @@ final class DetailTitleAligner: NSObject {
     }
 
     func stop() {
+        let restoration = titleParent.map { _ in AppInstrumentation.shared.begin("title.hostRestore") }
+        defer {
+            if let restoration { AppInstrumentation.shared.end(restoration) }
+        }
         contactLink?.isEnabled = false
         contactLink = nil
         contactAnimationTime = nil
@@ -88,11 +93,14 @@ final class DetailTitleAligner: NSObject {
                 control.translatesAutoresizingMaskIntoConstraints = titleTranslates
                 control.frame = titleFrame
                 NSLayoutConstraint.activate(titleConstraints)
+                // Settle the native host before committing the reparented control.
+                titleParent.layoutIfNeeded()
                 self.titleParent = nil
                 titleConstraints = []
             }
             control.layer.sublayerTransform = restingTransform
             CATransaction.commit()
+            CATransaction.flush()
         }
         control = nil
     }
@@ -157,7 +165,11 @@ final class DetailTitleAligner: NSObject {
             let finalPane = geometry.pane.convert(geometry.pane.bounds, to: geometry.window)
             let paneFinished = !followsPane || (abs(renderedPane.minX - finalPane.minX) < 0.5
                 && abs(renderedPane.width - finalPane.width) < 0.5)
-            let settled = paneFinished && abs(paneX - previous.paneX) < 0.25
+            // Slow native inset springs can move less than 0.25 pt per frame while
+            // still being visibly offset. Hand back only when both placements match.
+            let handoffTolerance = 0.25 / max(1, geometry.window.traitCollection.displayScale)
+            let nativeTitleAligned = !followsPane || abs(sampledTitleX - paneX - titleInset) <= handoffTolerance
+            let settled = paneFinished && nativeTitleAligned && abs(paneX - previous.paneX) < 0.25
                 && abs(sampledTitleX - previous.titleX) < 0.25
             let settledFrames = settled ? finishing.settledFrames + 1 : 0
             self.finishing = (finishing.since, settledFrames)

@@ -108,6 +108,8 @@ enum AnimationScenario: String, CaseIterable {
     case expandRestoreAtOldest = "expand-restore-at-oldest"
     case expandRestoreInHistory = "expand-restore-in-history"
     case sendMessage = "send-message"
+    case contactTitle = "contact-title"
+    case contactTitleExpanded = "contact-title-expanded"
 
     /// Later steps start once the open has settled.
     static let settled: TimeInterval = 1.5
@@ -135,6 +137,16 @@ enum AnimationScenario: String, CaseIterable {
             return driven(.scrub(fractions: fractions, hold: 0.3, scrubsLinearly: false))
         case .openReverse:
             return driven(.reverse(after: 0.12, resumeAfter: 0.08))
+        case .contactTitle, .contactTitleExpanded:
+            let expanded = self == .contactTitleExpanded
+            let setup: [ScenarioRunner.Step] = expanded
+                ? [open, .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() }]
+                : [open]
+            let opening = expanded ? 2 : 1
+            return setup + [
+                .init("open contact", at: Double(opening) * Self.settled) { chat.toggleContactForTesting() },
+                .init("close contact", at: Double(opening) * Self.settled + 2.0) { chat.toggleContactForTesting() },
+            ]
         case .openConversation:
             return [open]
         case .openThenClose:
@@ -207,6 +219,8 @@ enum AnimationScenario: String, CaseIterable {
         case .typeDraft: .after(2.5)
         case .closeThenReopen: .after(2 * Self.settled + 1.6)
         case .reselectDuringClose, .expandReverse, .sendMessage: .after(Self.settled + 1.8)
+        case .contactTitle, .contactTitleExpanded:
+            .after((self == .contactTitleExpanded ? 2 : 1) * Self.settled + 4.0)
         case .expandRestore, .expandRestoreAtOldest, .expandRestoreInHistory: .after(2 * Self.settled + 1.4)
         case .openScrub, .openScrubCurved, .openReverse:
             .quietAfter(event: "animator.completion", kind: .instant, quiet: 1.0, timeout: 6)
@@ -244,6 +258,41 @@ enum AnimationScenario: String, CaseIterable {
         let open = TimeWindow(from: .event("transition.open", .begin), to: .event("transition.open", .end))
         let settled = TimeWindow(from: .event("transition.open", .end, offset: 0.05), to: .traceEnd)
         switch self {
+        case .contactTitle, .contactTitleExpanded:
+            let expanded = self == .contactTitleExpanded
+            let opening = expanded ? 2 : 1
+            let closing = opening + 1
+            // Measure the real native-host handoff, independently of column-swap cost
+            // and animation speed. The frame after reparenting is part of each window.
+            let windows: [(String, TimeWindow)] = (0...1).map { occurrence in
+                (occurrence == 0 ? "opening" : "closing", TimeWindow(
+                    from: .event("title.hostRestore", .begin, occurrence: occurrence, offset: -0.05),
+                    to: .event("title.hostRestore", .end, occurrence: occurrence, offset: 0.8)
+                ))
+            }
+            let states = [
+                Check("contact-opened", .finalState(FinalState(
+                    at: Self.step(closing, offset: -0.05), state: ["contactShown": "true", "titleAlignmentActive": "false"], stableFor: 0.3
+                ))),
+                Check("contact-closed", .finalState(FinalState(
+                    at: .traceEnd, state: Self.openedState("Alex Morgan", expanded: expanded).merging(["contactShown": "false", "titleAlignmentActive": "false"]) { $1 },
+                    stableFor: 0.8
+                ))),
+            ]
+            return CheckSuite(id: rawValue, checks: states + windows.flatMap { phase, window in [
+                Check("title-leading-\(phase)", .relativePosition(RelativePosition(
+                    subject: "title.detail", .minX, reference: "detail", .minX,
+                    expected: .value(20), tolerance: 0.15, window: window
+                ))),
+                Check("title-top-\(phase)", .relativePosition(RelativePosition(
+                    subject: "title.detail", .minY, reference: "detail", .minY,
+                    expected: .value(24), tolerance: 0.15, window: window
+                ))),
+                Check("title-content-\(phase)", .relativePosition(RelativePosition(
+                    subject: "title.content", .minX, reference: "title.detail", .minX,
+                    expected: .value(6), tolerance: 0.15, window: window
+                ))),
+            ] })
         case .openConversation:
             return CheckSuite(id: rawValue, checks: [
                 Check("title-follows-pane", required: false, .relativePosition(RelativePosition(

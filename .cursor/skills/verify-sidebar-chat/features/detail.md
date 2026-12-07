@@ -548,8 +548,8 @@ its avatar spans y=30…65 throughout. The original edge detector reports 1 pt o
 that recording; the difference depends on the antialiased edge threshold.
 Normal-speed simulator recordings can have large compression fringes even at quality
 100. Inspect the actual frame whenever a drift is reported, and do not infer an app
-animation defect from a fringe. This observation does not establish an independent
-title-position regression; no title implementation change was retained.
+animation defect from a fringe. Image-only measurements cannot resolve the subpixel native-host handoff. Use the
+coordinate checks below for that regression.
 
 A direct BGRA capture of split contact opening and closing kept the title gap within
 1 pt in all 21 captured frames (the 42-frame checker result repeats each source
@@ -573,3 +573,14 @@ Review the actual captured frames too. Raw output has no timestamps; the assigne
 30 fps is only for decoding, so this check measures relative position, not motion
 duration or smoothness. GIF recording internally transcodes H.264 and does not
 remove its existing fringes. The MJPEG mode cannot capture the Duo's inner display.
+
+### Subpixel title settling
+
+Run the `contact-title` and `contact-title-expanded`
+[Animation Testing scenarios](../../../../tests/animation/README.md#contact-title-host-restoration).
+They compare the live capsule and its content with the pane at 0.15 pt tolerance
+and require the alignment driver to finish in both contact states. Capture normal
+and Slow Animations recordings and review consecutive frames around the driver's
+handoff to the native title host. The native host must match the displayed title
+within a quarter of a physical pixel before correction ends; low per-frame motion
+alone is insufficient under Slow Animations.
