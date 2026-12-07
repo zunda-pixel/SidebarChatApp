@@ -1,7 +1,7 @@
 import UIKit
 
 /// Contact details for a conversation, laid out like the Messages contact card: a large picture
-/// and name, call, video and mail buttons, a section picker and inset grouped settings.
+/// and name, call, video and mail buttons and inset grouped settings.
 final class ContactDetailViewController: UIViewController {
     /// The Messages contact card background: grouped in light appearance, a blue-tinted charcoal in dark.
     static let backgroundColor = UIColor { traits in
@@ -36,19 +36,6 @@ final class ContactDetailViewController: UIViewController {
         case autoTranslate = "Automatically Translate"
     }
 
-    enum Tab: Int, CaseIterable {
-        case info, backgrounds, photos, links
-
-        var title: String {
-            switch self {
-            case .info: "Info"
-            case .backgrounds: "Backgrounds"
-            case .photos: "Photos"
-            case .links: "Links"
-            }
-        }
-    }
-
     let name: String
     let phoneNumber: String
     let email: String
@@ -56,7 +43,6 @@ final class ContactDetailViewController: UIViewController {
     private var toggles: [Toggle: Bool] = [
         .hideAlerts: false, .readReceipts: true, .sharedWithYou: true, .focusStatus: true, .autoTranslate: false
     ]
-    private var selectedTab = Tab.info
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
@@ -104,16 +90,13 @@ final class ContactDetailViewController: UIViewController {
     }
 
     private func makeLayout() -> UICollectionViewLayout {
-        UICollectionViewCompositionalLayout { [weak self] index, environment in
+        UICollectionViewCompositionalLayout { index, environment in
             var configuration = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
             configuration.backgroundColor = .clear
             configuration.showsSeparators = Section(rawValue: index) == .options
             let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
             if Section(rawValue: index) == .header {
                 section.contentInsets.top = 0
-            }
-            if self?.selectedTab != .info, Section(rawValue: index) == .header {
-                section.contentInsets.bottom = 0
             }
             return section
         }
@@ -124,16 +107,11 @@ final class ContactDetailViewController: UIViewController {
             guard let self else { return }
             cell.configure(
                 name: name,
-                tab: selectedTab,
                 actions: [
                     ("phone.fill", "Call", URL(string: "tel:\(phoneNumber.filter { $0.isNumber || $0 == "+" })")),
                     ("video.fill", "FaceTime", URL(string: "facetime:\(email)")),
                     ("envelope.fill", "Mail", URL(string: "mailto:\(email)"))
-                ],
-                onTabChange: { [weak self] tab in
-                    self?.selectedTab = tab
-                    self?.applySnapshot()
-                }
+                ]
             )
         }
         let value = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
@@ -202,29 +180,24 @@ final class ContactDetailViewController: UIViewController {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
         snapshot.appendSections([.header])
         snapshot.appendItems([.header])
-        if selectedTab == .info {
-            snapshot.appendSections([.phone, .email, .options, .translation, .contacts])
-            snapshot.appendItems([.phone], toSection: .phone)
-            snapshot.appendItems([.email], toSection: .email)
-            snapshot.appendItems(
-                [.toggle(.hideAlerts), .toggle(.readReceipts), .toggle(.sharedWithYou), .toggle(.focusStatus)],
-                toSection: .options
-            )
-            snapshot.appendItems([.toggle(.autoTranslate)], toSection: .translation)
-            snapshot.appendItems([.showInContacts], toSection: .contacts)
-        }
+        snapshot.appendSections([.phone, .email, .options, .translation, .contacts])
+        snapshot.appendItems([.phone], toSection: .phone)
+        snapshot.appendItems([.email], toSection: .email)
+        snapshot.appendItems(
+            [.toggle(.hideAlerts), .toggle(.readReceipts), .toggle(.sharedWithYou), .toggle(.focusStatus)],
+            toSection: .options
+        )
+        snapshot.appendItems([.toggle(.autoTranslate)], toSection: .translation)
+        snapshot.appendItems([.showInContacts], toSection: .contacts)
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 }
 
-/// The contact picture, name, communication buttons and section picker.
+/// The contact picture, name and communication buttons.
 private final class ContactHeaderCell: UICollectionViewCell {
     private let avatar = ConversationAvatarView(diameter: 84)
     private let nameLabel = UILabel()
     private let actions = UIStackView()
-    private let tabs = UISegmentedControl(items: ContactDetailViewController.Tab.allCases.map(\.title))
-    private let emptyLabel = UILabel()
-    private var onTabChange: ((ContactDetailViewController.Tab) -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -236,25 +209,11 @@ private final class ContactHeaderCell: UICollectionViewCell {
         nameLabel.accessibilityTraits = .header
         actions.axis = .horizontal
         actions.spacing = 16
-        tabs.apportionsSegmentWidthsByContent = true
-        tabs.addAction(UIAction { [weak self] _ in
-            guard let self, let tab = ContactDetailViewController.Tab(rawValue: tabs.selectedSegmentIndex) else { return }
-            emptyLabel.text = tab == .info ? nil : "No \(tab.title)"
-            emptyLabel.isHidden = tab == .info
-            onTabChange?(tab)
-        }, for: .valueChanged)
-        emptyLabel.font = .preferredFont(forTextStyle: .body)
-        emptyLabel.adjustsFontForContentSizeCategory = true
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.textAlignment = .center
-        emptyLabel.isHidden = true
-        let stack = UIStackView(arrangedSubviews: [avatar, nameLabel, actions, tabs, emptyLabel])
+        let stack = UIStackView(arrangedSubviews: [avatar, nameLabel, actions])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 16
         stack.setCustomSpacing(8, after: avatar)
-        stack.setCustomSpacing(24, after: actions)
-        stack.setCustomSpacing(48, after: tabs)
         stack.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -273,15 +232,9 @@ private final class ContactHeaderCell: UICollectionViewCell {
 
     func configure(
         name: String,
-        tab: ContactDetailViewController.Tab,
-        actions items: [(symbol: String, label: String, url: URL?)],
-        onTabChange: @escaping (ContactDetailViewController.Tab) -> Void
+        actions items: [(symbol: String, label: String, url: URL?)]
     ) {
         nameLabel.text = name
-        tabs.selectedSegmentIndex = tab.rawValue
-        emptyLabel.isHidden = tab == .info
-        emptyLabel.text = tab == .info ? nil : "No \(tab.title)"
-        self.onTabChange = onTabChange
         actions.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for item in items {
             var configuration = UIButton.Configuration.glass()

@@ -1680,6 +1680,9 @@ class Journey:
                 self.element(entries, label, "CheckBox")
             require(any(item.get("label") == CHAT and item["role"] == "Heading" for item in entries),
                     "Show the contact name as the card heading")
+            require(not any(item.get("label") in ("Info", "Backgrounds", "Photos", "Links")
+                            or item["role"] in ("TabGroup", "SegmentedControl") for item in entries),
+                    "Show no Info, Backgrounds, Photos and Links picker in the contact details")
             if beside:
                 require(buttons[0]["x"] >= beside["x"] + beside["width"],
                         "Show the contact in a column beside the conversation")

@@ -383,6 +383,6 @@ Review `contact-title.png`, `contact-inspector.png`, `contact-inspector-expanded
 `contact-sheet.png` in light and dark
 appearance. The capsule should show the round avatar, the name and a small chevron on Liquid Glass,
 vertically centered with the Conversations title and the sidebar button. The contact card should
-match the Messages layout: large avatar, bold name, three round glass buttons, the Info /
-Backgrounds / Photos / Links picker and inset grouped rows. The simulator checks compare the
+match the Messages layout: large avatar, bold name, three round glass buttons and inset grouped
+rows, with no Info / Backgrounds / Photos / Links picker. The simulator checks compare the
 vertical centers of the list title and the capsule, because the capsule is taller than a text title.
