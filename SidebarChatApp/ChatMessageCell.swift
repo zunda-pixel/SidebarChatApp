@@ -114,6 +114,20 @@ final class ChatMessageCell: UICollectionViewCell {
         outgoingAlignment.constant = -inset
     }
 
+    func animateTrailingEdge(by delta: CGFloat, following resize: CABasicAnimation, in pane: CALayer) {
+        guard outgoingAlignment.isActive else { return }
+        let animation = resize.copy() as! CABasicAnimation
+        animation.delegate = nil
+        animation.keyPath = "position.x"
+        animation.fromValue = delta
+        animation.toValue = 0
+        animation.isAdditive = true
+        for layer in [bubble.layer, bubbleEdge.layer] {
+            animation.beginTime = layer.convertTime(resize.beginTime, from: pane)
+            layer.add(animation, forKey: "pane.trailing")
+        }
+    }
+
     func updateSizingFont(compatibleWith traits: UITraitCollection) {
         messageLabel.font = .preferredFont(forTextStyle: .body, compatibleWith: traits)
     }

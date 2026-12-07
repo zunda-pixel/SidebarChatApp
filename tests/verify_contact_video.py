@@ -118,7 +118,7 @@ def shows_contact(frame):
     ) >= 200
 
 
-def verify(path, tolerance, closing=False):
+def verify(path, tolerance, closing=False, split=False):
     samples = []
     positions = []
     edges = []
@@ -133,7 +133,8 @@ def verify(path, tolerance, closing=False):
                                  else "Start recording before the contact opens")
         elif change is None and shown != first:
             change = index
-        samples.append((title_avatar(frame), leading_edge(frame)))
+        if not split:
+            samples.append((title_avatar(frame), leading_edge(frame)))
         position = contact_position(frame)
         positions.append(position)
         edges.append(conversation_edge(frame, position - 60 if position else WIDTH))
@@ -146,7 +147,10 @@ def verify(path, tolerance, closing=False):
     if len(moving) < 4:
         raise ValueError(f"The contact must slide {'out' if closing else 'in'} through intermediate "
                          f"positions; found {len(moving)}")
-    check_conversation_edge(edges, positions, closing)
+    check_conversation_edge(edges, positions, closing, tolerance=2 if split else 6)
+    if split:
+        print(f"Split conversation moved steadily across {len(edges)} frames")
+        return
     for name, values in (("title avatar", [s[0] for s in samples]),
                          ("received bubbles", [s[1] for s in samples])):
         missing = [index for index, value in enumerate(values) if value is None]
@@ -167,8 +171,9 @@ def main():
     parser.add_argument("recording")
     parser.add_argument("--tolerance", type=int, default=2, help="Allowed leading-edge motion in points")
     parser.add_argument("--closing", action="store_true", help="Check closing the contact instead")
+    parser.add_argument("--split", action="store_true", help="Allow the leading edge to travel with the native split")
     args = parser.parse_args()
-    verify(args.recording, args.tolerance, args.closing)
+    verify(args.recording, args.tolerance, args.closing, args.split)
 
 
 if __name__ == "__main__":

@@ -518,3 +518,23 @@ both slides. Review consecutive frames as well: the whole glass capsule, avatar
 and name must move together with the conversation, without disappearing, wobbling
 or drifting after the pane stops. Keep the original recordings and before, moving
 and settled frames. Restore Slow Animations afterward.
+
+### Outgoing edge while closing the split contact
+
+On the unfolded Duo in landscape-left, light appearance, open Alex Morgan from the
+Chat list. Tap the title capsule to show the contact. Start a 60 fps, quality 100
+`sim-use record-video` recording, wait one second, tap the title capsule at (80, 48),
+wait three seconds and stop recording. Run:
+
+```sh
+python3 tests/verify_contact_video.py /tmp/contact-close.mp4 --closing --split
+```
+
+Repeat with Slow Animations, waiting eight seconds after each tap. The outgoing
+edge must move steadily right, without a leftward retreat greater than 2 pt, while
+the contact slides away. Review consecutive frames at the first moving frame;
+received bubbles and the composer must move with the pane. Keep both recordings.
+The reported recording before the fix retreats from x=526 to x=466 (60 pt).
+Also record opening and run the same check with `--split` without `--closing`.
+Run `verify_contact_title_video.py` separately to measure the title against incoming
+bubbles; a title failure is independent of the outgoing-edge result.

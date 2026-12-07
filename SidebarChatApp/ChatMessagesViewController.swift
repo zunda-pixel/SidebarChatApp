@@ -197,6 +197,19 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
+    var trailingEdge: CGFloat { collectionView.bounds.width - trailingBubbleInset }
+
+    /// Flow-layout cells adopt their final width immediately during a native inspector slide.
+    /// Keep their outgoing contents on the pane's animated trailing edge instead.
+    func animateTrailingEdge(from previous: CGFloat) {
+        collectionView.layoutIfNeeded()
+        guard let resize = view.layer.animation(forKey: "bounds.size") as? CABasicAnimation else { return }
+        let delta = previous - trailingEdge
+        for cell in visibleMessageCells {
+            cell.animateTrailingEdge(by: delta, following: resize, in: view.layer)
+        }
+    }
+
     private func bubbleWidthLimit(for paneWidth: CGFloat) -> CGFloat {
         floor(min(paneWidth * 0.80, paneWidth - 2 * Self.horizontalInset))
     }

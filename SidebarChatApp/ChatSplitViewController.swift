@@ -716,8 +716,11 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         guard detailIsExpanded, hingePosition == nil else {
             setDetailExpanded(false)
             startTitleAlignment(followingPane: true)
+            let previousTrailingEdge = messages.trailingEdge
             split.show(.inspector)
             updateMessagesTrailingInset()
+            view.layoutIfNeeded()
+            messages.animateTrailingEdge(from: previousTrailingEdge)
             return
         }
         // Swap the expansion's leading offset for a hidden list, then show the inspector past the
@@ -825,12 +828,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             }
         } else {
             startTitleAlignment(followingPane: true)
+            let previousTrailingEdge = messages.trailingEdge
             split.hide(.inspector)
             updateMessagesTrailingInset()
             if restoresExpansion {
                 setDetailExpanded(true)
             }
             updatePrimaryColumnVisibility()
+            view.layoutIfNeeded()
+            messages.animateTrailingEdge(from: previousTrailingEdge)
         }
         if conversationIsSelected, detailNavigation?.topViewController === detail {
             navigationItem.setRightBarButton(detailSizeItem, animated: false)
