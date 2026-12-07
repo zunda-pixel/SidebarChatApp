@@ -13,6 +13,11 @@ def is_title_avatar(color):
     return red < 150 and 70 < green < 190 and blue < 200 and green - red > 20 and blue - red > 20
 
 
+def is_bubble_core(color):
+    # H.264 can leave pale grey fringes at a moving bubble’s previous position.
+    return is_received_bubble(color) and max(color) <= 236
+
+
 def geometry(frame):
     avatar = [x for x in range(900)
               if sum(is_title_avatar(pixel(frame, x, y)) for y in range(36, 60, 2)) >= 6]
@@ -24,7 +29,7 @@ def geometry(frame):
         start = None
         for y in range(90, 540, 2):
             color = pixel(frame, x, y)
-            grey = is_received_bubble(color)
+            grey = is_bubble_core(color)
             if grey:
                 if start is None:
                     start = y
@@ -32,7 +37,7 @@ def geometry(frame):
                 if 12 <= y - start <= 80:
                     above = any(min(pixel(frame, x, yy)) >= 248 for yy in range(max(80, start - 12), start, 2))
                     below = any(min(pixel(frame, x, yy)) >= 248 for yy in range(y, min(550, y + 12), 2))
-                    interior = sum(is_received_bubble(pixel(frame, xx, start + 4))
+                    interior = sum(is_bubble_core(pixel(frame, xx, start + 4))
                                    for xx in range(x + 12, x + 92, 2))
                     if above and below and interior >= 32:
                         return avatar[0], x

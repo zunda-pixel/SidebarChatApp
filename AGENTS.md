@@ -78,4 +78,6 @@ For every user-reported regression, add or extend a check in the same change as 
 
 | While closing the split contact inspector, move the outgoing bubbles with the pane’s trailing edge, without an initial leftward jump. | [Split contact closing recording](.cursor/skills/verify-sidebar-chat/features/detail.md#outgoing-edge-while-closing-the-split-contact), `tests/verify_contact_video.py --closing --split`, normal and Slow Animations, with consecutive-frame review |
 
+| Measure contact-title alignment from the solid received-bubble background, excluding pale recording-compression fringes. Continue rejecting independent title movement. | `python3 -m unittest discover -s tests -p 'test_contact_title_video.py'`, captured normal-speed frame and a displaced-title rejection |
+
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.

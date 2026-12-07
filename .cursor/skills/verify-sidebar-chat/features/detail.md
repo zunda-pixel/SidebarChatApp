@@ -538,3 +538,15 @@ The reported recording before the fix retreats from x=526 to x=466 (60 pt).
 Also record opening and run the same check with `--split` without `--closing`.
 Run `verify_contact_title_video.py` separately to measure the title against incoming
 bubbles; a title failure is independent of the outgoing-edge result.
+
+For subtle title movement, compare the avatar with the solid received-bubble edge,
+not pale H.264 fringes left at a previous position. The captured compression fixture
+is checked by `python3 -m unittest discover -s tests -p 'test_contact_title_video.py'`.
+The supplied 21:04:43 screen recording, from 2.5 to 37.5 seconds, keeps the measured
+horizontal gap within 3 pt across 2,101 frames when measured from the solid core;
+its avatar spans y=30…65 throughout. The original edge detector reports 1 pt on
+that recording; the difference depends on the antialiased edge threshold.
+Normal-speed simulator recordings can have large compression fringes even at quality
+100. Inspect the actual frame whenever a drift is reported, and do not infer an app
+animation defect from a fringe. This observation does not establish an independent
+title-position regression; no title implementation change was retained.
