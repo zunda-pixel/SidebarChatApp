@@ -3,6 +3,19 @@ import UIKit
 /// Contact details for a conversation, laid out like the Messages contact card: a large picture
 /// and name, call, video and mail buttons, a section picker and inset grouped settings.
 final class ContactDetailViewController: UIViewController {
+    /// The Messages contact card background: grouped in light appearance, a blue-tinted charcoal in dark.
+    static let backgroundColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 24 / 255, green: 28 / 255, blue: 31 / 255, alpha: 1)
+            : .systemGroupedBackground
+    }
+    /// The Messages contact card row background, one step lighter than ``backgroundColor``.
+    static let rowBackgroundColor = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 51 / 255, green: 57 / 255, blue: 64 / 255, alpha: 1)
+            : .secondarySystemGroupedBackground
+    }
+
     enum Section: Int, CaseIterable {
         case header, phone, email, options, translation, contacts
     }
@@ -63,7 +76,7 @@ final class ContactDetailViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = Self.backgroundColor
         if let onClose {
             let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { _ in onClose() })
             close.accessibilityLabel = "Close"
@@ -82,6 +95,12 @@ final class ContactDetailViewController: UIViewController {
         ])
         configureDataSource()
         applySnapshot()
+    }
+
+    private static func rowBackground() -> UIBackgroundConfiguration {
+        var background = UIBackgroundConfiguration.listCell()
+        background.backgroundColor = rowBackgroundColor
+        return background
     }
 
     private func makeLayout() -> UICollectionViewLayout {
@@ -139,6 +158,7 @@ final class ContactDetailViewController: UIViewController {
                 symbol = "envelope.fill"
             }
             cell.contentConfiguration = content
+            cell.backgroundConfiguration = Self.rowBackground()
             let icon = UIImageView(image: UIImage(systemName: symbol))
             icon.tintColor = .tintColor
             cell.accessories = [.customView(configuration: .init(customView: icon, placement: .trailing()))]
@@ -148,6 +168,7 @@ final class ContactDetailViewController: UIViewController {
             var content = UIListContentConfiguration.cell()
             content.text = option.rawValue
             cell.contentConfiguration = content
+            cell.backgroundConfiguration = Self.rowBackground()
             let toggleSwitch = UISwitch()
             toggleSwitch.isOn = toggles[option] ?? false
             toggleSwitch.addAction(UIAction { [weak self, weak toggleSwitch] _ in
@@ -161,6 +182,7 @@ final class ContactDetailViewController: UIViewController {
             content.text = "Show in Contacts"
             content.textProperties.color = .tintColor
             cell.contentConfiguration = content
+            cell.backgroundConfiguration = Self.rowBackground()
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
             switch item {

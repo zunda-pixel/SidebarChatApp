@@ -78,6 +78,35 @@ def screenshot_pixels(path):
     return width, pixels
 
 
+# Messages draws the contact card on a blue-tinted charcoal in dark appearance, with rows one step lighter.
+CONTACT_COLORS = {
+    "dark": ((24, 28, 31), (51, 57, 64)),
+    "light": ((242, 242, 247), (255, 255, 255)),
+}
+
+
+def verify_contact_colors(screenshot, outline):
+    data = json.loads(Path(outline).read_text())["data"]
+    width, height = round(data["screen"]["width"]), round(data["screen"]["height"])
+    pixels = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", str(screenshot), "-vf", f"scale={width}:{height},format=rgb24",
+        "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+    ], timeout=15)
+    row = next(item["frame"] for item in data["entries"]
+               if item.get("label", "").startswith("mobile, "))
+    middle = round(row["y"] + row["height"] / 2)
+
+    def color(x, y):
+        index = (y * width + x) * 3
+        return tuple(pixels[index:index + 3])
+
+    background, cell = color(round(row["x"]) - 8, middle), color(round(row["x"]) + 6, middle)
+    require(any(all(abs(a - b) <= 4 for a, b in zip(background, expected[0]))
+                and all(abs(a - b) <= 4 for a, b in zip(cell, expected[1]))
+                for expected in CONTACT_COLORS.values()),
+            f"Match the Messages contact card colors in {screenshot.name}, got background {background} and row {cell}")
+
+
 def verify_chat_separator_screenshot(path, row, trailing_inset, leading_inset=102):
     width, pixels = screenshot_pixels(path)
     edge = round(row["x"] + row["width"])
@@ -1686,6 +1715,7 @@ class Journey:
         self.tap(title)
         close = self.wait("contact-inspector", inspector)
         self.run("screenshot", "--output", str(self.output / "contact-inspector.png"))
+        verify_contact_colors(self.output / "contact-inspector.png", self.output / "contact-inspector.json")
         self.tap(close)
         self.tap(self.wait("contact-inspector-closed", inspector_closed))
         self.wait("contact-inspector-again", inspector)
@@ -1712,6 +1742,7 @@ class Journey:
         self.tap(self.wait("contact-portrait-title", title_capsule))
         close = self.wait("contact-sheet", contact)
         self.run("screenshot", "--output", str(self.output / "contact-sheet.png"))
+        verify_contact_colors(self.output / "contact-sheet.png", self.output / "contact-sheet.json")
         self.tap(close)
         self.wait("contact-sheet-closed", lambda entries: (
             self.latest_message_above_composer(entries), contact_closed(entries)
