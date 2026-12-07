@@ -96,6 +96,12 @@ extension UINavigationItem {
             button.sizeToFit()
             return
         }
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        standardAppearance = appearance
+        scrollEdgeAppearance = appearance
+        compactAppearance = appearance
+        compactScrollEdgeAppearance = appearance
         let button = ConversationTitleButton(
             name: title,
             primaryAction: UIAction { [weak self] _ in

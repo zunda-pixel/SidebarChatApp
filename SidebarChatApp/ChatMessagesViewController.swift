@@ -82,8 +82,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// The pane's width on screen when the current resize began, and the width it is moving to.
     private var resizingPaneWidths: (start: CGFloat, end: CGFloat) = (0, 0)
     private var composerTrailingConstraint: NSLayoutConstraint?
-    private let titleFade = ChatTitleFadeView()
-    private lazy var titleFadeHeight = titleFade.heightAnchor.constraint(equalToConstant: 0)
     var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
     var onScroll: (() -> Void)?
@@ -376,7 +374,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let titleBottom = navigationController.map { host.convert($0.navigationBar.bounds, from: $0.navigationBar).maxY }
             ?? safeFrame.minY
         let titleInset = max(0, max(titleBottom, safeFrame.minY) - viewport.minY)
-        updateTitleFade(in: host, titleInset: titleInset)
         let composerFrame = host.convert(composer.bounds, from: composer)
         let composerOverlap = !composer.isHidden && viewport.intersects(composerFrame)
             ? viewport.maxY - composerFrame.minY : 0
@@ -394,21 +391,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let position = scrollPosition()
         collectionView.contentInset = insets
         applyScrollPosition(position)
-    }
-
-    private func updateTitleFade(in host: UIView, titleInset: CGFloat) {
-        // The native edge effect uses the collection's flipped coordinates.
-        if titleFade.superview == nil {
-            host.insertSubview(titleFade, aboveSubview: collectionView)
-            NSLayoutConstraint.activate([
-                titleFade.leadingAnchor.constraint(equalTo: collectionView.leadingAnchor),
-                titleFade.trailingAnchor.constraint(equalTo: collectionView.trailingAnchor),
-                titleFade.topAnchor.constraint(equalTo: collectionView.topAnchor),
-                titleFadeHeight
-            ])
-        }
-        titleFadeHeight.constant = titleInset + 12
-        titleFade.updateColor((parent?.view.backgroundColor ?? .systemBackground).resolvedColor(with: traitCollection))
     }
 
     func prepareForPresentation() {

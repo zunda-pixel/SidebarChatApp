@@ -18,9 +18,18 @@ Inspect intermediate frames. The three panes should slide together without a ver
 
 On the open iPhone Duo in landscape-left, close the sidebar, select the first conversation, and wait for both titles. Record at 60 fps with `sim-use record-video`, tap the right toolbar's expand button, wait until settled, then tap restore and stop the recording after both titles return. Check the frames in both directions. The detail title should move horizontally with the messages, and the list title should leave and enter with the list rows. The first message should slide horizontally at a constant height and return to its starting position. Run the `--chat-sidebar-titles` assertions to check the settled first-message frame. Capture the recording and the first timestamp of any title jump, disappearance, or mismatch.
 
-### Soft top edge behind the detail title
+### Transparent detail navigation bar
 
-On the inner iPhone Duo display in landscape-left, use light appearance and default text size. Close the sidebar, select Avery Brooks, and scroll toward the oldest message with a downward swipe from 680,170 to 680,565 in 0.2 s. Wait for scrolling to settle. Record with `sim-use record-video --fps 60 --scale 1`. In the detail pane, run `sim-use swipe --from 575,520 --to 575,112 --duration 2`. Review the recording while the outgoing blue bubble passes behind the title. Its background and text should remain visible through the soft effect, and the title should stay legible. Run `python3 tests/verify.py --detail-soft-edge-video detail-scroll.mp4` and keep the recording as evidence.
+Open Alex Morgan on the inner Duo in landscape-left, close the sidebar, and swipe
+from `680,170` to `680,565` to reach older messages. Record at 60 fps with
+`sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --quality 100 --output /tmp/detail-transparent.mp4`.
+Swipe from `680,520` to `680,112` over 2 seconds so bubbles pass under the title.
+Capture `sim-use screenshot --device "$SIM_USE_DEVICE" --output /tmp/detail-transparent.png`.
+Repeat after expanding at `903,148`, then in portrait, in light and dark appearance.
+Pass when bubble backgrounds and text keep their normal color behind the navigation
+bar, with no top gradient, blur or opaque bar background; retain the title capsule's
+glass. Review the recording and screenshots, including at least one blue bubble
+beside the capsule at title height. Home and the list retain their soft top effect.
 
 ### Search and local message entry
 
