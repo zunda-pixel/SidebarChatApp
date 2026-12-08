@@ -153,3 +153,23 @@ Use a dedicated open Duo in portrait. Run `python3 tests/ui_snapshots.py --devic
 From a fresh Home launch, run `python3 tests/verify_inner_layout.py --device "$SIM_USE_DEVICE" --output /tmp/sidebar-inner-layout`. Record with `sim-use record-video --fps 60` and review the recording. Open Alex's contact in portrait, rotate to both landscape orientations and back: keep the contact visible, using a sheet in portrait and the split inspector in landscape. Close it. Half-fold in portrait and landscape: portrait keeps the full-width push, while landscape splits the list and conversation around the hinge. Close the device: retain the conversation on the cover, where Back restores the list. Reopen in portrait: restore the full-width list and bottom tabs. Capture screenshots and accessibility outlines in each layout.
 
 Bottom-tab navigation procedures apply to the inner portrait display and compact cover. The inner landscape display uses the sidebar and split conversation.
+
+### Contact through inner-display rotation
+
+Use a dedicated open iPhone Duo simulator and launch SidebarChatApp on Home. Run:
+
+```sh
+python3 tests/verify_contact_rotation.py --device "$SIM_USE_DEVICE" --output /tmp/contact-rotation
+```
+
+The journey opens Alex Morgan's contact in landscape, records at 60 fps, and rotates through portrait, landscape-left, portrait, landscape-right, portrait and landscape-left. It requires the same contact's heading and controls after every turn and captures each settled screen. The video check follows the large contact avatar in every original recorded frame, independently of its position and orientation, without resampling the timestamps. The conversation's smaller avatars and outgoing bubbles do not satisfy the check. It rejects any intervening frames without the contact and writes `contact-continuity.json` beside the recording.
+
+Review `contact-rotation.mp4`, including consecutive frames around both directions of rotation. The contact must never disappear, turn into a blank sheet, or draw its avatar/name from empty frames. Verify the portrait sheet and landscape inspector retain their original layout and that Close still returns to the conversation. Repeat in dark appearance. The captured fixtures in `tests/test_contact_rotation_video.py` must continue to accept the visible/rotating contact, including recording color shifts, and reject the captured conversation-only frame with compressed blue bubbles.
+
+To inspect an independently captured recording:
+
+```sh
+python3 tests/verify_contact_rotation_video.py /path/to/contact-rotation.mp4 --output /tmp/contact-rotation-check
+```
+
+Start and end the recording with the contact already visible. Review reported failures in the actual frames before classifying them as app defects. The color/size check targets the default Alex Morgan contact on the Duo inner display; it does not verify an arbitrary theme, avatar or display size.

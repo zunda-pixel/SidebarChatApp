@@ -10,7 +10,6 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private lazy var compactListPane = ChatInputPane(content: compactList)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
     private var usesCompactStack = false
-    private var contactToRestore: String?
     private var contentLayoutUpdatePending = false
     private var rotation: UUID?
     private var hostingSidebarButtonPreference: Bool?
@@ -145,9 +144,21 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let contactName = (chat.isContactVisible || compactContactIsVisible)
             ? chat.messageSession.conversation(withID: conversation)?.title : nil
         return { [weak self] in
-            self?.contactToRestore = contactName
-            if !compact, compactContactIsVisible { self?.compactDetailPane.dismiss(animated: false) }
-            self?.applyContentLayout(compact, conversation: conversation, scrollPosition: position, destinationSize: size)
+            guard let self else { return }
+            if !compact, compactContactIsVisible { compactDetailPane.dismiss(animated: false) }
+            applyContentLayout(compact, conversation: conversation, scrollPosition: position, destinationSize: size)
+            // Install the destination contact before UIKit starts drawing the rotation.
+            // Restoring it in the completion leaves the incoming conversation uncovered.
+            if let name = contactName {
+                // Initial contact content must not inherit the rotation's animation from empty frames.
+                UIView.animate(withDuration: 0) {
+                    if compact {
+                        self.showCompactContact(named: name, animated: false)
+                    } else {
+                        self.chat.restoreContact(named: name)
+                    }
+                }
+            }
         }
     }
 
@@ -196,14 +207,6 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             compactMessages.showConversation(nil)
             chat.refreshRestoredDetailToolbar()
         }
-        if let name = contactToRestore {
-            contactToRestore = nil
-            if usesCompactStack {
-                showCompactContact(named: name, animated: false)
-            } else {
-                UIView.animate(withDuration: 0) { self.chat.restoreContact(named: name) }
-            }
-        }
     }
 
     private func prepareDestination(_ controller: UIViewController, size: CGSize?) {
@@ -232,6 +235,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let navigation = UINavigationController(rootViewController: contact)
         navigation.modalPresentationStyle = .pageSheet
         pane.present(navigation, animated: animated)
+        if !animated { navigation.view.layoutIfNeeded() }
     }
 
     private func openCompactConversation(_ id: Conversation.ID) {
