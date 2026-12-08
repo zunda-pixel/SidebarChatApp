@@ -125,6 +125,14 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let chats = messageSession.conversations
         let matches = query.isEmpty ? chats : chats.filter { $0.title.localizedStandardContains(query) }
         let ids = matches.map(\.id)
+        if !query.isEmpty, matches.isEmpty {
+            var empty = UIContentUnavailableConfiguration.search()
+            empty.text = "No Results"
+            empty.secondaryText = "Check the spelling or try a new search."
+            contentUnavailableConfiguration = empty
+        } else {
+            contentUnavailableConfiguration = nil
+        }
         guard dataSource.snapshot().itemIdentifiers != ids else { return false }
         var snapshot = NSDiffableDataSourceSnapshot<Int, Conversation.ID>()
         snapshot.appendSections([0])
