@@ -31,6 +31,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     init() {
         super.init(navigationBarClass: ChatNavigationBar.self, toolbarClass: nil)
+        barContainerBehavior = .local
         setViewControllers([chat], animated: false)
         delegate = self
         compactListPane.title = "Conversations"

@@ -62,6 +62,11 @@ final class ConversationTitleButton: UIButton {
         accessibilityTraits = [.button, .header]
         accessibilityHint = "Shows contact details"
         self.name = name
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (button: ConversationTitleButton, _) in
+            button.nameLabel.font = .preferredFont(forTextStyle: .headline, compatibleWith: button.traitCollection)
+            button.invalidateIntrinsicContentSize()
+            button.sizeToFit()
+        }
     }
 
     @available(*, unavailable)
@@ -92,6 +97,7 @@ extension UINavigationItem {
             return
         }
         if let button = titleView as? ConversationTitleButton {
+            guard button.name != title else { return }
             button.name = title
             button.sizeToFit()
             return

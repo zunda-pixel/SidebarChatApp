@@ -141,6 +141,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
         configureDetail()
         let secondary = ChatDetailNavigationController(rootViewController: detail)
+        secondary.barContainerBehavior = .local
         secondary.delegate = self
         detailNavigation = secondary
         split.setViewController(secondary, for: .secondary)
@@ -534,17 +535,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         let isNewConversation = detailConversationID != id
         detailConversationID = id
-        setDetailTitle(conversation.title)
-        messages.showConversation(id)
+        AppInstrumentation.shared.measure("selection.title") { setDetailTitle(conversation.title) }
+        AppInstrumentation.shared.measure("selection.messages") { messages.showConversation(id) }
         if isNewConversation {
             detailNavigation?.popToRootViewController(animated: conversationIsSelected && sidebarTransition == nil)
         }
         if !conversationIsSelected {
             // Lay out the native title while the already-sized detail column is still offscreen.
             searchBarAligner.tick()
-            detailNavigation?.layoutTitle()
-            messages.prepareForPresentation()
-            startTitleAlignment()
+            AppInstrumentation.shared.measure("selection.titleLayout") { detailNavigation?.layoutTitle() }
+            AppInstrumentation.shared.measure("selection.messageLayout") { messages.prepareForPresentation() }
+            startTitleAlignment(followingPane: sidebarTransition == nil && splitSidebar?.isHidden != false, handoff: .conversation)
         }
         if let sidebar = splitSidebar, sidebarTransition != nil || !sidebar.isHidden {
             pendingConversation = id
@@ -566,9 +567,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let animator = UIViewPropertyAnimator.runningPropertyAnimator(
             withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]
         ) {
-            self.showConversation(id)
-            self.view.layoutIfNeeded()
-            self.detailNavigation?.layoutTitle()
+            AppInstrumentation.shared.measure("open.columns") { self.showConversation(id) }
+            AppInstrumentation.shared.measure("open.layout") { self.view.layoutIfNeeded() }
+            AppInstrumentation.shared.measure("open.titleLayout") { self.detailNavigation?.layoutTitle() }
         }
         animator.addCompletion { [weak self] _ in
             AppInstrumentation.shared.end(interval)
@@ -587,8 +588,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         AppInstrumentation.animators.adopt(animator, name: "transition.open")
     }
 
-    private func startTitleAlignment(outgoing: Bool = false, followingPane: Bool = false) {
-        if titleAligner.start(outgoing: outgoing, followingPane: followingPane) {
+    private func startTitleAlignment(
+        outgoing: Bool = false, followingPane: Bool = false, handoff: DetailTitleAligner.Handoff = .contact
+    ) {
+        if titleAligner.start(outgoing: outgoing, followingPane: followingPane, handoff: handoff) {
             updateScrollIndicator()
         }
     }
@@ -598,14 +601,14 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         messages.showConversation(id)
         conversationIsSelected = true
         if sidebarTransition == nil {
-            tabBarController?.sidebar.preferredLayout = .overlap
+            AppInstrumentation.shared.measure("open.sidebarMode") { tabBarController?.sidebar.preferredLayout = .overlap }
         }
         updateScrollIndicator()
         separator.isHidden = false
         if detailNavigation?.transitionCoordinator == nil {
-            navigationItem.setRightBarButton(detailSizeItem, animated: false)
+            AppInstrumentation.shared.measure("open.toolbar") { navigationItem.setRightBarButton(detailSizeItem, animated: false) }
         }
-        updateColumnGeometry()
+        AppInstrumentation.shared.measure("open.geometry") { updateColumnGeometry() }
     }
 
     private func toggleDetailSize() {

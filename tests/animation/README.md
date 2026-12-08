@@ -2,7 +2,7 @@
 
 SidebarChatApp is the first app verified with
 [Animation Testing](https://github.com/zunda-pixel/swift-animation-testing). The app links the
-`AnimationTesting` library pinned to its published tag, 0.1.0. `run.py` drives the
+`AnimationTesting` library pinned to its published tag, 0.2.0. `run.py` drives the
 `animation-testing` command-line tool from a sibling checkout of the same tag
 (`../swift-animation-testing`). The app never
 uses UIKit private API for this; the probe reads public presentation layers and app-owned events.
@@ -45,7 +45,7 @@ the detail pane, the composer, Select and every visible bubble.
 ## Run
 
 ```sh
-git clone --branch 0.1.0 https://github.com/zunda-pixel/swift-animation-testing ../swift-animation-testing
+git clone --branch 0.2.0 https://github.com/zunda-pixel/swift-animation-testing ../swift-animation-testing
 swift build --package-path ../swift-animation-testing
 export SIM_USE_DEVICE='<booted iPhone Duo simulator UUID>'
 xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
@@ -195,7 +195,7 @@ the Debug simulator and 31–35 ms on device, from the selection work, so open w
 These counts are the provisional acceptance target from the task (0 false detections in 20 normal
 runs, 5 of 5 per defect). They are not an accuracy guarantee.
 
-### Findings in the current app
+### Historical findings before the ordinary-open title fix
 
 - The detail title does not stay at a fixed distance from the pane during the open. Relative to
   the divider it moves from about −6 to +37 pt around its settled +20 pt, jumps about 12 pt when
@@ -411,7 +411,7 @@ reject vertical message motion. Both saved interrupted recordings and three fres
 still passes its 74 title, 74 divider and 61 message frames. All four captured-image
 tests and `python3 tests/verify.py` pass. Evidence is under `/tmp/sidebar-followup`.
 
-### Optional-check triage on 2026-12-04
+### Historical optional-check triage on 2026-12-04
 
 | Finding | Decision and evidence |
 | --- | --- |
@@ -566,3 +566,70 @@ physical pixel before handing control back; a low per-frame speed alone is not
 settled under Slow Animations. Finish the restored host's layout inside the
 disabled-actions transaction and flush it before normal UIKit ownership resumes.
 No title frame, font, size or appearance is changed.
+
+### Swift Testing integration corrections on 2026-12-08
+
+The integration tests use Animation Testing 0.2.0's Swift Testing and XCUIHinge
+adapters. A successful required-check report used to leave three ordinary-open
+optional results unresolved: the title correction arrived one frame late, the
+title could move after completion, and the selection window sometimes contained
+only one or two display-link samples. The integration test now also requires each
+optional result in its three recorded scenarios to pass. The scenario definitions,
+required flags, event anchors, sample requirements and tolerances are unchanged;
+`AnimationTestingSupport.swift` is byte-identical to the pre-fix version.
+
+For an ordinary open with the sidebar hidden, the live title now follows the
+pane's animation, using the existing committed-layout title alignment path, rather
+than correcting the preceding frame from a display link. The initial host is
+prepared before the first moving frame. Its restoration is named
+`title.openHostRestore`; `title.hostRestore` remains exclusive to contact opening
+and closing, so the existing contact check windows still identify those same two
+handoffs. The UI test additionally checks that there are zero contact handoffs
+in the ordinary-open scenario and exactly two in each contact scenario.
+
+The outer Chat navigation controller and the detail navigation controller now
+keep their bars local, as the list controller already does. This avoids automatic
+bar-container promotion across the nested navigation controllers. Reapplying an
+unchanged title no longer invalidates and fits it on every pane layout; name and
+Dynamic Type changes still update its size. Instrumented selection and open
+substeps retain the original transition anchors and make the setup work visible.
+
+A five-iteration native Swift Testing run passed all 14 ordinary-open checks in
+each iteration, including the three optional checks. The title-to-divider offset
+was within 0.5 pt of the existing 20 pt target; the selection-window display-link
+intervals were at most 20.5 ms against the unchanged 50 ms limit. This does not
+establish that all app setup work takes less than one frame. Evidence:
+`/tmp/sidebar-animation-root-repeat.xcresult` and its exported attachments in
+`/tmp/sidebar-animation-root-repeat-attachments`.
+
+XCUIHinge angle readback can precede the display switch and layout. The scoped
+hinge test now waits for three consecutive observations of the requested cover,
+half-open or open layout before checking the conversation, and waits for the
+original full-open layout after restoration. The existing angle tolerance,
+20-second timeout, title, hittable composer, newest-message and spacing assertions
+remain in place. The half-open observation respects UIKit's reserved hinge band.
+
+The full light/dark rerun in `/tmp/sidebar-animation-integration-complete`
+retains an environmental timing failure rather than treating it as a pass.
+During that run the 12-core host's load averages rose from 85 to over 500.
+Light ordinary-open had a 541 ms callback gap, a 296.8 ms leading sample gap
+and a 604.4 ms open; dark ordinary-open had only one selection-window sample.
+Both contact scenarios and all three hinge postures passed in each appearance.
+The unchanged evaluator correctly rejected the missing timing evidence. These
+runs do not supersede the five successful native iterations, and those successful
+iterations do not erase this failed rerun. No automatic retry, sample fabrication,
+threshold increase or required-to-optional conversion was introduced.
+
+The final full-screen matrix at `/tmp/sidebar-animation-screen-final` was stopped
+before its first job completed as host load approached 1000 and even process
+inspection stalled for over a minute. It is incomplete, not a passing matrix.
+The final-source single existing landscape conversation snapshot passed in
+`/tmp/sidebar-animation-local-root-snapshot`. All 40 reference-image hashes remain
+unchanged. The final-source 20-run matrix, normal/Slow Animations recordings and
+related interrupted scenarios still need completion on a responsive host. The
+earlier pane-following candidate's 20 ordinary-open runs passed every check;
+its recorded run also passed `verify_selection_video.py --settle` over 57 frames,
+and its consecutive frames were visually reviewed. Those earlier results are
+retained under `/tmp/sidebar-animation-open-20` and
+`/tmp/sidebar-animation-pane-title-open`; they do not substitute for the remaining
+final-source verification.

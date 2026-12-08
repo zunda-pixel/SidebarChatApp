@@ -47,7 +47,11 @@ struct AnimationIntegrationTests {
                     "Keep the contact check anchors tied to its two handoffs")
             Attachment.record(try trace.encoded(), named: "\(scenario)-trace.json")
             Attachment.record(try JSONEncoder().encode(suite), named: "\(scenario)-suite.json")
-            AnimationSwiftTesting.expectPasses(Evaluator.evaluate(suite, on: trace))
+            let report = Evaluator.evaluate(suite, on: trace)
+            AnimationSwiftTesting.expectPasses(report)
+            for result in report.results where !result.required {
+                #expect(result.status == .pass, "\(result.id): \(result.summary)")
+            }
         case let .failed(message):
             Issue.record("Production scenario failed: \(message)", severity: .error)
         }

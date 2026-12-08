@@ -7,6 +7,17 @@ import UIKitCorePrivate
 /// so it stays at the detail pane's leading edge.
 @MainActor
 final class DetailTitleAligner: NSObject {
+    enum Handoff: Equatable {
+        case conversation, contact
+
+        var eventName: StaticString {
+            switch self {
+            case .conversation: "title.openHostRestore"
+            case .contact: "title.hostRestore"
+            }
+        }
+    }
+
     struct Geometry {
         var navigationBar: UINavigationBar
         var listColumn: UIView
@@ -24,6 +35,7 @@ final class DetailTitleAligner: NSObject {
     private var restingTransform = CATransform3DIdentity
     private var alignsOutgoingTitle = false
     private var followsPane = false
+    private var handoff = Handoff.contact
     private var contactAnimationTime: CFTimeInterval?
     private var titleParent: UIView?
     private var titleFrame = CGRect.zero
@@ -43,8 +55,10 @@ final class DetailTitleAligner: NSObject {
 
     /// Returns whether the correction was idle before this call.
     @discardableResult
-    func start(outgoing: Bool, followingPane: Bool = false) -> Bool {
-        if followsPane != followingPane || (!isActive && control != nil && !followingPane) { stop() }
+    func start(outgoing: Bool, followingPane: Bool = false, handoff: Handoff = .contact) -> Bool {
+        if followsPane != followingPane || self.handoff != handoff
+            || (!isActive && control != nil && !followingPane) { stop() }
+        self.handoff = handoff
         alignsOutgoingTitle = outgoing
         followsPane = followingPane
         // A new transition takes over a correction that was waiting for the title to settle.
@@ -56,6 +70,11 @@ final class DetailTitleAligner: NSObject {
             update.requiresContinuousUpdates = true
             contactLink = update
             update.isEnabled = true
+            if handoff == .conversation {
+                // Attach the live title before its first moving frame.
+                AppInstrumentation.shared.measure("title.prepare") { correctTitle() }
+                CATransaction.flush()
+            }
             return true
         }
         let link = CADisplayLink(target: self, selector: #selector(correct(_:)))
@@ -72,7 +91,7 @@ final class DetailTitleAligner: NSObject {
     }
 
     func stop() {
-        let restoration = titleParent.map { _ in AppInstrumentation.shared.begin("title.hostRestore") }
+        let restoration = titleParent.map { _ in AppInstrumentation.shared.begin(handoff.eventName) }
         defer {
             if let restoration { AppInstrumentation.shared.end(restoration) }
         }

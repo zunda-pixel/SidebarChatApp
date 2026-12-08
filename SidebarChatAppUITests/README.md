@@ -259,3 +259,17 @@ saw no menu after the long press.
 Injected regressions were caught: opening the bubble menu above the bubble failed the placement
 check, a red lift background failed the color check, and lifting rows without their selection
 outline failed the row snapshot.
+
+
+Animation integration follow-up, 2026-12-08: the recorded scenarios now explicitly
+reject non-passing optional results as well as retaining the published adapter's
+required-check assertions. The suite definitions and tolerances are unchanged.
+Five native ordinary-open iterations passed all 14 checks each
+(`/tmp/sidebar-animation-root-repeat.xcresult`). A later full light/dark run
+passed the contact scenarios and hinge postures, but ordinary-open lacked timing
+evidence under extreme host load; the light open also exceeded its duration
+budget. Keep these failures in `/tmp/sidebar-animation-integration-complete`.
+The final full-screen matrix was stopped during that host overload, and is not
+reported as a pass. The single existing landscape conversation snapshot passed;
+all 40 image references are unchanged. See the current evidence and outstanding
+verification in [Animation Testing scenarios](../tests/animation/README.md#swift-testing-integration-corrections-on-2026-12-08).
