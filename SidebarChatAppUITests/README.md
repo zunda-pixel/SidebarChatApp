@@ -1,13 +1,13 @@
 # UI tests
 
-`SidebarChatAppUITests` drives the app with real touches through XCUITest, so it can check what
+`SidebarChatAppUITests` uses Swift Testing and XCUIAutomation to drive real touches, so it can check what
 `sim-use` cannot do on a physical device, such as long presses. It uses
 [swift-snapshot-testing](https://github.com/pointfreeco/swift-snapshot-testing), pinned to 1.19.7.
 
 ## Tests
 
 `AppScreenSnapshotTests` compares full-screen snapshots of each screen, to catch unintended visual
-changes anywhere in the app. Each test needs one layout and skips in the other.
+changes anywhere in the app. Each test needs one layout; the runner excludes the other.
 
 | Layout | Screens |
 | --- | --- |
@@ -25,7 +25,7 @@ changes anywhere in the app. Each test needs one layout and skips in the other.
 | `testDeleteRemovesTheBubbleAndUpdatesThePreview` | The latest bubble disappears, the gap above the composer closes and the row shows the new latest message |
 | `testRowMenuDeletesOnlyThatConversation` | Delete in a row's menu, the confirmation dialog, only that row removed, no selection mode, snapshot of the lifted row and its menu |
 
-`SidebarUITests` covers the sidebar's visibility in landscape and skips in portrait:
+`SidebarUITests` covers the sidebar's visibility in landscape and is excluded from portrait jobs:
 
 | Test | Checks |
 | --- | --- |
@@ -50,7 +50,7 @@ python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --orientation landscape
 ```
 
 The normal script also discovers this suite. Its landscape tests are excluded from
-portrait jobs. The existing XCTest screenshot and performance tests remain available.
+portrait jobs. All UI suites use Swift Testing, including the screenshot comparisons.
 The suite owns one app and device at a time; do not run another device-control job on
 that simulator concurrently. Physical-device execution has not been verified. Closed
 hinge cases require the simulator because the native API cannot reopen a closed
@@ -94,18 +94,20 @@ that were shut down are booted and stay booted. A full run takes about 7 minutes
 simulators and about 20 minutes on one.
 
 Tests named `testPortrait…` or `testLandscape…` are left out of the other orientation, so name a
-test that needs one layout that way. A job fails when any of its tests skips, because a skip means
-the simulator was not in the job's orientation. The tests launch the app in English (`en-US`):
+test that needs one layout that way. Swift Testing selectors include argument labels, and the
+runner accepts both a bare method name and its full selector. Layout requirements fail if a test
+is directly selected in the wrong layout. A skipped test or a selection of zero tests fails the job. The tests launch the app in English (`en-US`):
 line breaks in long messages depend on the simulator's preferred language.
 
-To run once in the current state, rotate first and override the
-status bar yourself:
+To run a suite in the current state, rotate first and override the
+status bar yourself. Select a suite that supports that layout:
 
 ```sh
 sim-use ios rotate portrait --device "$SIM_USE_DEVICE"
 xcrun simctl status_bar "$SIM_USE_DEVICE" override --time 9:41 --batteryState charged --batteryLevel 100
 xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
-  -destination "id=$SIM_USE_DEVICE" -derivedDataPath DerivedData test
+  -destination "id=$SIM_USE_DEVICE" -derivedDataPath DerivedData \
+  -only-testing:SidebarChatAppUITests/ContextMenuUITests test
 ```
 
 On a physical iPhone Duo, hold it in the orientation to test, unlocked, and pass a development
@@ -114,8 +116,29 @@ team for signing:
 ```sh
 xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
   -destination "id=<device UDID>" -derivedDataPath DerivedData-device \
-  -allowProvisioningUpdates DEVELOPMENT_TEAM=<team ID> CODE_SIGN_STYLE=Automatic test
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=<team ID> CODE_SIGN_STYLE=Automatic \
+  -only-testing:SidebarChatAppUITests/ContextMenuUITests test
 ```
+
+## Fixtures and migration contract
+
+Every test gets a fresh suite instance. `SnapshotUITestSupport` launches the app in
+English, and each test terminates it with `defer`, including after a failed requirement.
+`UITestDeviceTrait` owns the device before suite initialization and holds it through
+teardown. It serializes cases across different suites as well as within a suite, so
+running multiple suites directly in Xcode cannot interleave app or hinge operations.
+
+All former assertions use throwing `#require` checks, preserving the previous
+`continueAfterFailure = false` behavior. The numeric tolerances, color checks,
+message text, gestures, waits, and screenshot crop regions are unchanged.
+
+Snapshot comparison still uses SnapshotTesting's `.image(precision: 0.99,
+perceptualPrecision: 0.98)` strategy. `verifySnapshot` performs the same comparison
+and produces the same diff attachments; a non-nil failure becomes a throwing Swift
+Testing requirement. Caller file paths, test names, environment suffixes and source
+locations are forwarded explicitly. The existing 40 PNG references are not renamed,
+updated, or re-recorded by the migration. Cropped PNGs are still attached on both
+simulators and physical devices.
 
 ## Snapshots
 
@@ -136,6 +159,46 @@ The Testing module is hidden from UI test bundles by default, but SnapshotTestin
 target sets `TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS` to an empty value.
 
 ## Results
+
+Swift Testing migration, 2026-12-08, iPhone Duo 3 (iOS 27.3, inner display, text size L):
+all 28 former XCTest methods were discovered and exercised in their supported layouts,
+with 64 of 68 executions passing and no skipped tests. The 40 reference PNGs had the
+same paths and SHA-256 hashes before and after the run. Full-screen snapshots passed
+30 of 32 comparisons; all eight cropped menu comparisons passed.
+
+The remaining four migrated-test failures also reproduce with the original XCTest
+sources: the landscape contact snapshot differs from its reference in both appearances,
+and the landscape search field disappears from the accessibility query when typing
+begins. The contact difference was confirmed before migration in both appearances;
+the search error was reproduced from commit `62a0bea` in a separate checkout. These
+failures remain visible; neither the reference images nor the checks were relaxed.
+
+The full run also exercised the existing AnimationTesting integration suite. Its first
+open-conversation capture was inconclusive in both appearances because the initial
+sample gap exceeded 100 ms (110.3 ms light, 101.2 ms dark). One closed-hinge case also
+failed to obtain the newest message's hittability. These results are retained separately
+from the migrated-test results. A follow-up light run passed all three hinge cases,
+but again reported insufficient initial samples (128.3 ms) and a contact-title-expanded
+check failure. Running the original integration source from `62a0bea` reproduced both
+the initial-sample failure (103.1 ms) and a contact-title-expanded failure. No animation
+thresholds were changed.
+
+A direct three-suite diagnostic run serialized app ownership successfully and passed
+the landscape bottom-edge check, but Home's snapshot differed after hinge operations
+because the native sidebar width had changed. That diagnostic failure is retained in
+`/tmp/sidebar-swift-migration-multisuite-light.xcresult`; the standard matrix's Home
+comparisons passed in all four layouts and appearances. The migration does not reset
+native layout preferences or replace reference images to accommodate them.
+
+Full run artifacts: `/tmp/sidebar-swift-testing-migration-full`; original XCTest
+comparisons: `/tmp/sidebar-xctest-migration-before` and
+`/tmp/sidebar-xctest-search-baseline.xcresult`. Original integration comparison:
+`/tmp/sidebar-animation-original-baseline.xcresult`. A final direct selection of
+`InnerDisplayUITests/testLandscapePanesReachTheBottomEdge()` and `SidebarUITests`
+passed both tests with shared device ownership in
+`/tmp/sidebar-swift-migration-device-ownership.xcresult`. Build-for-testing, the six
+discovery/source-structure unit checks, and `python3 tests/verify.py` also passed.
+
 
 Screen snapshots, 2026-12-04 on the iPhone Duo simulator (iOS 27.3, text size L): with references
 recorded in all four combinations of orientation and appearance, a second full run of

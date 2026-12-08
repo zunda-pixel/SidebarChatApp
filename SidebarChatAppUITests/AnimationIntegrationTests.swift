@@ -6,7 +6,7 @@ import Testing
 import XCUIAutomation
 
 /// One serialized owner for the app and hinge, including all parameterized cases.
-@Suite(.serialized)
+@Suite(.serialized, UITestDeviceTrait())
 @MainActor
 struct AnimationIntegrationTests {
     private let timeout: TimeInterval = 20

@@ -1,6 +1,7 @@
 import SnapshotTesting
 import UIKit
-import XCTest
+import Testing
+import XCUIAutomation
 
 /// Launches the app and provides the steps and screenshot helpers shared by the UI tests.
 ///
@@ -9,13 +10,12 @@ import XCTest
 /// simulator, where the test can read and write the reference images next to the test file. On a
 /// device, each screenshot is attached to the test result instead.
 @MainActor
-class SnapshotUITestCase: XCTestCase {
+class SnapshotUITestSupport {
     let app = XCUIApplication()
     let timeout: TimeInterval = 10
 
-    override func setUp() {
-        super.setUp()
-        continueAfterFailure = false
+    init() throws {
+        try #require(UITestDeviceContext.ownsDevice, "Acquire the UI test device before launching the app")
         // Line breaks depend on the preferred language, so pin it for every simulator.
         app.launchArguments += ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
@@ -46,37 +46,37 @@ class SnapshotUITestCase: XCTestCase {
         app.collectionViews.staticTexts[name].firstMatch
     }
 
-    func openConversation(_ name: String) {
-        tap(chatTab)
-        tap(conversationRow(name))
-        XCTAssertTrue(app.textViews["Message"].waitForExistence(timeout: timeout), "Open \(name)")
+    func openConversation(_ name: String) async throws {
+        try tap(chatTab)
+        try tap(conversationRow(name))
+        try #require(app.textViews["Message"].waitForExistence(timeout: timeout), "Open \(name)")
         // A long press during the push is not recognized.
-        waitForTransition()
+        try await waitForTransition()
     }
 
     /// A message bubble's text, or another static text such as a dialog title.
-    func element(_ label: String) -> XCUIElement {
+    func element(_ label: String) throws -> XCUIElement {
         // With the sidebar, row previews show the same text as the latest bubble.
         let bubble = NSPredicate(format: "label == %@ AND (value == 'Sent' OR value == 'Received')", label)
         let bubbles = app.staticTexts.matching(bubble)
         let element = bubbles.count > 0 ? bubbles.firstMatch : app.staticTexts[label]
-        XCTAssertTrue(element.waitForExistence(timeout: timeout), "Show \(label)")
+        try #require(element.waitForExistence(timeout: timeout), "Show \(label)")
         return element
     }
 
-    func tap(_ element: XCUIElement) {
-        XCTAssertTrue(element.waitForExistence(timeout: timeout), "Show \(element)")
+    func tap(_ element: XCUIElement) throws {
+        try #require(element.waitForExistence(timeout: timeout), "Show \(element)")
         element.tap()
     }
 
     /// The lift and the menu use a spring of about half a second.
-    func waitForMenuToSettle() {
-        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "menu settles")], timeout: 1)
+    func waitForMenuToSettle() async throws {
+        try await Task.sleep(for: .seconds(1))
     }
 
     /// Pushes, tab changes and the tiled sidebar take up to 0.4 s.
-    func waitForTransition() {
-        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "transition settles")], timeout: 1)
+    func waitForTransition() async throws {
+        try await Task.sleep(for: .seconds(1))
     }
 
     // MARK: - Screenshots
@@ -121,8 +121,11 @@ class SnapshotUITestCase: XCTestCase {
     /// size, in `__Snapshots__/<test file>/` next to the calling test.
     func assertScreenshot(
         of region: CGRect, named name: String,
-        file: StaticString = #filePath, testName: String = #function, line: UInt = #line
-    ) {
+        fileID: StaticString = #fileID, file: StaticString = #filePath,
+        testName: String = #function, line: UInt = #line, column: UInt = #column
+    ) throws {
+        let location = SourceLocation(fileID: String(describing: fileID), filePath: String(describing: file),
+                                      line: Int(line), column: Int(column))
         let image = screenshot()
         let bounds = CGRect(origin: .zero, size: image.size)
         let crop = region.intersection(bounds)
@@ -130,19 +133,18 @@ class SnapshotUITestCase: XCTestCase {
             x: crop.minX * image.scale, y: crop.minY * image.scale,
             width: crop.width * image.scale, height: crop.height * image.scale
         ).integral
-        guard let cgImage = image.cgImage?.cropping(to: scaled) else {
-            return XCTFail("Could not crop the \(name) screenshot to \(region)", file: file, line: line)
-        }
+        let cgImage = try #require(image.cgImage?.cropping(to: scaled),
+                                  "Could not crop the \(name) screenshot to \(region)", sourceLocation: location)
         let cropped = UIImage(cgImage: cgImage, scale: image.scale, orientation: .up)
-        let attachment = XCTAttachment(image: cropped)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        let png = try #require(cropped.pngData(), "Encode the \(name) screenshot", sourceLocation: location)
+        Attachment.record(png, named: "\(name).png", sourceLocation: location)
         #if targetEnvironment(simulator)
-        assertSnapshot(
+        let failure = verifySnapshot(
             of: cropped, as: .image(precision: 0.99, perceptualPrecision: 0.98),
-            named: "\(name)-\(environmentName)", file: file, testName: testName, line: line
+            named: "\(name)-\(environmentName)", fileID: fileID, file: file,
+            testName: testName, line: line, column: column
         )
+        try #require(failure == nil, Comment(rawValue: failure ?? "Snapshot comparison failed"), sourceLocation: location)
         #endif
     }
 

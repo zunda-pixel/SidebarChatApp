@@ -44,7 +44,7 @@ def current_appearance(device):
 
 
 def test_classes():
-    """XCTest classes and Swift Testing suites, including parameterized tests."""
+    """Swift Testing suites, including parameterized tests."""
     classes = {}
     for source in sorted((ROOT / TARGET).glob("*.swift")):
         text = source.read_text()
@@ -52,7 +52,7 @@ def test_classes():
         methods = re.findall(r"^\s*func (test\w+)\(([^)]*)\)", text, re.MULTILINE)
         tests = []
         for method, parameters in methods:
-            if name and name.group(0).startswith("struct"):
+            if name and "@Suite" in text:
                 labels = [p.split(":", 1)[0].strip().split()[0] + ":"
                           for p in parameters.split(",") if ":" in p]
                 method += "(" + "".join(labels) + ")"
@@ -127,7 +127,7 @@ def work(device, jobs, xctestrun, output, results, lock):
             capture_output=True, text=True)
         (output / f"{name}.log").write_text(test.stdout + test.stderr)
         lines = [line for line in test.stdout.splitlines() if " error: " in line or "' failed (" in line or "recorded an issue" in line]
-        # A test skips when the simulator is not in the job's orientation, and a skip is not a failure.
+        # Reject skipped or empty runs as well as failed requirements.
         summary = test_summary(bundle)
         skips = summary.get("skippedTests", 0)
         if skips:

@@ -1,53 +1,63 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 
-final class ConversationSelectionUITests: SnapshotUITestCase {
-    func testLandscapeSelectionCountReplacesAndRestoresTheConversation() throws {
-        try XCTSkipIf(!isLandscape, "Selection detail uses split Chat")
-        openConversation("Alex Morgan")
-        tap(app.buttons["Select"])
-        XCTAssertTrue(app.staticTexts["0 Conversations Selected"].waitForExistence(timeout: timeout))
-        XCTAssertFalse(app.textViews["Message"].exists)
-        XCTAssertFalse(app.navigationBars.buttons["Alex Morgan"].exists)
-        tap(conversationRow("Jamie Chen"))
-        XCTAssertTrue(app.staticTexts["1 Conversation Selected"].exists)
-        tap(conversationRow("Sam Rivera"))
-        XCTAssertTrue(app.staticTexts["2 Conversations Selected"].exists)
-        tap(conversationRow("Jamie Chen"))
-        XCTAssertTrue(app.staticTexts["1 Conversation Selected"].exists)
-        tap(app.buttons["Done"])
-        XCTAssertTrue(app.textViews["Message"].waitForExistence(timeout: timeout))
-        XCTAssertTrue(app.navigationBars.buttons["Alex Morgan"].exists)
-        XCTAssertFalse(app.staticTexts["1 Conversation Selected"].exists)
+@Suite(.serialized, UITestDeviceTrait())
+@MainActor
+final class ConversationSelectionUITests: SnapshotUITestSupport {
+    @Test
+    func testLandscapeSelectionCountReplacesAndRestoresTheConversation() async throws {
+        defer { app.terminate() }
+        try #require(isLandscape, "Selection detail uses split Chat")
+        try await openConversation("Alex Morgan")
+        try tap(app.buttons["Select"])
+        try #require(app.staticTexts["0 Conversations Selected"].waitForExistence(timeout: timeout))
+        try #require(!(app.textViews["Message"].exists))
+        try #require(!(app.navigationBars.buttons["Alex Morgan"].exists))
+        try tap(conversationRow("Jamie Chen"))
+        try #require(app.staticTexts["1 Conversation Selected"].exists)
+        try tap(conversationRow("Sam Rivera"))
+        try #require(app.staticTexts["2 Conversations Selected"].exists)
+        try tap(conversationRow("Jamie Chen"))
+        try #require(app.staticTexts["1 Conversation Selected"].exists)
+        try tap(app.buttons["Done"])
+        try #require(app.textViews["Message"].waitForExistence(timeout: timeout))
+        try #require(app.navigationBars.buttons["Alex Morgan"].exists)
+        try #require(!(app.staticTexts["1 Conversation Selected"].exists))
     }
 
-    func testLandscapeSelectionCountWithoutAnOpenConversation() throws {
-        try XCTSkipIf(!isLandscape, "Selection detail uses split Chat")
-        tap(chatTab)
-        waitForTransition()
-        tap(app.buttons["Select"])
-        XCTAssertTrue(app.staticTexts["0 Conversations Selected"].waitForExistence(timeout: timeout))
-        tap(conversationRow("Jamie Chen"))
-        XCTAssertTrue(app.staticTexts["1 Conversation Selected"].exists)
-        tap(app.buttons["Done"])
-        XCTAssertFalse(app.staticTexts["1 Conversation Selected"].exists)
-        XCTAssertFalse(app.textViews["Message"].exists)
-        XCTAssertTrue(conversationRow("Alex Morgan").isHittable)
+    @Test
+    func testLandscapeSelectionCountWithoutAnOpenConversation() async throws {
+        defer { app.terminate() }
+        try #require(isLandscape, "Selection detail uses split Chat")
+        try tap(chatTab)
+        try await waitForTransition()
+        try tap(app.buttons["Select"])
+        try #require(app.staticTexts["0 Conversations Selected"].waitForExistence(timeout: timeout))
+        try tap(conversationRow("Jamie Chen"))
+        try #require(app.staticTexts["1 Conversation Selected"].exists)
+        try tap(app.buttons["Done"])
+        try #require(!(app.staticTexts["1 Conversation Selected"].exists))
+        try #require(!(app.textViews["Message"].exists))
+        try #require(conversationRow("Alex Morgan").isHittable)
     }
 
-    func testLandscapeDeletingTheOpenConversationClosesTheSummaryAndDetail() throws {
-        try XCTSkipIf(!isLandscape, "Selection detail uses split Chat")
-        openConversation("Alex Morgan")
-        tap(app.buttons["Select"])
-        tap(conversationRow("Alex Morgan"))
-        XCTAssertTrue(app.staticTexts["1 Conversation Selected"].exists)
-        tap(app.buttons["Delete Selected Conversations"])
-        XCTAssertTrue(app.staticTexts["Delete Conversation?"].waitForExistence(timeout: timeout))
-        tap(app.buttons["Delete"])
-        XCTAssertTrue(conversationRow("Alex Morgan").waitForNonExistence(timeout: timeout))
-        XCTAssertFalse(app.staticTexts["1 Conversation Selected"].exists)
-        XCTAssertFalse(app.textViews["Message"].exists)
-        XCTAssertTrue(conversationRow("Jamie Chen").exists)
-        XCTAssertTrue(app.buttons["Select"].exists)
+    @Test
+    func testLandscapeDeletingTheOpenConversationClosesTheSummaryAndDetail() async throws {
+        defer { app.terminate() }
+        try #require(isLandscape, "Selection detail uses split Chat")
+        try await openConversation("Alex Morgan")
+        try tap(app.buttons["Select"])
+        try tap(conversationRow("Alex Morgan"))
+        try #require(app.staticTexts["1 Conversation Selected"].exists)
+        try tap(app.buttons["Delete Selected Conversations"])
+        try #require(app.staticTexts["Delete Conversation?"].waitForExistence(timeout: timeout))
+        try tap(app.buttons["Delete"])
+        try #require(conversationRow("Alex Morgan").waitForNonExistence(timeout: timeout))
+        try #require(!(app.staticTexts["1 Conversation Selected"].exists))
+        try #require(!(app.textViews["Message"].exists))
+        try #require(conversationRow("Jamie Chen").exists)
+        try #require(app.buttons["Select"].exists)
     }
 
 }

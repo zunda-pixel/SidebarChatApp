@@ -1,144 +1,179 @@
-import XCTest
+import Foundation
+import Testing
+import XCUIAutomation
 
 /// Full-screen snapshots of each screen of the app, to catch unintended visual changes.
 ///
-/// Each test needs one layout: inner portrait with bottom tabs or landscape with the sidebar, and skips
-/// in the other. Run them through `tests/ui_snapshots.py`, which rotates the simulator, fixes the
+/// Each test needs one layout: inner portrait with bottom tabs or landscape with the sidebar.
+/// The runner excludes the other layout before execution. Run them through `tests/ui_snapshots.py`, which rotates the simulator, fixes the
 /// status bar at 9:41 and switches the appearance, so the screenshots do not depend on the clock.
-final class AppScreenSnapshotTests: SnapshotUITestCase {
+@Suite(.serialized, UITestDeviceTrait())
+@MainActor
+final class AppScreenSnapshotTests: SnapshotUITestSupport {
     // MARK: - Inner portrait, bottom tabs
 
-    func testPortraitHome() throws {
+    @Test
+    func testPortraitHome() async throws {
+        defer { app.terminate() }
         try requirePortrait()
-        assertScreen(named: "home")
+        try await assertScreen(named: "home")
     }
 
-    func testPortraitHomeDetail() throws {
+    @Test
+    func testPortraitHomeDetail() async throws {
+        defer { app.terminate() }
         try requirePortrait()
-        tap(app.staticTexts["Item 3"])
-        XCTAssertTrue(app.navigationBars["Item 3"].waitForExistence(timeout: timeout), "Push Item 3")
-        assertScreen(named: "home-detail")
+        try tap(app.staticTexts["Item 3"])
+        try #require(app.navigationBars["Item 3"].waitForExistence(timeout: timeout), "Push Item 3")
+        try await assertScreen(named: "home-detail")
     }
 
-    func testPortraitChatList() throws {
+    @Test
+    func testPortraitChatList() async throws {
+        defer { app.terminate() }
         try requirePortrait()
-        tap(chatTab)
-        XCTAssertTrue(conversationRow("Alex Morgan").waitForExistence(timeout: timeout))
-        assertScreen(named: "chat-list")
+        try tap(chatTab)
+        try #require(conversationRow("Alex Morgan").waitForExistence(timeout: timeout))
+        try await assertScreen(named: "chat-list")
     }
 
-    func testPortraitChatSelection() throws {
+    @Test
+    func testPortraitChatSelection() async throws {
+        defer { app.terminate() }
         try requirePortrait()
-        tap(chatTab)
-        tap(app.buttons["Select"])
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: timeout), "Enter selection mode")
-        tap(conversationRow("Jamie Chen"))
-        tap(conversationRow("Sam Rivera"))
-        assertScreen(named: "chat-selection")
+        try tap(chatTab)
+        try tap(app.buttons["Select"])
+        try #require(app.buttons["Done"].waitForExistence(timeout: timeout), "Enter selection mode")
+        try tap(conversationRow("Jamie Chen"))
+        try tap(conversationRow("Sam Rivera"))
+        try await assertScreen(named: "chat-selection")
     }
 
-    func testPortraitConversation() throws {
+    @Test
+    func testPortraitConversation() async throws {
+        defer { app.terminate() }
         try requirePortrait()
-        openConversation("Taylor Reed")
-        assertScreen(named: "conversation")
+        try await openConversation("Taylor Reed")
+        try await assertScreen(named: "conversation")
     }
 
-    func testPortraitMeetingPlace() throws {
+    @Test
+    func testPortraitMeetingPlace() async throws {
+        defer { app.terminate() }
         try requirePortrait()
-        openConversation("Taylor Reed")
-        openMeetingPlace()
-        assertScreen(named: "meeting-place")
+        try await openConversation("Taylor Reed")
+        try await openMeetingPlace()
+        try await assertScreen(named: "meeting-place")
     }
 
-    func testPortraitContact() throws {
+    @Test
+    func testPortraitContact() async throws {
+        defer { app.terminate() }
         try requirePortrait()
-        openConversation("Taylor Reed")
-        openContact("Taylor Reed")
-        assertScreen(named: "contact")
+        try await openConversation("Taylor Reed")
+        try openContact("Taylor Reed")
+        try await assertScreen(named: "contact")
     }
 
     // MARK: - Landscape, sidebar
 
-    func testLandscapeHome() throws {
+    @Test
+    func testLandscapeHome() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        assertScreen(named: "home")
+        try await assertScreen(named: "home")
     }
 
-    func testLandscapeHomeDetail() throws {
+    @Test
+    func testLandscapeHomeDetail() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        tap(app.staticTexts["Item 3"])
-        XCTAssertTrue(app.navigationBars["Item 3"].waitForExistence(timeout: timeout), "Push Item 3")
-        assertScreen(named: "home-detail")
+        try tap(app.staticTexts["Item 3"])
+        try #require(app.navigationBars["Item 3"].waitForExistence(timeout: timeout), "Push Item 3")
+        try await assertScreen(named: "home-detail")
     }
 
-    func testLandscapeChatList() throws {
+    @Test
+    func testLandscapeChatList() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        tap(chatTab)
-        XCTAssertTrue(conversationRow("Alex Morgan").waitForExistence(timeout: timeout))
-        assertScreen(named: "chat-list")
+        try tap(chatTab)
+        try #require(conversationRow("Alex Morgan").waitForExistence(timeout: timeout))
+        try await assertScreen(named: "chat-list")
     }
 
-    func testLandscapeConversation() throws {
+    @Test
+    func testLandscapeConversation() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        openConversation("Taylor Reed")
+        try await openConversation("Taylor Reed")
         // Select's native glass extends beyond its accessibility frame; its visible capsule is 48 pt.
-        XCTAssertEqual(app.buttons["Taylor Reed"].frame.height, 48,
-                       accuracy: 1, "Match the visible Select capsule without enlarging the inner padding")
-        assertScreen(named: "conversation")
+        try #require(abs((app.buttons["Taylor Reed"].frame.height) - (48)) <= (1), "Match the visible Select capsule without enlarging the inner padding")
+        try await assertScreen(named: "conversation")
     }
 
-    func testLandscapeExpandedConversation() throws {
+    @Test
+    func testLandscapeExpandedConversation() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        openConversation("Taylor Reed")
-        tap(app.buttons["Expand Conversation"])
-        XCTAssertTrue(app.buttons["Show Conversations"].waitForExistence(timeout: timeout), "Expand")
-        assertScreen(named: "conversation-expanded")
+        try await openConversation("Taylor Reed")
+        try tap(app.buttons["Expand Conversation"])
+        try #require(app.buttons["Show Conversations"].waitForExistence(timeout: timeout), "Expand")
+        try await assertScreen(named: "conversation-expanded")
     }
 
-    func testLandscapeTiledSidebar() throws {
+    @Test
+    func testLandscapeTiledSidebar() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        openConversation("Taylor Reed")
-        tap(app.buttons["Toggle sidebar"])
-        XCTAssertTrue(app.cells["Home"].waitForExistence(timeout: timeout), "Open the tiled sidebar")
-        assertScreen(named: "chat-tiled-sidebar")
+        try await openConversation("Taylor Reed")
+        try tap(app.buttons["Toggle sidebar"])
+        try #require(app.cells["Home"].waitForExistence(timeout: timeout), "Open the tiled sidebar")
+        try await assertScreen(named: "chat-tiled-sidebar")
     }
 
-    func testLandscapeChatSelection() throws {
+    @Test
+    func testLandscapeChatSelection() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        openConversation("Taylor Reed")
-        tap(app.buttons["Select"])
-        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: timeout), "Enter selection mode")
-        tap(conversationRow("Jamie Chen"))
-        tap(conversationRow("Sam Rivera"))
-        assertScreen(named: "chat-selection")
+        try await openConversation("Taylor Reed")
+        try tap(app.buttons["Select"])
+        try #require(app.buttons["Done"].waitForExistence(timeout: timeout), "Enter selection mode")
+        try tap(conversationRow("Jamie Chen"))
+        try tap(conversationRow("Sam Rivera"))
+        try await assertScreen(named: "chat-selection")
     }
 
-    func testLandscapeMeetingPlace() throws {
+    @Test
+    func testLandscapeMeetingPlace() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        openConversation("Taylor Reed")
-        openMeetingPlace()
-        assertScreen(named: "meeting-place")
+        try await openConversation("Taylor Reed")
+        try await openMeetingPlace()
+        try await assertScreen(named: "meeting-place")
     }
 
-    func testLandscapeContact() throws {
+    @Test
+    func testLandscapeContact() async throws {
+        defer { app.terminate() }
         try requireLandscape()
-        openConversation("Taylor Reed")
-        openContact("Taylor Reed")
-        assertScreen(named: "contact")
+        try await openConversation("Taylor Reed")
+        try openContact("Taylor Reed")
+        try await assertScreen(named: "contact")
     }
 
     // MARK: - Steps
 
     private func requirePortrait() throws {
-        try XCTSkipIf(isLandscape, "Rotate the device to portrait for this layout")
+        try #require(!(isLandscape), "Rotate the device to portrait for this layout")
     }
 
     private func requireLandscape() throws {
-        try XCTSkipUnless(isLandscape, "Rotate the device to landscape for this layout")
+        try #require(isLandscape, "Rotate the device to landscape for this layout")
     }
 
     /// Scrolls back to the Meeting Place message and opens it.
-    private func openMeetingPlace() {
+    private func openMeetingPlace() async throws {
         let button = app.buttons["Open Meeting Place"]
         let messages = app.textViews["Message"]
         for _ in 0..<8 where !(button.exists && button.isHittable) {
@@ -146,21 +181,22 @@ final class AppScreenSnapshotTests: SnapshotUITestCase {
             let start = messages.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -6))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 300)))
         }
-        tap(button)
-        XCTAssertTrue(app.navigationBars["Meeting Place"].waitForExistence(timeout: timeout), "Open Meeting Place")
+        try tap(button)
+        try #require(app.navigationBars["Meeting Place"].waitForExistence(timeout: timeout), "Open Meeting Place")
     }
 
     /// Opens the contact from the conversation title capsule.
-    private func openContact(_ name: String) {
-        tap(app.navigationBars.buttons[name])
-        XCTAssertTrue(app.buttons["Call"].waitForExistence(timeout: timeout), "Open \(name)'s contact")
+    private func openContact(_ name: String) throws {
+        try tap(app.navigationBars.buttons[name])
+        try #require(app.buttons["Call"].waitForExistence(timeout: timeout), "Open \(name)'s contact")
     }
 
     /// Waits for transitions and scroll indicators to settle, then compares the whole screen.
     private func assertScreen(
-        named name: String, file: StaticString = #filePath, testName: String = #function, line: UInt = #line
-    ) {
-        _ = XCTWaiter.wait(for: [XCTestExpectation(description: "screen settles")], timeout: 2)
-        assertScreenshot(of: app.windows.firstMatch.frame, named: name, file: file, testName: testName, line: line)
+        named name: String, fileID: StaticString = #fileID, file: StaticString = #filePath,
+        testName: String = #function, line: UInt = #line, column: UInt = #column
+    ) async throws {
+        try await Task.sleep(for: .seconds(2))
+        try assertScreenshot(of: app.windows.firstMatch.frame, named: name, fileID: fileID, file: file, testName: testName, line: line, column: column)
     }
 }
