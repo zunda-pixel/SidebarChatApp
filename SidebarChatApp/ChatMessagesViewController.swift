@@ -283,6 +283,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     /// Call before the animation that resizes the pane, so the swap to the resizing text is not animated.
     func beginBubbleResize() {
+        resizingScrollPosition = scrollPosition()
         resizingPaneWidths = (visiblePaneWidth, visiblePaneWidth)
         for cell in visibleMessageCells {
             cell.beginAnimatedText()

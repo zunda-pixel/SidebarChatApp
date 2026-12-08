@@ -510,6 +510,32 @@ What the device recordings showed:
 
 ### Contact-title host restoration
 
+Both contact scenarios also check `latest-message-keeps-composer-gap-opening`
+and `-closing` through native-title restoration. The newest bubble's bottom
+must stay 16 pt above the composer's top, within 1 pt. This rejects
+the previously recorded expanded-contact regression: pane setup changed the
+scroll offset before the reading position was captured, moving the newest bubble
+about 14 pt downward. Capture the position before any pane geometry changes.
+Review the full opening and closing recording, including the initial column swap,
+with the composer and newest bubble visible together. The synchronous initial
+column layout can leave a 300–400 ms gap in native probes. Do not widen the
+sampling-gap limits to hide it: check **every original recorded frame** from
+100 ms before opening through closing with the companion video check. It also
+requires the recorded composer coordinates to remain stationary:
+
+```sh
+python3 tests/verify_contact_gap_video.py /tmp/contact-title-expanded-slow/run-01/recording.mp4 \
+  --trace /tmp/contact-title-expanded-slow/run-01/trace.json \
+  --output /tmp/contact-title-expanded-slow/run-01/gap.json
+```
+
+The checker uses the aligned recording markers from the adjacent `report.json`,
+keeps original video timestamps and rejects more than 1 pt of bubble movement.
+Use the inner display in landscape, default text size, light or dark appearance,
+Alex's newest blue message visible, and the keyboard hidden. Check normal and Slow
+Animations, split and expanded detail. Run `expand-restore`, `expand-reverse`,
+`expand-restore-at-oldest` and `expand-restore-in-history` to preserve scroll anchors.
+
 `contact-title` invokes the live title button's primary action. It tracks the
 capsule and its content stack separately from the detail pane. Each required
 window starts 50 ms before the actual `title.hostRestore` interval and ends 800 ms

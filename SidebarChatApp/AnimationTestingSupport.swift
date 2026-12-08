@@ -280,6 +280,11 @@ enum AnimationScenario: String, CaseIterable {
                 ))),
             ]
             return CheckSuite(id: rawValue, checks: states + windows.flatMap { phase, window in [
+                Check("latest-message-keeps-composer-gap-\(phase)", .relativePosition(RelativePosition(
+                    subject: "message.\(AnimationThresholds.sampleMessageCount - 1)", .maxY,
+                    reference: "composer", .minY, expected: .value(-16), tolerance: 1,
+                    window: window
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay, interiorGap: AnimationThresholds.resizeSampleGap))),
                 Check("title-leading-\(phase)", .relativePosition(RelativePosition(
                     subject: "title.detail", .minX, reference: "detail", .minX,
                     expected: .value(20), tolerance: 0.15, window: window
