@@ -143,6 +143,16 @@ def work(device, jobs, xctestrun, output, results, lock):
                 print("    " + line.split(": error: ")[-1][:240], flush=True)
 
 
+def require_clean_build(result, log_path):
+    build_log = result.stdout + result.stderr
+    log_path.write_text(build_log)
+    # This host's build service has emitted compiler errors while returning zero.
+    # Reject those artifacts instead of testing a previously built application.
+    if (result.returncode != 0 or "** TEST BUILD SUCCEEDED **" not in build_log
+            or re.search(r"(?m)^error:|^.*: error:", build_log)):
+        raise SystemExit(f"Build did not succeed cleanly; see {log_path}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--device", required=True, nargs="+",
@@ -152,6 +162,10 @@ def main():
     parser.add_argument("--appearance", choices=["light", "dark", "both"], default="both")
     parser.add_argument("--only", help=f"Test class/suite or suite/test, for -only-testing:{TARGET}/<value>")
     parser.add_argument("--output", type=Path, default=Path("/tmp/sidebar-chat-ui-tests"))
+    parser.add_argument("--derived-data", type=Path, default=ROOT / "DerivedData",
+                        help="Isolate build products and compiler caches for this verification")
+    parser.add_argument("--cloned-source-packages", type=Path,
+                        help="Reuse an existing checkout of the pinned package revisions")
     args = parser.parse_args()
 
     orientations = list(ORIENTATIONS) if args.orientation == "both" else [args.orientation]
@@ -163,16 +177,20 @@ def main():
     started = time.monotonic()
     results = {}
     original = {}
-    products = ROOT / "DerivedData" / "Build" / "Products"
+    products = args.derived_data / "Build" / "Products"
     try:
         for device in args.device:
             prepare(device, args.display)
             original[device] = current_appearance(device)
         for stale in products.glob("*iphonesimulator*.xctestrun"):
             stale.unlink()
-        subprocess.run(["xcodebuild", "-project", str(ROOT / "SidebarChatApp.xcodeproj"), "-scheme", "SidebarChatApp",
-                        "-destination", f"id={args.device[0]}", "-derivedDataPath", str(ROOT / "DerivedData"),
-                        "build-for-testing", "-quiet"], check=True)
+        package_arguments = (["-clonedSourcePackagesDirPath", str(args.cloned_source_packages),
+                              "-disableAutomaticPackageResolution"] if args.cloned_source_packages else [])
+        build = subprocess.run(
+            ["xcodebuild", "-project", str(ROOT / "SidebarChatApp.xcodeproj"), "-scheme", "SidebarChatApp",
+             "-destination", f"id={args.device[0]}", "-derivedDataPath", str(args.derived_data),
+             *package_arguments, "build-for-testing"], capture_output=True, text=True)
+        require_clean_build(build, args.output / "build.log")
         xctestrun = next(products.glob("*iphonesimulator*.xctestrun"))
         lock = threading.Lock()
         workers = [threading.Thread(target=work, args=(device, jobs, xctestrun, args.output, results, lock))

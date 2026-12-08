@@ -95,5 +95,6 @@ For every user-reported regression, add or extend a check in the same change as 
 | In split Chat, replace the conversation with a live selected-conversation count during multiple selection. Done restores the retained conversation; deleting it closes the detail. | `ConversationSelectionUITests`, `--conversation-deletion` and light/dark selection snapshots |
 
 | In landscape split Chat, extend both panes to the window bottom behind the home indicator. Keep the native search and message composer at their original bottom positions, without a blank strip below the panes. | `InnerDisplayUITests/testLandscapePanesReachTheBottomEdge`, landscape list/conversation/expanded/selection light and dark snapshots, and screenshot attachments |
+| Reject a build that emits compiler errors even if its exit status is zero. Require a successful test-build banner and keep the complete build log before launching tests. | `python3 -m unittest discover -s tests -p test_ui_test_discovery.py`, including captured zero-exit failure behavior, plus clean actual `build-for-testing` logs from `tests/ui_snapshots.py`. |
 
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.
