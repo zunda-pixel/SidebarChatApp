@@ -213,9 +213,16 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private func updateTrashItem() {
         let count = checkedConversationIDs.count
+        setNeedsUpdateProperties()
+        updatePropertiesIfNeeded()
+        onMultipleSelectionChange?(selectingConversations ? count : nil)
+    }
+
+    override func updateProperties() {
+        super.updateProperties()
+        let count = checkedConversationIDs.count
         trashItem.isEnabled = count > 0
         trashItem.accessibilityValue = count == 1 ? "1 conversation selected" : "\(count) conversations selected"
-        onMultipleSelectionChange?(selectingConversations ? count : nil)
     }
 
     private func confirmDeletion() {

@@ -2,6 +2,7 @@ import UIKit
 
 final class ConversationSelectionViewController: UIViewController {
     private let label = UILabel()
+    private var count = 0
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -22,6 +23,13 @@ final class ConversationSelectionViewController: UIViewController {
 
     func showCount(_ count: Int) {
         loadViewIfNeeded()
+        self.count = count
+        setNeedsUpdateProperties()
+        updatePropertiesIfNeeded()
+    }
+
+    override func updateProperties() {
+        super.updateProperties()
         label.text = count == 1 ? "1 Conversation Selected" : "\(count) Conversations Selected"
     }
 }

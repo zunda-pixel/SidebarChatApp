@@ -443,3 +443,57 @@ contact-video classifier unit tests passed. Production animation support and
 published package pins remain unchanged. Relative to the original 40-image
 baseline, only the two intentional portrait contact references differ; the four
 additional composer references come from the independent native experiment.
+
+### Controller property updates (2026-12-09)
+
+Split conversation title content, the expansion control's symbol and accessibility
+label, selection summary text, and trash availability and accessibility value are
+configured in the owning controller's `updateProperties()`. State changes request
+an update explicitly. The title updates before the opening animator measures its
+geometry. Trash properties update before the list notifies the split controller.
+Summary text updates before `showCount(_:)` returns. The expansion button updates
+inside the current animation transaction. All overrides call `super`.
+
+Bar installation, matching search and trash toolbar items, sidebar actions, title
+host restoration, and pane geometry retain their existing animation paths.
+Static setup in Home and contact screens and compact conversation setup remain at
+their existing call sites. They do not repeatedly derive state during layout.
+
+`ConversationSelectionUITests` additionally checks disabled trash at zero, enabled
+trash at one, singular and plural accessibility values, and returning from two checked
+rows to zero. Existing title, toolbar, contact, animation and snapshot checks are
+kept at their original thresholds. Evidence for the migration is retained under
+`/tmp/sidebar-properties`. Failed and inconclusive attempts remain separate from
+subsequent runs.
+
+On the iPhone Duo simulator with iOS 27.3, selection tests pass in both appearances
+with the new trash assertions. Toolbar tests pass in both appearances. The final
+landscape matrix passes all 18 screen checks against unchanged references. Both
+portrait Meeting Place and selection snapshots pass in light and dark on their
+individual runs. The first full matrix retains its two UI interaction failures.
+
+All 17 animation scenarios have three traces before and after the migration.
+Additional alternating builds compare `open-conversation`, `switch-during-open`,
+`reselect-during-close`, and `send-message` with no differences across three runs
+per build. `expand-restore-at-oldest` fails before and after at the same 26 pt title
+gap against its existing 39.7 pt expectation. Rotation delivery and host load leave
+additional failed or inconclusive runs. Those results and the unfiltered
+`characterize.py` reports remain in the evidence directory. No timing, geometry,
+or snapshot tolerance was changed.
+
+Slow Animations geometry checks pass for `open-conversation`, with the existing
+normal-speed duration check unsupported in Slow Animations. `contact-title-expanded`
+passes with an aligned recording and reviewed consecutive endpoint frames.
+`contact-title` passes all checks on its additional run without recording. The
+first Slow contact recording retains its sampling gap and failed marker alignment.
+Slow Animations is restored to its original disabled setting after verification.
+
+The native `AnimationIntegrationTests` suites remain unsuccessful. All hinge
+cases pass in both appearances. Light contact, reselection, and deselection cases
+pass. Native opening has too few selection samples in both appearances. Dark
+contact and deselection also have sampling gaps, and reopening settles after its
+existing final-state deadline. An additional run of the four recorded cases with
+the verified pre-migration app also leaves opening inconclusive, with two samples
+where three are required. This control does not establish that every native
+failure predates the migration. The native reports remain available alongside
+the passing screen, paired-build, and Slow Animations checks.

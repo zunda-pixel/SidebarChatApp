@@ -425,16 +425,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if showsContact, detail.navigationItem.title != title {
             hideContact()
         }
-        detail.navigationItem.setConversationTitle(title) { [weak self] name in
-            // Let a contact slide finish before reversing it.
-            guard let self, detailSizeTransition == nil else { return }
-            // Tapping the title again closes the contact, as in Messages.
-            if showsContact {
-                hideContact()
-            } else {
-                showContact(named: name)
-            }
-        }
+        guard detail.conversationTitle != title else { return }
+        detail.conversationTitle = title
+        // The title must exist before the opening animator captures its geometry.
+        detail.updatePropertiesIfNeeded()
     }
 
     private var fullWidth: CGFloat { view.window?.bounds.width ?? view.bounds.width }
@@ -664,6 +658,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func updateDetailSizeButton() {
+        setNeedsUpdateProperties()
+        // Keep the control in sync with the pane inside the current animation transaction.
+        updatePropertiesIfNeeded()
+    }
+
+    override func updateProperties() {
+        super.updateProperties()
         let imageName = detailIsExpanded
             ? "arrow.down.right.and.arrow.up.left"
             : "arrow.up.left.and.arrow.down.right"
@@ -950,6 +951,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func configureDetail() {
+        detail.onShowContact = { [weak self] name in
+            // Let a contact slide finish before reversing it.
+            guard let self, detailSizeTransition == nil else { return }
+            // Tapping the title again closes the contact, as in Messages.
+            if showsContact {
+                hideContact()
+            } else {
+                showContact(named: name)
+            }
+        }
         messages.onOpenMeetingPlace = { [weak self] in self?.openMeetingPlace() }
         detail.navigationItem.backButtonDisplayMode = .minimal
         detail.view.backgroundColor = conversationPaneBackground
