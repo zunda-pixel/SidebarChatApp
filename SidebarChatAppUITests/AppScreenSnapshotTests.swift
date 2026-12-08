@@ -159,6 +159,9 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         try requireLandscape()
         try await openConversation("Taylor Reed")
         try openContact("Taylor Reed")
+        let card = app.collectionViews["Contact details"]
+        try #require(card.waitForExistence(timeout: timeout))
+        try #require(card.frame.width >= 403, "Preserve the original 404 pt inspector, including its 84 pt toolbar safe area")
         try await assertScreen(named: "contact")
     }
 

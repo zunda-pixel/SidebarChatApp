@@ -160,6 +160,15 @@ target sets `TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS` to an empty value.
 
 ## Results
 
+Contact inspector width fix, 2026-12-08: UIKit's automatic minimum left only 280 pt
+for the contact content, narrowing the inspector from the reference's 404 pt to
+364 pt once its 84 pt trailing safe area was included. Setting the content minimum
+to 320 pt restores the existing layout while allowing UIKit to choose larger widths.
+`testLandscapeContact()` now checks the pane width as well as its unchanged image
+comparison. Both landscape appearances passed in `/tmp/sidebar-contact-width-verified`.
+The 40 PNG reference paths and SHA-256 hashes remain unchanged.
+
+
 Swift Testing migration, 2026-12-08, iPhone Duo 3 (iOS 27.3, inner display, text size L):
 all 28 former XCTest methods were discovered and exercised in their supported layouts,
 with 64 of 68 executions passing and no skipped tests. The 40 reference PNGs had the

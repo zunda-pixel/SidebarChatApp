@@ -125,6 +125,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         split.displayModeButtonVisibility = .never
         split.presentsWithGesture = false
         split.preferredPrimaryColumnWidthFraction = 1
+        // Preserve room for the contact rows; UIKit's automatic minimum can shrink them to 280 pt.
+        split.minimumInspectorColumnWidth = 320
         split.minimumSecondaryColumnWidth = 0
         split.minimumPrimaryColumnWidth = 0
         split.maximumPrimaryColumnWidth = .greatestFiniteMagnitude
