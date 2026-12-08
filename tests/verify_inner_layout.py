@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""From a fresh Home launch, check inner split and contact retention using sim-use."""
+"""From a fresh Home launch, check portrait pushes, landscape split and contact retention using sim-use."""
 import argparse
 from pathlib import Path
 import time
@@ -49,30 +49,41 @@ def main():
     if label == 'Toggle sidebar':
         journey.tap(journey.wait('sidebar', lambda es: journey.element(es, 'Chat', 'StaticText')))
     journey.tap(journey.wait('chat-list', lambda es: journey.element(es, 'Alex Morgan', 'StaticText')))
-    title = capture('inner-portrait', split)
-    journey.wait('inner-bottom-tabs', lambda es: journey.element(es, 'Chat', 'RadioButton'))
+    def compact(entries):
+        title = journey.element(entries, 'Alex Morgan', 'Button')
+        composer = journey.element(entries, 'Message', 'TextArea')
+        require(composer['x'] < 40, 'Show the portrait conversation full-width')
+        require(composer['width'] > journey.screen['width'] * 0.85, 'Use the full portrait pane')
+        journey.element(entries, 'Back')
+        require(not any(e.get('label') == 'Chat' and e.get('role') == 'RadioButton' for e in entries), 'Hide tabs in the pushed conversation')
+        return title
+
+    title = capture('inner-portrait', compact)
     journey.tap(title)
-    capture('contact-portrait', lambda es: split(es, True))
+    def contact(entries):
+        journey.element(entries, 'Call', 'Button')
+        require(any(e.get('uniqueId') == 'Contact details' for e in entries), 'Retain the open contact')
+    capture('contact-portrait', contact)
     for index, orientation in enumerate(('landscape-left', 'portrait', 'landscape-right', 'portrait')):
         journey.run('ios', 'rotate', orientation)
         time.sleep(1)
-        capture(f'contact-rotated-{index}-{orientation}', lambda es: split(es, True))
-    journey.tap(journey.wait('close-contact', lambda es: journey.element(es, 'Alex Morgan', 'Button')))
-    capture('contact-closed', split)
+        capture(f'contact-rotated-{index}-{orientation}', contact)
+    journey.tap(journey.wait('close-contact', lambda es: journey.element(es, 'Close', 'Button')))
+    capture('contact-closed', compact)
     for orientation in ('landscape-left', 'portrait'):
         journey.run('ios', 'rotate', orientation)
         journey.run('ios', 'fold', 'half')
         time.sleep(1)
-        capture(f'half-{orientation}', split)
+        capture(f'half-{orientation}', split if orientation.startswith('landscape') else compact)
         journey.run('ios', 'fold', 'open')
     journey.run('ios', 'fold', 'closed')
     journey.run('ios', 'rotate', 'portrait')
-    def compact(entries):
+    def cover_conversation(entries):
         journey.element(entries, 'Alex Morgan', 'Button')
         journey.element(entries, 'Message', 'TextArea')
         return journey.element(entries, 'Back')
 
-    back = capture('cover-conversation', compact)
+    back = capture('cover-conversation', cover_conversation)
     journey.tap(back)
     capture('cover-list', lambda es: (
         journey.element(es, 'Alex Morgan', 'StaticText'), journey.element(es, 'Chat', 'RadioButton')
@@ -82,9 +93,9 @@ def main():
     def restored(entries):
         journey.element(entries, 'Chat', 'RadioButton')
         row = journey.element(entries, 'Jamie Chen', 'StaticText')
-        require(row['width'] < journey.screen['width'] * 0.6, 'Restore the inner portrait split list')
+        require(row['width'] > journey.screen['width'] * 0.9, 'Restore the full-width inner portrait list')
     capture('inner-restored-list', restored)
-    print(f'Inner split, contact rotation, half-open and cover checks passed. Evidence: {args.output}')
+    print(f'Portrait pushes, landscape split, contact rotation, half-open and cover checks passed. Evidence: {args.output}')
 
 
 if __name__ == '__main__':

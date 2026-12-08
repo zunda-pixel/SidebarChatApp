@@ -73,7 +73,7 @@ final class ConversationTabBarController: UITabBarController {
         let widthClass = incomingWidthClass ?? traitCollection.horizontalSizeClass
         let target = placement(for: size, widthClass: widthClass)
         let chat = selectedViewController as? ChatTabViewController
-        let updateChat = chat?.prepareDetailRotation(compact: widthClass == .compact, size: size)
+        let updateChat = chat?.prepareDetailRotation(compact: target == .tabBar, size: size)
         guard target != sidebar.preferredPlacement || updateChat != nil else { return }
         rotatingPlacement = target
         let keepsSidebarClosed = chat?.hasConversationContent == true

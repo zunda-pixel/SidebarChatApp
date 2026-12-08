@@ -44,12 +44,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var conversationIsSelected = false
     private var selectionSummary: ConversationSelectionViewController?
     var hasSelectionSummary: Bool { selectionSummary != nil }
-    private var keepsPortraitColumns: Bool {
-        let widthClass = tabBarController?.traitCollection.horizontalSizeClass ?? traitCollection.horizontalSizeClass
-        return widthClass == .regular && view.bounds.height > view.bounds.width
-    }
     private var showsDetailColumn: Bool {
-        conversationIsSelected || selectionSummary != nil || keepsPortraitColumns
+        conversationIsSelected || selectionSummary != nil
     }
     private var showsContact = false {
         didSet { (detail.navigationItem.titleView as? ConversationTitleButton)?.showsContact = showsContact }
@@ -372,11 +368,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             edgeScrollIndicator.detach()
             list.collectionView.showsVerticalScrollIndicator = false
             messages.collectionView.showsVerticalScrollIndicator = false
-            return
-        }
-        if keepsPortraitColumns, !conversationIsSelected {
-            edgeScrollIndicator.detach()
-            list.collectionView.showsVerticalScrollIndicator = true
             return
         }
         let visible = conversationIsSelected ? messages.collectionView : list.collectionView
@@ -749,6 +740,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         // including when the sidebar reverses to open another conversation.
         separator.isHidden = !showsDetailColumn
         updateColumnGeometry()
+    }
+
+    var isContactVisible: Bool { showsContact }
+
+    func restoreContact(named name: String) {
+        guard !showsContact else { return }
+        showContact(named: name)
     }
 
     /// Shows the contact beside the conversation, as Messages does with its inspector column.

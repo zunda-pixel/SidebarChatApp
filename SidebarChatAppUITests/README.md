@@ -11,10 +11,10 @@ changes anywhere in the app. Each test needs one layout and skips in the other.
 
 | Layout | Screens |
 | --- | --- |
-| Inner portrait, bottom tabs with split Chat | Home, Home detail (Item 3), Chat list, Chat selection mode with two rows checked, split conversation (Taylor Reed), contact inspector, Meeting Place |
+| Inner portrait, bottom tabs | Home, Home detail (Item 3), Chat list, Chat selection mode with two rows checked, full-width conversation (Taylor Reed), contact sheet, Meeting Place |
 | Landscape, sidebar | Home, Home detail, Chat list beside the sidebar, conversation in split view, expanded conversation, tiled sidebar opened from a conversation, selection mode with two rows checked, contact in the inspector column, Meeting Place in the detail |
 
-`InnerDisplayUITests/testPortraitConversationUsesTwoColumns` checks that the open inner display in portrait keeps the list and conversation visible together, supports expanding and restoring the conversation, keeps the composer above the bottom tabs, and opens the contact from the conversation title. Run with `--orientation portrait --only InnerDisplayUITests`.
+`InnerDisplayUITests/testPortraitConversationPushesFullWidthAndRestoresTabs` checks the full-width list and conversation push, hidden tabs in the conversation, and restored tabs after Back. Run with `--orientation portrait --only InnerDisplayUITests`.
 
 `ContextMenuUITests` covers the long-press menus:
 

@@ -6,7 +6,7 @@ import XCTest
 /// in the other. Run them through `tests/ui_snapshots.py`, which rotates the simulator, fixes the
 /// status bar at 9:41 and switches the appearance, so the screenshots do not depend on the clock.
 final class AppScreenSnapshotTests: SnapshotUITestCase {
-    // MARK: - Inner portrait, bottom tabs with split Chat
+    // MARK: - Inner portrait, bottom tabs
 
     func testPortraitHome() throws {
         try requirePortrait()

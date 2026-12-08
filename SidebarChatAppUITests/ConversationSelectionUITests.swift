@@ -1,8 +1,8 @@
 import XCTest
 
 final class ConversationSelectionUITests: SnapshotUITestCase {
-    func testSelectionCountReplacesAndRestoresTheConversation() throws {
-        try requireInnerDisplay()
+    func testLandscapeSelectionCountReplacesAndRestoresTheConversation() throws {
+        try XCTSkipIf(!isLandscape, "Selection detail uses split Chat")
         openConversation("Alex Morgan")
         tap(app.buttons["Select"])
         XCTAssertTrue(app.staticTexts["0 Conversations Selected"].waitForExistence(timeout: timeout))
@@ -20,8 +20,8 @@ final class ConversationSelectionUITests: SnapshotUITestCase {
         XCTAssertFalse(app.staticTexts["1 Conversation Selected"].exists)
     }
 
-    func testSelectionCountWithoutAnOpenConversation() throws {
-        try requireInnerDisplay()
+    func testLandscapeSelectionCountWithoutAnOpenConversation() throws {
+        try XCTSkipIf(!isLandscape, "Selection detail uses split Chat")
         tap(chatTab)
         waitForTransition()
         tap(app.buttons["Select"])
@@ -34,8 +34,8 @@ final class ConversationSelectionUITests: SnapshotUITestCase {
         XCTAssertTrue(conversationRow("Alex Morgan").isHittable)
     }
 
-    func testDeletingTheOpenConversationClosesTheSummaryAndDetail() throws {
-        try requireInnerDisplay()
+    func testLandscapeDeletingTheOpenConversationClosesTheSummaryAndDetail() throws {
+        try XCTSkipIf(!isLandscape, "Selection detail uses split Chat")
         openConversation("Alex Morgan")
         tap(app.buttons["Select"])
         tap(conversationRow("Alex Morgan"))
@@ -50,8 +50,4 @@ final class ConversationSelectionUITests: SnapshotUITestCase {
         XCTAssertTrue(app.buttons["Select"].exists)
     }
 
-    private func requireInnerDisplay() throws {
-        let frame = app.windows.firstMatch.frame
-        try XCTSkipIf(min(frame.width, frame.height) < 600, "Selection detail uses the inner display")
-    }
 }
