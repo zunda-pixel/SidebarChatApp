@@ -2,11 +2,11 @@ import XCTest
 
 /// Full-screen snapshots of each screen of the app, to catch unintended visual changes.
 ///
-/// Each test needs one layout: portrait with bottom tabs or landscape with the sidebar, and skips
+/// Each test needs one layout: inner portrait with bottom tabs or landscape with the sidebar, and skips
 /// in the other. Run them through `tests/ui_snapshots.py`, which rotates the simulator, fixes the
 /// status bar at 9:41 and switches the appearance, so the screenshots do not depend on the clock.
 final class AppScreenSnapshotTests: SnapshotUITestCase {
-    // MARK: - Portrait, bottom tabs
+    // MARK: - Inner portrait, bottom tabs with split Chat
 
     func testPortraitHome() throws {
         try requirePortrait()

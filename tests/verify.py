@@ -809,6 +809,7 @@ class Journey:
             require(bubble["y"] + bubble["height"] <= composer["y"], "The sent bubble must remain above the composer")
 
         self.wait("composer-sent", sent)
+        self.run("ios", "fold", "open")
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         self.wait("landscape-search", lambda entries: filtered(entries, search_at_top=False))
@@ -1049,13 +1050,12 @@ class Journey:
         self.run("ios", "key", "40")
         self.run("screenshot", "--output", str(self.output / "conversation-previews.png"))
         self.run("ios", "rotate", "portrait")
-        self.tap(self.wait("preview-portrait-detail", lambda entries: self.element(entries, "Back", "Button")))
         self.wait("preview-portrait-list", lambda entries: row_with_preview(entries, message))
 
     def verify_compact_row_margins(self):
         posture = None
         for target, orientation in (("closed", "portrait"), ("closed", "landscape-left"),
-                                    ("closed", "landscape-right"), ("open", "portrait")):
+                                    ("closed", "landscape-right")):
             if posture != target:
                 self.run("ios", "fold", target)
                 posture = target
@@ -1543,9 +1543,11 @@ class Journey:
         self.tap(initial_row)
 
         self.wait("portrait-detail", self.compact_detail)
+        self.run("ios", "fold", "open")
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         self.wait("landscape-preserved-detail", self.detail)
+        self.run("ios", "fold", "closed")
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.tap(self.wait("portrait-preserved-detail", self.compact_detail))
@@ -1565,6 +1567,7 @@ class Journey:
         for _ in range(4):
             self.run("swipe", "180,200", "180,815", "--duration", "0.4")
         self.wait("portrait-chat-scroll-restored", bottom_tab)
+        self.run("ios", "fold", "open")
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         def sidebar_button(entries):
@@ -1591,10 +1594,12 @@ class Journey:
             self.element(entries, "Home", "StaticText")
 
         self.wait("landscape-sidebar", sidebar_tabs)
+        self.run("ios", "fold", "closed")
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.wait("portrait-bottom-tab-restored", bottom_tab)
         self.tap(self.wait("portrait-home-before-rotation", lambda entries: self.element(entries, "Home", "RadioButton")))
+        self.run("ios", "fold", "open")
         self.run("ios", "rotate", "landscape-left")
         time.sleep(self.settle)
         label, frame = self.wait("landscape-home-sidebar-control", sidebar_button)
@@ -1861,6 +1866,7 @@ class Journey:
         restore, _ = self.wait("contact-expanded-closed", expanded_closed)
         self.tap(restore)
         self.wait("contact-restored", inspector_closed)
+        self.run("ios", "fold", "closed")
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.tap(self.wait("contact-portrait-title", title_capsule))
@@ -1871,6 +1877,7 @@ class Journey:
         self.wait("contact-sheet-closed", lambda entries: (
             self.latest_message_above_composer(entries), contact_closed(entries)
         ))
+        self.run("ios", "fold", "open")
         self.run("ios", "rotate", "landscape-left")
 
     def verify_detail_push(self):

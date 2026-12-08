@@ -4,8 +4,7 @@ import XCTest
 
 /// Launches the app and provides the steps and screenshot helpers shared by the UI tests.
 ///
-/// The tests run in the orientation the device is in: portrait with bottom tabs, or landscape with
-/// the sidebar. XCUIDevice does not rotate the iPhone Duo simulator, so rotate it beforehand with
+/// The tests run in the orientation the device is in: portrait with bottom tabs or landscape with the sidebar on the open inner display. XCUIDevice does not rotate the iPhone Duo simulator, so rotate it beforehand with
 /// `sim-use ios rotate`, or use `tests/ui_snapshots.py`. Snapshots are compared only on the
 /// simulator, where the test can read and write the reference images next to the test file. On a
 /// device, each screenshot is attached to the test result instead.
@@ -29,7 +28,7 @@ class SnapshotUITestCase: XCTestCase {
 
     // MARK: - Steps
 
-    /// The tab bar in portrait, the sidebar in landscape.
+    /// The tab bar in portrait, otherwise the sidebar or compact vertical tabs.
     var chatTab: XCUIElement {
         let tab = app.tabBars.buttons["Chat"]
         if tab.waitForExistence(timeout: 2) { return tab }

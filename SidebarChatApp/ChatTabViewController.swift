@@ -10,7 +10,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private lazy var compactListPane = ChatInputPane(content: compactList)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
     private var usesCompactStack = false
-    private var placementUpdatePending = false
+    private var contentLayoutUpdatePending = false
     private var rotation: UUID?
     private var hostingSidebarButtonPreference: Bool?
 
@@ -23,12 +23,14 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         !usesCompactStack && chat.selectedConversation != nil
     }
 
+    var hasConversationContent: Bool { currentConversation != nil || chat.hasSelectionSummary }
+
     override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
         tabBarController?.sidebar.isAvailable == true ? .disabled : .automatic
     }
 
     init() {
-        super.init(nibName: nil, bundle: nil)
+        super.init(navigationBarClass: ChatNavigationBar.self, toolbarClass: nil)
         setViewControllers([chat], animated: false)
         delegate = self
         compactListPane.title = "Conversations"
@@ -56,8 +58,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        updateTabPlacement()
+        updateContentLayout()
         tabBarController?.sidebar.delegate = self
+        if hasSelectedSplitConversation { tabBarController?.sidebar.preferredLayout = .overlap }
         if let tabs = tabBarController,
            let configuration = visualStyle(of: tabs)?.configuration,
            configuration.responds(to: #selector(setter: TabBarControllerAdaptiveConfiguration.wantsSidebarButtonInHostingNavigationBar)) {
@@ -76,41 +79,51 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-        super.viewWillTransition(to: size, with: coordinator)
         let transition = UUID()
         rotation = transition
-        if !coordinator.animate(alongsideTransition: nil, completion: { [weak self] _ in
+        let keepSidebarClosed = hasConversationContent
+            && (tabBarController?.sidebar.preferredPlacement == .tabBar || tabBarController?.sidebar.isHidden == true)
+        super.viewWillTransition(to: size, with: coordinator)
+        let restoreSidebar = { [weak self] in
+            guard let self, keepSidebarClosed,
+                  let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement == .sidebar else { return }
+            sidebar.preferredLayout = .overlap
+            sidebar.isHidden = true
+        }
+        if !coordinator.animate(alongsideTransition: { _ in restoreSidebar() }, completion: { [weak self] _ in
             guard let self, rotation == transition else { return }
+            restoreSidebar()
             rotation = nil
-            requestTabPlacementUpdate()
+            requestContentLayoutUpdate()
         }) {
+            restoreSidebar()
             rotation = nil
-            requestTabPlacementUpdate()
+            requestContentLayoutUpdate()
         }
     }
 
-    func requestTabPlacementUpdate() {
-        DispatchQueue.main.async { [weak self] in self?.updateTabPlacement() }
+    func requestContentLayoutUpdate() {
+        DispatchQueue.main.async { [weak self] in self?.updateContentLayout() }
     }
 
-    private func updateTabPlacement() {
+    private func updateContentLayout() {
         guard rotation == nil else { return }
-        guard let sidebar = tabBarController?.sidebar else { return }
-        let compact = sidebar.preferredPlacement == .tabBar
+        guard let tabs = tabBarController else { return }
+        let compact = tabs.traitCollection.horizontalSizeClass == .compact
         guard compact != usesCompactStack else { return }
-        if let coordinator = transitionCoordinator, !placementUpdatePending {
-            placementUpdatePending = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+        if let coordinator = transitionCoordinator, !contentLayoutUpdatePending {
+            contentLayoutUpdatePending = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
                 DispatchQueue.main.async {
                     guard let self else { return }
-                    self.placementUpdatePending = false
-                    self.updateTabPlacement()
+                    self.contentLayoutUpdatePending = false
+                    self.updateContentLayout()
                 }
             }
-            if placementUpdatePending { return }
+            if contentLayoutUpdatePending { return }
         }
-        guard !placementUpdatePending else { return }
+        guard !contentLayoutUpdatePending else { return }
 
-        applyTabPlacement(compact, conversation: currentConversation, scrollPosition: currentScrollPosition)
+        applyContentLayout(compact, conversation: currentConversation, scrollPosition: currentScrollPosition)
     }
 
     private var currentConversation: Conversation.ID? {
@@ -123,22 +136,22 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         usesCompactStack ? compactMessages.scrollPosition() : chat.messageScrollPosition
     }
 
-    func prepareDetailRotation(to placement: UITabBarController.Sidebar.Placement, size: CGSize) -> (() -> Void)? {
-        let compact = placement == .tabBar
+    func prepareDetailRotation(compact: Bool, size: CGSize) -> (() -> Void)? {
         guard compact != usesCompactStack, let conversation = currentConversation else { return nil }
         let position = currentScrollPosition
         return { [weak self] in
-            self?.applyTabPlacement(compact, conversation: conversation, scrollPosition: position, destinationSize: size)
+            self?.applyContentLayout(compact, conversation: conversation, scrollPosition: position, destinationSize: size)
         }
     }
 
-    private func applyTabPlacement(
+    private func applyContentLayout(
         _ compact: Bool, conversation: Conversation.ID?,
         scrollPosition: ChatMessagesViewController.ScrollPosition?,
         destinationSize: CGSize? = nil
     ) {
         guard compact != usesCompactStack, let sidebar = tabBarController?.sidebar else { return }
         usesCompactStack = compact
+        (navigationBar as? ChatNavigationBar)?.passesThroughBackground = !compact
         if compact {
             compactList.setSearchText(chat.searchText)
             if destinationSize == nil { chat.restoreConversation(nil) }
@@ -194,7 +207,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactMessages.showConversation(id)
     }
 
-    /// With bottom tabs, the contact slides up in a sheet over the conversation.
+    /// On compact displays, the contact slides up in a sheet over the conversation.
     private func showCompactContact(named name: String) {
         let pane = compactDetailPane
         guard topViewController === pane, pane.presentedViewController == nil else { return }
@@ -253,7 +266,10 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
         animator: any UITabBarController.Sidebar.Animating
     ) {
-        if !usesCompactStack, sidebar.preferredPlacement == .sidebar {
+        // UIKit can re-present the sidebar while adapting the same split to a new orientation.
+        // That is a layout change, not the user's request to deselect the conversation.
+        if tabBarController.selectedViewController === self, rotation == nil,
+           !usesCompactStack, sidebar.preferredPlacement == .sidebar {
             chat.sidebarVisibilityWillChange(sidebar, animator: animator)
         }
     }

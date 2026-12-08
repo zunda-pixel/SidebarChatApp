@@ -44,8 +44,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var conversationIsSelected = false
     private var selectionSummary: ConversationSelectionViewController?
     var hasSelectionSummary: Bool { selectionSummary != nil }
+    private var keepsPortraitColumns: Bool {
+        let widthClass = tabBarController?.traitCollection.horizontalSizeClass ?? traitCollection.horizontalSizeClass
+        return widthClass == .regular && view.bounds.height > view.bounds.width
+    }
     private var showsDetailColumn: Bool {
-        conversationIsSelected || selectionSummary != nil
+        conversationIsSelected || selectionSummary != nil || keepsPortraitColumns
     }
     private var showsContact = false {
         didSet { (detail.navigationItem.titleView as? ConversationTitleButton)?.showsContact = showsContact }
@@ -148,7 +152,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             splitLeading,
             splitTrailing,
             split.view.topAnchor.constraint(equalTo: view.topAnchor),
-            split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            split.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         ])
         split.didMove(toParent: self)
     }
@@ -370,6 +374,11 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             messages.collectionView.showsVerticalScrollIndicator = false
             return
         }
+        if keepsPortraitColumns, !conversationIsSelected {
+            edgeScrollIndicator.detach()
+            list.collectionView.showsVerticalScrollIndicator = true
+            return
+        }
         let visible = conversationIsSelected ? messages.collectionView : list.collectionView
         if let visible {
             edgeScrollIndicator.update(visible, show: show)
@@ -379,7 +388,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         // The outer navigation bar owns the header in both sidebar positions.
-        let usesOuterNavigationBar = tabBarController?.sidebar.isAvailable == true
+        let usesOuterNavigationBar = navigationController?.isNavigationBarHidden == false
         let topInset = usesOuterNavigationBar ? -(navigationController?.navigationBar.bounds.height ?? 0) : 0
         if additionalSafeAreaInsets.top != topInset {
             additionalSafeAreaInsets.top = topInset
@@ -387,6 +396,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateHingePosition()
         updateNavigationTitles()
         updateColumnGeometry()
+        if !isMovingPanes {
+            separator.isHidden = !showsDetailColumn || detailIsExpanded
+        }
         updateScrollIndicator()
     }
 
@@ -481,7 +493,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let listInset = -outgoingInset
         if listTrailing.constant != listInset {
             listTrailing.constant = listInset
-            selectTrailing?.constant = listInset - selectTrailingMargin
+        }
+        if let bar = listColumn.navigationController?.navigationBar {
+            let occlusion = bar.reservedRegions(kind: .occlusion)
+                .filter { $0.frame.intersects(bar.bounds) && $0.frame.maxX >= bar.bounds.maxX }
+                .map { bar.bounds.maxX - $0.frame.minX }
+                .max() ?? 0
+            selectTrailing?.constant = listInset - max(selectTrailingMargin, occlusion)
         }
         if splitTrailing.constant != trailing {
             splitTrailing.constant = trailing
