@@ -273,3 +273,23 @@ The final full-screen matrix was stopped during that host overload, and is not
 reported as a pass. The single existing landscape conversation snapshot passed;
 all 40 image references are unchanged. See the current evidence and outstanding
 verification in [Animation Testing scenarios](../tests/animation/README.md#swift-testing-integration-corrections-on-2026-12-08).
+
+Split-destination bar regression, 2026-12-08: making both Chat navigation
+containers local also moved Meeting Place's native Back control into the detail
+navigation bar and centered its title. The dark full-screen reference rejected
+this; the light image happened to remain within the existing pixel tolerance.
+`testLandscapeMeetingPlace()` now retains the image comparison and additionally
+checks the title against the body's leading edge within 1 pt, Back in the
+rightmost 84 pt, and the original conversation title position within 1 pt after
+Back, with a hittable composer. The new position checks both failed on the
+unfixed light build (`/tmp/sidebar-meeting-bar-before`).
+
+The detail and outer Chat navigation containers now use automatic integration
+for pushed destinations and local bars for the conversation. Both will-show and
+did-show callbacks reconcile the policy, including cancellation. The existing
+references and added position checks pass in light and dark
+(`/tmp/sidebar-meeting-bar-fixed-containers`). The unchanged
+`tests/verify.py --detail-push --record --settle 2` journey also passed;
+`/tmp/sidebar-meeting-bar-push/transitions.mp4` and its consecutive push/pop frames
+were reviewed: navigation stayed horizontal in the detail pane, the list stayed
+in place, and switching conversations while pushed returned to the new conversation.

@@ -910,9 +910,29 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     func navigationController(
+        _ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool
+    ) {
+        guard navigationController === detailNavigation else { return }
+        updateDetailBarContainer(for: viewController)
+    }
+
+    private func updateDetailBarContainer(for viewController: UIViewController) {
+        guard let detailNavigation else { return }
+        let behavior: UIBarContainerBehavior = viewController === detail ? .local : .automatic
+        for container in [detailNavigation, navigationController].compactMap({ $0 })
+            where container.barContainerBehavior != behavior {
+            container.barContainerBehavior = behavior
+            container.setNeedsUpdateOfVerticalBarConfiguration()
+        }
+    }
+
+    func navigationController(
         _ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool
     ) {
-        guard navigationController === detailNavigation, viewController === detail, conversationIsSelected else { return }
+        guard navigationController === detailNavigation else { return }
+        // Reapply the actual destination after an interactive transition is cancelled.
+        updateDetailBarContainer(for: viewController)
+        guard viewController === detail, conversationIsSelected else { return }
         navigationItem.setRightBarButton(detailSizeItem, animated: false)
         self.navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
     }

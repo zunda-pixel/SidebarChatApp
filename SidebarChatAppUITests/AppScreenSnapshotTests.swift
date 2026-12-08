@@ -149,8 +149,26 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         defer { app.terminate() }
         try requireLandscape()
         try await openConversation("Taylor Reed")
+        let conversationTitleBeforePush = app.navigationBars.buttons["Taylor Reed"].firstMatch.frame
         try await openMeetingPlace()
         try await assertScreen(named: "meeting-place")
+        let title = app.navigationBars["Meeting Place"].staticTexts["Meeting Place"]
+        let location = app.staticTexts["2 p.m. at the station entrance"]
+        let back = app.buttons["Back"].firstMatch
+        try #require(title.exists && location.exists && back.exists)
+        #expect(abs(title.frame.minX - location.frame.minX) <= 1,
+                "Keep the destination title at the detail pane's leading edge")
+        #expect(back.frame.minX >= app.windows.firstMatch.frame.maxX - 84,
+                "Keep the native Back control in the right vertical toolbar")
+        try tap(back)
+        let conversationTitle = app.navigationBars.buttons["Taylor Reed"].firstMatch
+        let composer = app.textViews["Message"]
+        try #require(conversationTitle.waitForExistence(timeout: timeout))
+        try await waitForTransition()
+        #expect(composer.isHittable)
+        #expect(abs(conversationTitle.frame.minX - conversationTitleBeforePush.minX) <= 1
+                && abs(conversationTitle.frame.minY - conversationTitleBeforePush.minY) <= 1,
+                "Restore the local conversation title when returning from the destination")
     }
 
     @Test
