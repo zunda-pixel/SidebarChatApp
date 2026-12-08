@@ -630,24 +630,20 @@ pixel area is below the whole-screen snapshot tolerance.
 
 ## Composer background material
 
-Use one native input blur material: regular in light appearance and ultra-thin in
-dark appearance, with a native separator hairline. Keep it inside the same 41 pt
-capsule; preserve the 44 pt control height and bottom gap.
-Messages still scroll behind it, but their text must be softened by the input
-material rather than refracted sharply through standalone button glass.
+Use the same regular interactive UIGlassEffect as Messages’ entryViewStatic,
+applied to the background UIView through UIKitCorePrivate. Preserve the 41 pt
+capsule, 44 pt control height and bottom gap. Let the material adapt to appearance;
+do not substitute a blur or draw an extra separator rim.
 
 Run `python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --only ComposerMaterialUITests`
-in portrait/landscape and light/dark. The Debug-only `COMPOSER_MATERIAL_FIXTURE=1`
-launch environment hosts the production composer over text-sized white strokes
-on a blue backdrop. Measure their red-channel range from one screenshot: it must
-be at most 40. The neutral half must stay within 10 of Messages' sampled neutral
-surface (light 253, dark 31). Attach the screenshot and measured values. The test
-then relaunches the normal app and enters/sends a local sample draft to check that
-the material does not intercept input. The fixture is absent from Release and is
-not used by animation scenarios or normal launches.
+in portrait/landscape and light/dark. The Debug-only fixture hosts the production
+composer over white strokes and blue. Compare its interior and top/bottom rim
+against the native ChatKit references at the existing 0.99 / 0.98 precision.
+The neutral half must remain within 10 of Messages’ light 253 / dark 31 samples.
+The test then enters and sends a draft in the normal app.
 
-Review real conversation screenshots while scrolling a sent bubble under the
-composer, with the keyboard hidden. Confirm the field's rim remains visible,
-backdrop text is softened and the surrounding pane stays clear. Compare the
-provided Messages references in the same appearance. Keep existing snapshot
-precision; update references only for an intended material appearance change.
+Native reference generation and runtime checks live in
+[the separate experiment](../../../../tests/experiments/message-entry-glass/README.md).
+Do not regenerate these references from the candidate composer. Review actual
+conversation underlap screenshots in both appearances with the same display
+placement, scale and bubble position before claiming a visual match.

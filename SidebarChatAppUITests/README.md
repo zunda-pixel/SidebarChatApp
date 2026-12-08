@@ -360,51 +360,38 @@ and all eight discovery tests passed, including discovery of the new suite.
 
 ### Message composer background
 
-`ComposerMaterialUITests` measures the production composer over a fixed blue
-backdrop with text-sized white strokes, then opens a normal conversation and
-checks draft entry, sending and draft clearing. Run it through
-`tests/ui_snapshots.py --only ComposerMaterialUITests` in both orientations and
-appearances. The Debug-only fixture avoids accessibility occlusion while scrolling;
-it does not replace the production composer. It requires red-channel stroke
-contrast at most 40, and a neutral surface within 10 of Messages' measured
-light 253 / dark 31.
+`ComposerMaterialUITests/testComposerMatchesMessagesMaterial()` compares the
+production composer's interior and top/bottom rims against reference crops
+captured from ChatKit's `entryViewStatic`, in portrait/landscape and light/dark.
+It uses the existing 0.99 pixel / 0.98 perceptual precision, checks neutral color,
+and enters/sends a real local draft after leaving the Debug-only fixture.
 
-The original glass rejected this check with contrast 81
-(`/tmp/sidebar-composer-baseline-final`). A single native blur material now
-softens background lettering: systemMaterial in light appearance and
-systemUltraThinMaterial in dark appearance. The selected presets passed both
-orientations, including actual draft/send checks: light at
-`/tmp/sidebar-composer-regular-light`, dark at
-`/tmp/sidebar-composer-appearance-material`. Portrait contrast was 27 / 11 and
-neutral RGB was (245, 246, 245) / (31, 31, 31). The fixed-backdrop before/after
-images were reviewed in `/tmp/sidebar-composer-material-review.png`.
+The standalone [runtime experiment](../tests/experiments/message-entry-glass/README.md)
+checks class/selector availability, calls the native configuration, and confirms
+that its effect equals public regular glass with `isInteractive = true` on
+Duo 3 / iOS 27.3. The production UIView uses that public effect through
+UIKitCorePrivate's existing setter; package pins and animation suites are unchanged.
+Four native reference captures repeated byte-for-byte at the pixel level after
+reducing the exploratory experiment to its checked-in source. Evidence is in
+`/tmp/sidebar-native-material-reference` and `/tmp/sidebar-glass-config-inspection.txt`.
 
-Earlier material trials remain captured under `/tmp/sidebar-composer-*`: stacked
-materials made the neutral dark surface too light; clear glass and thinner light
-materials left excessive stroke contrast. These failures retained the same limits.
-The initial scrolling setup could not reliably locate occluded text through AX;
-the fixed backdrop replaced that setup without changing the material limits.
+The earlier blur-only fix (`7492e4f`) softened text more than Messages and removed
+its native rim. Its contrast-at-most-40 assertion encoded that unwanted appearance;
+it is superseded by native material snapshots. Those references are produced by
+ChatKit, never recorded from the candidate composer. The initial crop test exposed
+a one-pixel difference because UIStackView rounds the text view separately; the
+comparison now uses the fixed capsule origin vertically and the shared backdrop
+marker horizontally, independently of UIStackView rounding, with unchanged precision.
 
-Messages comparison screenshots are
+Messages comparison screenshots remain at
 `/tmp/sidebar-native-messages-light-overlap.png` and
-`/tmp/sidebar-native-messages-dark-overlap.png`. The user authorized sending
-comparison messages. Native Return sent multiple test bubbles in the simulator's
-Kate Bell demo conversation; the remaining partial draft was cleared.
+`/tmp/sidebar-native-messages-dark-overlap.png`. The user authorized sending test
+messages. Native Return sent multiple test bubbles in the Kate Bell demo thread;
+the remaining partial draft was cleared.
 
-Related screen verification passed 12 focused AppScreenSnapshotTests cases:
-conversation/contact in portrait and conversation/expanded/contact/Meeting Place
-in landscape, light and dark (`/tmp/sidebar-composer-screens`, dark landscape
-recheck at `/tmp/sidebar-composer-screens-recheck`). Only the reviewed expanded
-dark reference changed; its differing pixels were confined to x=59...2599,
-y=1800...1922, the composer. The other 39 references are byte-for-byte unchanged,
-and precision remains 0.99 / 0.98. All four screen montages were reviewed.
-
-Original `send-message` and `expand-restore` recorded scenarios passed at
-`/tmp/sidebar-composer-animation`, including sync alignment. Their synchronized
-`transition-review.jpg` frame sheets show the stationary composer through send and
-continuous pane resizing. The production animation suite source and package pins
-are unchanged. Real portrait underlap screenshots were also reviewed in
-`/tmp/sidebar-composer-fixed-light-underlap.png` and
-`/tmp/sidebar-composer-fixed-dark-underlap.png`: the outgoing color remains visible
-but lettering is softened. Source verification and all eight discovery tests
-passed. Restored light portrait and Slow Animations after verification.
+The final native-reference matrix passed all four orientation/appearance cases,
+including real draft/send checks, at `/tmp/sidebar-native-material-marker-final`.
+Landscape conversation, expanded conversation, contact and Meeting Place snapshots
+also passed in both appearances at `/tmp/sidebar-contact-screens-final`. The expanded
+dark reference restores the native-glass reference from `26c40ea`; all comparison
+precision remains unchanged.

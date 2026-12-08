@@ -1,9 +1,10 @@
 import UIKit
+import UIKitCorePrivate
 
 final class ChatComposerView: UIView, UITextViewDelegate {
     private let editor = UITextView()
     private let placeholder = UILabel()
-    private let background = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
+    private let background = UIView()
     private lazy var preferredHeight = heightAnchor.constraint(equalToConstant: 44)
     private let sendButton = UIButton(type: .system)
 
@@ -49,9 +50,6 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (composer: Self, _) in
             composer.setNeedsLayout()
         }
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (composer: Self, _) in
-            composer.updateInputMaterial()
-        }
 
         var sendStyle = UIButton.Configuration.filled()
         sendStyle.image = UIImage(systemName: "arrow.up")
@@ -72,10 +70,11 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         ])
         sendButton.addAction(UIAction { [weak self] _ in self?.onSend?() }, for: .primaryActionTriggered)
 
-        // Text entry needs a blurred material, rather than the refracting surface
-        // of a standalone glass button, so scrolling message text stays softened.
+        // Messages uses regular, interactive glass on its text-entry surface.
+        let inputGlass = UIGlassEffect(style: .regular)
+        inputGlass.isInteractive = true
+        background._setGlassEffect(inputGlass)
         background.cornerConfiguration = .capsule(maximumRadius: 21)
-        background.clipsToBounds = true
         background.isUserInteractionEnabled = false
         background.translatesAutoresizingMaskIntoConstraints = false
         insertSubview(background, at: 0)
@@ -108,21 +107,6 @@ final class ChatComposerView: UIView, UITextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        updateInputMaterial()
-    }
-
-    private func updateInputMaterial() {
-        guard window != nil else { return }
-        // Match perceived input opacity in each appearance without stacking fills.
-        let style: UIBlurEffect.Style = traitCollection.userInterfaceStyle == .dark
-            ? .systemUltraThinMaterial : .systemMaterial
-        background.effect = UIBlurEffect(style: style)
-        background.layer.borderWidth = 1 / max(1, traitCollection.displayScale)
-        background.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
     }
 
     override func layoutSubviews() {
