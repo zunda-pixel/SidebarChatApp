@@ -160,6 +160,27 @@ target sets `TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS` to an empty value.
 
 ## Results
 
+Search toolbar containment fix, 2026-12-08: automatic bar integration promoted the
+list's active search into the split container, whose bounds include the offscreen
+detail pane. The field was laid out beyond its visible column and disappeared from
+the accessibility query. Setting the primary navigation controller's
+[`barContainerBehavior`](https://developer.apple.com/documentation/uikit/uinavigationcontroller/barcontainerbehavior)
+to `.local` keeps the native toolbar inside the list column.
+`ConversationSearchUITests` additionally checks focused hittability, horizontal
+bounds, clearance above the software keyboard, and the displayed query. It retains
+all existing zero-results, guidance, clearing and filtering assertions. The original
+app screenshot attachment is retained alongside an orientation-normalized screen
+capture for visual review on Duo.
+
+The full-screen matrix passed all 32 comparisons in portrait/landscape light/dark
+with both fixes applied: `/tmp/sidebar-search-contact-snapshots`. Reference paths,
+PNG hashes, crop regions, and 0.99/0.98 image precision remain unchanged.
+The search test passed all four orientation/appearance combinations in
+`/tmp/sidebar-search-fixed-matrix`, including keyboard clearance and visible query
+checks. The normalized light/dark search screenshots were visually reviewed. Together
+these runs resolve all four contact/search failures reported by the migration baseline.
+
+
 Contact inspector width fix, 2026-12-08: UIKit's automatic minimum left only 280 pt
 for the contact content, narrowing the inspector from the reference's 404 pt to
 364 pt once its 84 pt trailing safe area was included. Setting the content minimum
@@ -175,12 +196,13 @@ with 64 of 68 executions passing and no skipped tests. The 40 reference PNGs had
 same paths and SHA-256 hashes before and after the run. Full-screen snapshots passed
 30 of 32 comparisons; all eight cropped menu comparisons passed.
 
-The remaining four migrated-test failures also reproduce with the original XCTest
+The four migrated-test failures from that baseline also reproduced with the original XCTest
 sources: the landscape contact snapshot differs from its reference in both appearances,
 and the landscape search field disappears from the accessibility query when typing
 begins. The contact difference was confirmed before migration in both appearances;
 the search error was reproduced from commit `62a0bea` in a separate checkout. These
-failures remain visible; neither the reference images nor the checks were relaxed.
+failures were retained at the migration baseline; the contact and search fixes above
+now resolve them with the same reference images and comparison criteria.
 
 The full run also exercised the existing AnimationTesting integration suite. Its first
 open-conversation capture was inconclusive in both appearances because the initial

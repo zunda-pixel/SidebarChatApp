@@ -125,7 +125,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         split.displayModeButtonVisibility = .never
         split.presentsWithGesture = false
         split.preferredPrimaryColumnWidthFraction = 1
-        // Preserve room for the contact rows; UIKit's automatic minimum can shrink them to 280 pt.
+        // UIKit's automatic minimum can leave only 280 pt for contact content.
         split.minimumInspectorColumnWidth = 320
         split.minimumSecondaryColumnWidth = 0
         split.minimumPrimaryColumnWidth = 0
@@ -135,6 +135,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split._setShowsSeparators(false)
         }
         let primary = UINavigationController(rootViewController: listColumn)
+        // Keep focused search inside the list column, including when the detail is offscreen.
+        primary.barContainerBehavior = .local
         split.setViewController(primary, for: .primary)
 
         configureDetail()
