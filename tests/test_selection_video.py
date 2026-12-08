@@ -45,6 +45,31 @@ class SelectionRowTrackingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "title changes spacing"):
                 verify("captured-reversal", row=3)
 
+    def test_native_reversal_tracks_the_pane_while_it_coasts_then_reverses(self):
+        recording = [self.frame("selection-native-" + name + ".png")
+                     for name in ("coasting", "turning", "incoming", "settled")]
+        with patch("verify_selection_video.frames", return_value=iter(recording)), contextlib.redirect_stdout(io.StringIO()):
+            verify("native-reversal", row=2, interrupted=True)
+
+    def test_native_reversal_rejects_a_clipped_name_and_independent_title_motion(self):
+        original = self.frame("selection-native-incoming.png")
+        final = self.frame("selection-native-settled.png")
+        # Native title at x=434…542. Remove the trailing name while keeping its avatar.
+        clipped = bytearray(original)
+        for y in range(33, 46):
+            start, end = (y * WIDTH + 515) * 3, (y * WIDTH + 555) * 3
+            clipped[start:end] = b"\xff" * (end - start)
+        # Move the title alone 12 px, leaving the received message stationary.
+        shifted = bytearray(original)
+        for y in range(19, 58):
+            start, end = (y * WIDTH + 425) * 3, (y * WIDTH + 565) * 3
+            shifted[start:end] = b"\xff" * 36 + original[start:end - 36]
+        for name, frame, error in [("clipped", clipped, "title is clipped"),
+                                   ("shifted", shifted, "message shifts relative")]:
+            with self.subTest(name=name), patch("verify_selection_video.frames", return_value=iter([bytes(frame), final])):
+                with self.assertRaisesRegex(ValueError, error):
+                    verify(name, row=2, interrupted=True)
+
     def test_reversal_still_rejects_vertical_message_motion(self):
         original = self.frame("selection-reversing.png")
         shifted = bytearray(original)

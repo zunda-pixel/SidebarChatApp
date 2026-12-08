@@ -76,6 +76,47 @@ def measure(frame, edge, relative_to_title=False):
     return title, message
 
 
+
+def measure_reversal(frame, edge):
+    # The transparent bar can show gray message text behind the title. Locate
+    # the incoming pane from its received bubble, then its teal title avatar.
+    # This excludes an outgoing title and Select while the new title is offscreen.
+    start = None
+    leading = None
+    for x in range(WIDTH // 3, CONTENT_RIGHT):
+        gray = 0
+        for y in range(88, 104):
+            pixel = (y * WIDTH + x) * 3
+            red, green, blue = frame[pixel:pixel + 3]
+            gray += 175 < red < 245 and abs(red - green) < 8 and abs(green - blue) < 8
+        if gray >= 5:
+            if start is None:
+                start = x
+            if x - start >= 20:
+                leading = start
+                break
+        else:
+            start = None
+    if leading is None:
+        return measure(frame, edge, relative_to_title=True)
+    avatar = []
+    for x in range(max(WIDTH // 3, leading - 15), min(leading + 50, CONTENT_RIGHT)):
+        teal = 0
+        for y in range(29, 48):
+            pixel = (y * WIDTH + x) * 3
+            red, green, blue = frame[pixel:pixel + 3]
+            teal += red < 110 and green - red > 20 and blue - red > 25 and abs(blue - green) < 45
+        if teal >= 4:
+            avatar.append(x)
+    message = ink_bounds(frame, leading + 3, min(leading + 230, CONTENT_RIGHT), 84, 104, 140)
+    if not avatar:
+        # Older regression fixtures use a plain title without an avatar.
+        return ink_bounds(frame, leading, min(leading + 150, CONTENT_RIGHT), 33, 46, 170), message
+    left, right = avatar[0], avatar[-1]
+    name = ink_bounds(frame, right + 2, min(left + 150, CONTENT_RIGHT), 33, 46, 170)
+    return (left, name[1] if name else right, 33, 45), message
+
+
 def divider_x(frame, edge):
     # Find the vertical divider near the selected row's trailing edge,
     # above the navigation title and the rows.
@@ -225,7 +266,7 @@ def verify(path, row=None, interrupted=False):
             widest_sidebar = max(widest_sidebar, sidebar_width(frame))
         edge = list_edge(frame, row)
         if edge is not None:
-            measured.append((index, edge, divider_x(frame, edge), *measure(frame, edge, relative_to_title=interrupted)))
+            measured.append((index, edge, divider_x(frame, edge), *(measure_reversal(frame, edge) if interrupted else measure(frame, edge))))
     if not measured:
         raise ValueError("No highlighted target row found in the recording")
     if interrupted and not 0 < widest_sidebar < round(WIDTH * 280 / 951) - 5:
@@ -239,6 +280,7 @@ def verify(path, row=None, interrupted=False):
     message_checks = 0
     errors = []
     previous_title_x = WIDTH
+    previous_message_x = None
     for index, edge, divider, title, message in measured:
         if edge <= final_edge + 6:
             continue
@@ -258,9 +300,14 @@ def verify(path, row=None, interrupted=False):
                     reference = divider
                 if not interrupted and abs(title[0] - reference - (final_title[0] - final_divider)) > 3:
                     errors.append(f"{timestamp}: the title changes spacing from the divider")
-                if title[0] > previous_title_x + 3:
+                # Before its velocity reverses, the pane can still coast right.
+                # Reject title motion beyond that pane motion at the same 3 px limit.
+                pane_step = (max(0, message[0] - previous_message_x)
+                             if interrupted and message and previous_message_x is not None else 0)
+                if title[0] > previous_title_x + pane_step + 3:
                     errors.append(f"{timestamp}: the title moves back to the right")
                 previous_title_x = title[0]
+                previous_message_x = message[0] if message else None
         # In a reversal follow the incoming detail's title, not the departing list.
         if interrupted and not title:
             continue
