@@ -1,0 +1,81 @@
+{
+  "id": "select-deselect",
+  "checks": [
+    {
+      "expected": {
+        "value": {
+          "_0": -20
+        }
+      },
+      "id": "select-follows-list-while-deselecting",
+      "maximumLeadingGap": 0.25,
+      "minimumCoverage": 0.9,
+      "minimumFrames": 3,
+      "reference": "list",
+      "referenceEdge": "maxX",
+      "required": true,
+      "requirements": {
+        "device": "any",
+        "slowAnimations": "any"
+      },
+      "subject": "select",
+      "subjectEdge": "maxX",
+      "tolerance": 1,
+      "type": "relativePosition",
+      "window": {
+        "start": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "begin",
+          "occurrence": 0,
+          "offset": 0
+        },
+        "end": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "end",
+          "occurrence": 0,
+          "offset": 0.3
+        }
+      }
+    },
+    {
+      "expected": {
+        "value": {
+          "_0": -16
+        }
+      },
+      "id": "select-label-keeps-its-inset",
+      "maximumLeadingGap": 0.25,
+      "minimumCoverage": 0.9,
+      "minimumFrames": 3,
+      "reference": "select",
+      "referenceEdge": "maxX",
+      "required": true,
+      "requirements": {
+        "device": "any",
+        "slowAnimations": "any"
+      },
+      "subject": "select.label",
+      "subjectEdge": "maxX",
+      "tolerance": 1,
+      "type": "relativePosition",
+      "window": {
+        "start": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "begin",
+          "occurrence": 0,
+          "offset": 0
+        },
+        "end": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "end",
+          "occurrence": 0,
+          "offset": 0.3
+        }
+      }
+    }
+  ]
+}

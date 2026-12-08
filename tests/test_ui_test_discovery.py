@@ -8,7 +8,8 @@ class UITestDiscoveryTests(unittest.TestCase):
         suites = ui_snapshots.test_classes()
         self.assertIn('testLandscapePanesReachTheBottomEdge()', suites['InnerDisplayUITests'])
         self.assertEqual(suites['AnimationIntegrationTests'], [
-            'testLandscapeRecordedAnimations(_:)', 'testLandscapeHingePreservesConversation(_:)'])
+            'testLandscapeRecordedAnimations(_:)', 'testLandscapeSelectMotionDuringDeselect()',
+            'testLandscapeHingePreservesConversation(_:)'])
 
     def test_landscape_swift_testing_suite_is_not_run_in_portrait(self):
         jobs = ui_snapshots.make_jobs(['portrait', 'landscape'], ['light'], None)

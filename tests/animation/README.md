@@ -826,3 +826,45 @@ when one-minute load fell below eight. A further post-build spike occurred durin
 the final fault/control phase. Host/system services were not modified to obtain
 passing results. Full build logs and strict success/error validation are retained
 with the final UI outputs.
+
+
+### Select button during conversation deselection (2026-12-08)
+
+The user recording showed Select moving abruptly as the conversation closed.
+A recorded `close-then-reopen` reproduction found a 64 pt final jump: the list
+inset and navigation-bar occlusion reserved the same toolbar region twice.
+The fix respects the stricter trailing boundary once, retaining UIKit's live
+sidebar animation and the settled navigation-bar appearance.
+
+`select-deselect.suite.json` requires the Select bar to stay 20 pt inside the
+list's trailing edge, and its public UILabel to stay 16 pt inside the bar, both
+within 1 pt throughout the first sidebar transition and its settling interval.
+The first check rejected the original trace with a 63.93 pt worst error
+(`/tmp/sidebar-select-before/regression-check`). Both checks measured 0.0 pt
+worst error after the fix (`/tmp/sidebar-select-fixed/run-01`).
+
+Verification on iPhone Duo 3 (iOS 27.3):
+
+- Native Swift Testing `testLandscapeSelectMotionDuringDeselect()` passed in
+  light and dark appearance, including all 13 original scenario checks and both
+  additional checks (`/tmp/sidebar-select-native`).
+- Twenty valid normal-speed repetitions passed the original 13 and additional
+  two checks. These were 19 of the first 20 attempts plus one additional attempt
+  (`/tmp/sidebar-select-20`, `/tmp/sidebar-select-additional`). Original run 15
+  remains inconclusive because of a 72.8 ms sample gap against the unchanged
+  50 ms limit; its artifacts were retained.
+- Row-tap and sidebar-button deselection recordings at normal speed and Slow
+  Animations passed the pixel check (117, 121, 287 and 287 frames respectively).
+  Consecutive-frame review confirmed Select follows the list without the final
+  jump (`/tmp/sidebar-select-recordings/*-review.jpg`, original MP4s alongside).
+- `reselect-during-close`, `contact-title`, and `contact-title-expanded` passed
+  all checks (`/tmp/sidebar-select-related`), as did all four ordinary-open
+  setup runs, including optional checks.
+
+The production suites in `AnimationTestingSupport.swift`, package pins and all
+40 snapshot reference images remain unchanged. Source rules and the eight test
+selection/discovery and six selection-video unit checks passed.
+
+The landscape screen matrix also passed all 18 checks (nine light, nine dark;
+zero failures or skips) against the existing references in
+`/tmp/sidebar-select-snapshots`. Both exported screen montages were reviewed.

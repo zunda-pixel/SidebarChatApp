@@ -495,7 +495,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 .filter { $0.frame.intersects(bar.bounds) && $0.frame.maxX >= bar.bounds.maxX }
                 .map { bar.bounds.maxX - $0.frame.minX }
                 .max() ?? 0
-            selectTrailing?.constant = listInset - max(selectTrailingMargin, occlusion)
+            // The list inset can already exclude the vertical toolbar. Respect both
+            // trailing boundaries without subtracting the same reserved region twice.
+            selectTrailing?.constant = min(listInset - selectTrailingMargin, -occlusion)
         }
         if splitTrailing.constant != trailing {
             splitTrailing.constant = trailing
@@ -988,6 +990,9 @@ extension ChatSplitViewController {
         probe.track("detail") { [weak self] in self?.messages.view }
         probe.track("composer") { [weak self] in self?.messages.composer }
         probe.track("select") { [weak self] in self?.list.selectBar }
+        probe.track("select.label") { [weak self] in
+            self.flatMap { label(in: $0.list.selectBar, text: "Select") }
+        }
         probe.trackGroup("message.") { [weak self] in self?.messages.visibleBubbles() ?? [] }
         probe.trackGroup("text.") { [weak self] in self?.messages.visibleBubbleTexts() ?? [] }
     }

@@ -20,6 +20,15 @@ struct AnimationIntegrationTests {
 
     @Test(arguments: ["open-conversation", "contact-title", "contact-title-expanded", "reselect-during-close"])
     func testLandscapeRecordedAnimations(_ scenario: String) async throws {
+        try await checkRecordedAnimation(scenario)
+    }
+
+    @Test
+    func testLandscapeSelectMotionDuringDeselect() async throws {
+        try await checkRecordedAnimation("close-then-reopen")
+    }
+
+    private func checkRecordedAnimation(_ scenario: String) async throws {
         let app = application()
         // XCTest's mirrored UIKit accessibility logs synchronously block animation callbacks.
         // Measure the in-process trace without that logging cost; keep every suite check active.
@@ -66,6 +75,23 @@ struct AnimationIntegrationTests {
                 ])
                 let titleReport = Evaluator.evaluate(title, on: trace)
                 AnimationSwiftTesting.expectPasses(titleReport)
+            }
+            if scenario == "close-then-reopen" {
+                let window = TimeWindow(
+                    from: .event("transition.sidebar", .begin),
+                    to: .event("transition.sidebar", .end, offset: 0.3)
+                )
+                let motion = CheckSuite(id: "select-deselect", checks: [
+                    Check("select-follows-list-while-deselecting", .relativePosition(RelativePosition(
+                        subject: "select", .maxX, reference: "list", .maxX,
+                        expected: .value(-20), tolerance: 1, window: window
+                    ).sampling(leadingGap: 0.25))),
+                    Check("select-label-keeps-its-inset", .relativePosition(RelativePosition(
+                        subject: "select.label", .maxX, reference: "select", .maxX,
+                        expected: .value(-16), tolerance: 1, window: window
+                    ).sampling(leadingGap: 0.25))),
+                ])
+                AnimationSwiftTesting.expectPasses(Evaluator.evaluate(motion, on: trace))
             }
             for result in report.results where !result.required {
                 #expect(result.status == .pass, "\(result.id): \(result.summary)")

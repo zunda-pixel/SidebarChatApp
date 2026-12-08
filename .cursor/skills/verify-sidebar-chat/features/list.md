@@ -78,6 +78,33 @@ python3 tests/verify_selection_video.py --select-button deselect-row.mp4
 python3 tests/verify_selection_video.py --select-button open-sidebar.mp4
 ```
 
+The Select bar must stay 20 pt inside the list's trailing edge through the moving
+frames and the completion layout. Its native label stays 16 pt inside that bar.
+The list inset can already reserve the vertical toolbar; subtracting the toolbar
+again causes a 64 pt jump at completion. Both boundaries constrain the same
+trailing position, so apply the stricter boundary once.
+
+The native Swift Testing regression runs in both appearances:
+
+```sh
+python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --orientation landscape \
+  --only AnimationIntegrationTests/testLandscapeSelectMotionDuringDeselect
+```
+
+For repeated traces and the supplemental 1 pt checks:
+
+```sh
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" \
+  --scenario close-then-reopen --runs 20 --output /tmp/select-deselect
+../swift-animation-testing/.build/debug/animation-testing evaluate \
+  --trace /tmp/select-deselect/run-01/trace.json \
+  --suite tests/animation/select-deselect.suite.json --report-dir /tmp/select-deselect/check
+```
+
+Evaluate every repeated trace. Keep the original `close-then-reopen` suite active
+alongside the supplemental suite. Check both the Select bar's position and its
+actual label (`select.label`) so independent native item movement is observed.
+
 Capture Select in settled split and compact Chat with `sim-use screenshot`. Compare the text weight, glass capsule and button height. The split button should use the same UIKit navigation bar drawing as the compact button and align vertically with the sidebar button.
 
 ## Gotchas
