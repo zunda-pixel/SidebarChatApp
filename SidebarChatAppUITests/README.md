@@ -293,3 +293,37 @@ references and added position checks pass in light and dark
 `/tmp/sidebar-meeting-bar-push/transitions.mp4` and its consecutive push/pop frames
 were reviewed: navigation stayed horizontal in the detail pane, the list stayed
 in place, and switching conversations while pushed returned to the new conversation.
+
+### Native timing without system-log reflection
+
+Recorded-scenario launches set `OS_ACTIVITY_MODE=disable` and attach that setting
+as `measurement-environment.txt`. This excludes XCTest's synchronous UIKit
+accessibility logging from the measured process. AnimationTesting's in-process
+trace, original suites, optional assertions, 50 ms callback limit and minimum
+three samples remain active. Other UI launches retain their normal logging.
+
+`AnimationIntegrationTests/rejectsInjectedMainThreadStall()` is a positive control
+compiled only with `ANIMATION_TESTING_DEFECTS`. It shares `measurementLoggingMode`
+with the recorded scenarios, injects the existing 120 ms main-thread defect and
+requires the original callback check to fail. Run it after an error-free
+`TEST BUILD SUCCEEDED` from this build:
+
+```sh
+sim-use ios fold open --device "$SIM_USE_DEVICE"
+sim-use ios rotate landscape-left --device "$SIM_USE_DEVICE"
+xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
+  -destination "id=$SIM_USE_DEVICE" -derivedDataPath /tmp/sidebar-animation-clean-defects \
+  -clonedSourcePackagesDirPath "$PWD/DerivedData/SourcePackages" \
+  -disableAutomaticPackageResolution \
+  SWIFT_ACTIVE_COMPILATION_CONDITIONS='$(inherited) ANIMATION_TESTING_DEFECTS' build-for-testing
+
+xcodebuild test-without-building \
+  -xctestrun /tmp/sidebar-animation-clean-defects/Build/Products/*iphonesimulator*.xctestrun \
+  -destination "id=$SIM_USE_DEVICE" \
+  '-only-testing:SidebarChatAppUITests/AnimationIntegrationTests/rejectsInjectedMainThreadStall()'
+```
+
+Verified at `/tmp/sidebar-native-delay-control.xcresult`: one control passed with
+zero skipped tests, while its attached original callback report detected two
+intervals above 50 ms, with a 142 ms maximum. The control is absent from ordinary
+builds, so the normal integration run has no additional skipped test.

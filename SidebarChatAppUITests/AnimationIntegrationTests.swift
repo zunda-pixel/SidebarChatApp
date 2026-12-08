@@ -10,6 +10,7 @@ import XCUIAutomation
 @MainActor
 struct AnimationIntegrationTests {
     private let timeout: TimeInterval = 20
+    static let measurementLoggingMode = "disable"
 
     private func application() -> XCUIApplication {
         let app = XCUIApplication()
@@ -20,6 +21,11 @@ struct AnimationIntegrationTests {
     @Test(arguments: ["open-conversation", "contact-title", "contact-title-expanded"])
     func testLandscapeRecordedAnimations(_ scenario: String) async throws {
         let app = application()
+        // XCTest's mirrored UIKit accessibility logs synchronously block animation callbacks.
+        // Measure the in-process trace without that logging cost; keep every suite check active.
+        app.launchEnvironment["OS_ACTIVITY_MODE"] = Self.measurementLoggingMode
+        Attachment.record(Data("OS_ACTIVITY_MODE=\(Self.measurementLoggingMode); in-process events and criteria unchanged".utf8),
+                          named: "measurement-environment.txt")
         app.launchEnvironment["ANIMATION_TESTING_SCENARIO"] = scenario
         app.launchEnvironment["ANIMATION_TESTING_UI_RESULTS"] = "1"
         app.launch()
