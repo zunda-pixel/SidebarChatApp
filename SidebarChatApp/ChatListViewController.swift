@@ -372,8 +372,22 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
+        configuration.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
+            guard let self, !selectingConversations,
+                  let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
+            let delete = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
+                completion(false)
+                guard let self, let row = dataSource.indexPath(for: id),
+                      let cell = collectionView.cellForItem(at: row) else { return }
+                confirmDeletion(of: [id], from: cell)
+            }
+            delete.image = UIImage(systemName: "trash")
+            let actions = UISwipeActionsConfiguration(actions: [delete])
+            actions.performsFirstActionWithFullSwipe = false
+            return actions
+        }
         if searchAtTop {
-            var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
             configuration.itemSeparatorHandler = { [weak self] _, separator in
                 var separator = separator
                 let trailing = self?.fullWidthTrailingInset ?? 20
@@ -381,10 +395,10 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
                 separator.bottomSeparatorInsets.trailing = trailing
                 return separator
             }
-            collectionView.setCollectionViewLayout(
-                UICollectionViewCompositionalLayout.list(using: configuration), animated: false
-            )
         }
+        collectionView.setCollectionViewLayout(
+            UICollectionViewCompositionalLayout.list(using: configuration), animated: false
+        )
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
             (controller: ChatListViewController, _) in
             controller.collectionView.collectionViewLayout.invalidateLayout()

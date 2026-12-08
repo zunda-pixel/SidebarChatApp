@@ -32,7 +32,14 @@ class SnapshotUITestCase: XCTestCase {
     /// The tab bar in portrait, the sidebar in landscape.
     var chatTab: XCUIElement {
         let tab = app.tabBars.buttons["Chat"]
-        return tab.waitForExistence(timeout: 2) ? tab : app.cells["Chat"]
+        if tab.waitForExistence(timeout: 2) { return tab }
+        let verticalTab = app.buttons["Chat"]
+        if verticalTab.exists { return verticalTab }
+        let chat = app.cells["Chat"]
+        if !chat.exists, app.buttons["Toggle sidebar"].exists {
+            app.buttons["Toggle sidebar"].tap()
+        }
+        return chat
     }
 
     func conversationRow(_ name: String) -> XCUIElement {
@@ -147,7 +154,9 @@ class SnapshotUITestCase: XCTestCase {
         let appearance = isDark ? "dark" : "light"
         let model = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? "device"
         let orientation = isLandscape ? "landscape" : "portrait"
-        return "\(model)-\(orientation)-\(appearance)-\(traits.preferredContentSizeCategory.rawValue)"
+        let window = app.windows.firstMatch.frame
+        let placement = min(window.width, window.height) < 600 ? "-compact" : ""
+        return "\(model)\(placement)-\(orientation)-\(appearance)-\(traits.preferredContentSizeCategory.rawValue)"
     }
 }
 

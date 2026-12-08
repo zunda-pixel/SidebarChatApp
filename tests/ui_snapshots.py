@@ -82,10 +82,10 @@ def skipped_tests(bundle):
         return 0
 
 
-def prepare(device):
+def prepare(device, display):
     if run("xcrun", "simctl", "bootstatus", device, "-b", check=False).returncode != 0:
         raise SystemExit(f"Could not boot simulator {device}")
-    run("sim-use", "ios", "fold", "open", "--device", device, check=False)
+    run("sim-use", "ios", "fold", "open" if display == "inner" else "closed", "--device", device)
     run("xcrun", "simctl", "status_bar", device, "override", "--time", "9:41",
         "--dataNetwork", "wifi", "--wifiMode", "active", "--wifiBars", "3",
         "--batteryState", "charged", "--batteryLevel", "100")
@@ -133,6 +133,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--device", required=True, nargs="+",
                         help="iPhone Duo simulator UDIDs. Jobs are shared between them.")
+    parser.add_argument("--display", choices=["inner", "cover"], default="inner")
     parser.add_argument("--orientation", choices=[*ORIENTATIONS, "both"], default="both")
     parser.add_argument("--appearance", choices=["light", "dark", "both"], default="both")
     parser.add_argument("--only", help=f"Test class or class/test, for -only-testing:{TARGET}/<value>")
@@ -151,7 +152,7 @@ def main():
     products = ROOT / "DerivedData" / "Build" / "Products"
     try:
         for device in args.device:
-            prepare(device)
+            prepare(device, args.display)
             original[device] = current_appearance(device)
         for stale in products.glob("*iphonesimulator*.xctestrun"):
             stale.unlink()
