@@ -395,3 +395,51 @@ Landscape conversation, expanded conversation, contact and Meeting Place snapsho
 also passed in both appearances at `/tmp/sidebar-contact-screens-final`. The expanded
 dark reference restores the native-glass reference from `26c40ea`; all comparison
 precision remains unchanged.
+
+
+### Inner portrait contact presentation
+
+The wide inner portrait display uses a native split inspector beside the existing
+live conversation. The ordinary list still uses bottom tabs and pushes conversations
+full-width. Narrow cover displays retain the contact sheet. Closing via Close or
+the title restores the previous composer width and newest-message gap within 1 pt.
+The native split stays alive across inner rotations while contact is open; closing
+it restores the normal placement for the current orientation.
+
+`PortraitContactInspectorUITests` covers both close paths, the gap, full-height
+trailing placement and native Back. The two portrait contact references are an
+intentional sheet-to-inspector change and were reviewed before being accepted;
+all snapshot precision is unchanged. The coordinate `sim-use` procedure is in
+[the feature instructions](../.cursor/skills/verify-sidebar-chat/features/detail.md#inner-portrait-contact-inspector).
+It checks a real back swipe because XCUI's coordinate drag did not initiate that
+native gesture on this runtime. The existing hidden-tab threshold is unchanged:
+576 blue pixels before, 0 midway, 576 after (`/tmp/sidebar-portrait-contact-latest`, repeated on the final build).
+The AX-based inner-layout journey could not start because sim-use returned an empty
+Home outline; it is not counted as passing. The cover/inner sheet/inspector round
+trip and Close were instead captured at `/tmp/sidebar-contact-fold-final`.
+
+The initial rotation recording reproduced actual missing contact panes on all three
+portrait-to-landscape changes. Preparing another split earlier did not solve it;
+keeping the same live split removed those empty-pane intervals. Original frames
+were reviewed in `/tmp/sidebar-portrait-inspector-live-rotation/failure.jpg`. The
+unchanged all-frame avatar classifier still returns failure for 0.050 seconds
+around 25.817 seconds: the rotating avatar is partially outside the recording
+viewport, while the contact name/buttons remain visible. This raw result remains
+in `contact-continuity.json`; it is not an all-frame avatar-check pass.
+
+Final build verification (Duo 3 / iOS 27.3): portrait inspector UI tests passed
+in light and dark; contact snapshots passed in all four orientation/appearance
+cases (`/tmp/sidebar-contact-inspector-complete`). The earlier focused run also
+passed conversation/expanded/Meeting Place landscape snapshots and ordinary
+portrait conversation screenshots, totaling 12 relevant screen cases.
+`send-message` passed all 8 existing checks, with synchronized video reviewed, at
+`/tmp/sidebar-native-glass-animation/send-message`. `expand-restore` first had
+a 214.8 ms sample gap while another project's build was active (host load 18.59);
+that run remains inconclusive. With one warm-up and unchanged logging, suites
+and limits, its recorded recheck passed all 17 checks at
+`/tmp/sidebar-native-glass-animation/expand-restore-recheck`; the upright motion
+montage was reviewed. Source verification, eight test-discovery checks and four
+contact-video classifier unit tests passed. Production animation support and
+published package pins remain unchanged. Relative to the original 40-image
+baseline, only the two intentional portrait contact references differ; the four
+additional composer references come from the independent native experiment.

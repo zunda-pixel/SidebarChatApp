@@ -63,6 +63,13 @@ def main():
     def contact(entries):
         journey.element(entries, 'Call', 'Button')
         require(any(e.get('uniqueId') == 'Contact details' for e in entries), 'Retain the open contact')
+        if min(journey.screen['width'], journey.screen['height']) >= 600 and journey.screen['width'] < journey.screen['height']:
+            close = journey.element(entries, 'Close', 'Button')
+            composer = journey.element(entries, 'Message', 'TextArea')
+            require(close['x'] > journey.screen['width'] / 2 - 30 and close['y'] < 80,
+                    'Show the portrait contact in a full-height trailing inspector')
+            require(composer['x'] + composer['width'] <= close['x'] + 20,
+                    'Tile the portrait conversation beside the contact')
     capture('contact-portrait', contact)
     for index, orientation in enumerate(('landscape-left', 'portrait', 'landscape-right', 'portrait')):
         journey.run('ios', 'rotate', orientation)
@@ -83,7 +90,20 @@ def main():
         journey.element(entries, 'Message', 'TextArea')
         return journey.element(entries, 'Back')
 
-    back = capture('cover-conversation', cover_conversation)
+    capture('cover-conversation', cover_conversation)
+    journey.tap(journey.wait('cover-title', lambda es: journey.element(es, 'Alex Morgan', 'Button')))
+    def cover_contact(entries):
+        contact(entries)
+        journey.element(entries, 'Close', 'Button')
+    capture('cover-contact-sheet', cover_contact)
+    journey.run('ios', 'fold', 'open')
+    journey.run('ios', 'rotate', 'portrait')
+    capture('inner-contact-from-cover', contact)
+    journey.run('ios', 'fold', 'closed')
+    journey.run('ios', 'rotate', 'portrait')
+    capture('cover-contact-from-inner', cover_contact)
+    journey.tap(journey.wait('cover-contact-close', lambda es: journey.element(es, 'Close', 'Button')))
+    back = capture('cover-conversation-after-contact', cover_conversation)
     journey.tap(back)
     capture('cover-list', lambda es: (
         journey.element(es, 'Alex Morgan', 'StaticText'), journey.element(es, 'Chat', 'RadioButton')

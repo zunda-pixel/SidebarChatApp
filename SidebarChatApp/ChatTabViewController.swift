@@ -9,6 +9,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private let compactMessages = ChatMessagesViewController()
     private lazy var compactListPane = ChatInputPane(content: compactList)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
+    private var compactInspector: CompactContactInspectorViewController?
+    private var compactDetailDestination: UIViewController { compactInspector ?? compactDetailPane }
     private var usesCompactStack = false
     private var contentLayoutUpdatePending = false
     private var rotation: UUID?
@@ -16,7 +18,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     var splitChat: ChatSplitViewController { chat }
     var compactState: (usesCompactStack: Bool, title: String?) {
-        (usesCompactStack, viewControllers.contains(compactDetailPane) ? compactDetailPane.navigationItem.title : nil)
+        (usesCompactStack, viewControllers.contains(compactDetailDestination) ? compactDetailPane.navigationItem.title : nil)
     }
 
     var hasSelectedSplitConversation: Bool {
@@ -48,9 +50,13 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactDetailPane.navigationItem.backButtonDisplayMode = .minimal
         compactMessages.messageSession = chat.messageSession
         compactMessages.onOpenMeetingPlace = { [weak self] in
-            guard let self, topViewController === compactDetailPane, transitionCoordinator == nil else { return }
+            guard let self, topViewController === compactDetailDestination, transitionCoordinator == nil else { return }
             let destination = MeetingPlaceViewController()
-            pushViewController(destination, animated: true)
+            if let compactInspector {
+                compactInspector.conversationNavigation.pushViewController(destination, animated: true)
+            } else {
+                pushViewController(destination, animated: true)
+            }
         }
     }
 
@@ -120,7 +126,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     private func updateContentLayout() {
-        guard rotation == nil else { return }
+        guard rotation == nil, compactInspector?.isContactVisible != true else { return }
         guard let tabs = tabBarController else { return }
         let compact = tabs.sidebar.preferredPlacement == .tabBar
         guard compact != usesCompactStack else { return }
@@ -141,7 +147,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     private var currentConversation: Conversation.ID? {
         usesCompactStack
-            ? (viewControllers.contains(compactDetailPane) ? compactMessages.conversationID : nil)
+            ? (viewControllers.contains(compactDetailDestination) ? compactMessages.conversationID : nil)
             : chat.selectedConversation
     }
 
@@ -150,25 +156,43 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     func prepareDetailRotation(compact: Bool, size: CGSize) -> (() -> Void)? {
-        guard compact != usesCompactStack, let conversation = currentConversation else { return nil }
+        guard let conversation = currentConversation else { return nil }
         let position = currentScrollPosition
-        let compactContactIsVisible = (compactDetailPane.presentedViewController as? UINavigationController)?
-            .topViewController is ContactDetailViewController
+        let compactContactIsVisible = compactInspector?.isContactVisible == true
+            || (compactDetailPane.presentedViewController as? UINavigationController)?
+                .topViewController is ContactDetailViewController
+        let wantsInspector = min(size.width, size.height) >= 600
+        // Keep the same live split while the contact is open on either inner orientation.
+        // Replacing it starts a second native inspector presentation during rotation.
+        if compactInspector?.isContactVisible == true, wantsInspector { return nil }
+        let adaptsCompactContact = compact && (
+            (compactInspector != nil && !wantsInspector)
+                || (compactContactIsVisible && compactInspector == nil && wantsInspector)
+        )
+        guard compact != usesCompactStack || adaptsCompactContact else { return nil }
         let contactName = (chat.isContactVisible || compactContactIsVisible)
             ? chat.messageSession.conversation(withID: conversation)?.title : nil
         return { [weak self] in
             guard let self else { return }
-            if !compact, compactContactIsVisible { compactDetailPane.dismiss(animated: false) }
-            applyContentLayout(compact, conversation: conversation, scrollPosition: position, destinationSize: size)
+            if !compact || adaptsCompactContact, compactContactIsVisible { compactDetailPane.dismiss(animated: false) }
+            if adaptsCompactContact, let inspector = compactInspector {
+                inspector.releaseConversation()
+                compactInspector = nil
+            }
+            if compact == usesCompactStack, adaptsCompactContact {
+                prepareDestination(compactDetailPane, size: size)
+                setViewControllers([compactListPane, compactDetailPane], animated: false)
+                compactMessages.restoreScrollPosition(position)
+            } else {
+                applyContentLayout(compact, conversation: conversation, scrollPosition: position, destinationSize: size, contactName: contactName)
+            }
             // Install the destination contact before UIKit starts drawing the rotation.
             // Restoring it in the completion leaves the incoming conversation uncovered.
             if let name = contactName {
                 // Initial contact content must not inherit the rotation's animation from empty frames.
                 UIView.animate(withDuration: 0) {
                     if compact {
-                        self.showCompactContact(named: name, animated: false)
-                    } else {
-                        self.chat.restoreContact(named: name)
+                        self.showCompactContact(named: name, animated: false, availableSize: size)
                     }
                 }
             }
@@ -178,7 +202,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private func applyContentLayout(
         _ compact: Bool, conversation: Conversation.ID?,
         scrollPosition: ChatMessagesViewController.ScrollPosition?,
-        destinationSize: CGSize? = nil
+        destinationSize: CGSize? = nil, contactName: String? = nil
     ) {
         guard compact != usesCompactStack, let sidebar = tabBarController?.sidebar else { return }
         usesCompactStack = compact
@@ -189,8 +213,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             if let conversation {
                 configureCompactConversation(conversation)
                 compactMessages.restoreScrollPosition(scrollPosition)
-                prepareDestination(compactDetailPane, size: destinationSize)
-                setViewControllers([compactListPane, compactDetailPane], animated: false)
+                prepareDestination(compactDetailDestination, size: destinationSize)
+                setViewControllers([compactListPane, compactDetailDestination], animated: false)
             } else {
                 setViewControllers([compactListPane], animated: false)
             }
@@ -201,6 +225,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             if destinationSize == nil { compactMessages.showConversation(nil) }
             chat.restoreConversation(conversation, scrollPosition: scrollPosition)
             prepareDestination(chat, size: destinationSize)
+            if let contactName {
+                UIView.animate(withDuration: 0) { self.chat.restoreContact(named: contactName) }
+            }
             setViewControllers([chat], animated: false)
             tabBarController?.setTabBarHidden(false, animated: false)
             sidebar.preferredLayout = conversation == nil ? .tile : .overlap
@@ -217,6 +244,10 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         if usesCompactStack {
             chat.restoreConversation(nil)
         } else {
+            // UIKit still draws the outgoing portrait split during rotation. Emptying its
+            // secondary stack early also removes its inspector from those frames.
+            compactInspector?.releaseConversation()
+            compactInspector = nil
             compactMessages.showConversation(nil)
             chat.refreshRestoredDetailToolbar()
         }
@@ -230,6 +261,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     private func configureCompactConversation(_ id: Conversation.ID) {
+        compactInspector?.closeContact()
         compactDetailPane.navigationItem.setConversationTitle(
             chat.messageSession.conversation(withID: id)?.title
         ) { [weak self] name in
@@ -238,10 +270,30 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactMessages.showConversation(id)
     }
 
-    /// With bottom tabs, the contact slides up in a sheet over the conversation.
-    private func showCompactContact(named name: String, animated: Bool = true) {
+    /// Wide portrait uses native inspector columns; narrow displays retain the sheet.
+    private func showCompactContact(named name: String, animated: Bool = true, availableSize: CGSize? = nil) {
         let pane = compactDetailPane
-        guard topViewController === pane, pane.presentedViewController == nil else { return }
+        guard topViewController === compactDetailDestination, pane.presentedViewController == nil else { return }
+        let size = availableSize ?? view.bounds.size
+        if min(size.width, size.height) >= 600 {
+            if compactInspector == nil {
+                let position = compactMessages.scrollPosition()
+                setViewControllers([compactListPane], animated: false)
+                let inspector = CompactContactInspectorViewController(conversation: pane, messages: compactMessages) { [weak self] inspector in
+                    self?.finishCompactContact(inspector)
+                }
+                compactInspector = inspector
+                prepareDestination(inspector, size: availableSize ?? size)
+                if !animated { inspector.toggleContact(named: name) }
+                setViewControllers([compactListPane, inspector], animated: false)
+                prepareDestination(inspector, size: availableSize)
+                inspector.view.layoutIfNeeded()
+                compactMessages.restoreScrollPosition(position)
+                compactMessages.view.layoutIfNeeded()
+            }
+            if animated { compactInspector?.toggleContact(named: name) }
+            return
+        }
         let contact = ContactDetailViewController(name: name) { [weak pane] in
             pane?.dismiss(animated: true)
         }
@@ -249,6 +301,21 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         navigation.modalPresentationStyle = .pageSheet
         pane.present(navigation, animated: animated)
         if !animated { navigation.view.layoutIfNeeded() }
+    }
+
+    private func finishCompactContact(_ inspector: CompactContactInspectorViewController) {
+        guard compactInspector === inspector, usesCompactStack, !inspector.isContactVisible else { return }
+        let position = compactMessages.scrollPosition()
+        let stack = inspector.conversationNavigation.viewControllers
+        UIView.animate(withDuration: 0) {
+            inspector.releaseConversation()
+            compactInspector = nil
+            setViewControllers([compactListPane] + stack, animated: false)
+            view.layoutIfNeeded()
+            compactMessages.restoreScrollPosition(position)
+            compactMessages.view.layoutIfNeeded()
+        }
+        requestContentLayoutUpdate()
     }
 
     private func openCompactConversation(_ id: Conversation.ID) {
@@ -265,7 +332,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         }
         compactList.clearSelection()
         configureCompactConversation(id)
-        pushViewController(compactDetailPane, animated: true)
+        pushViewController(compactDetailDestination, animated: true)
         updateCompactTabBar(animated: false)
     }
 
@@ -276,10 +343,21 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     func navigationController(
+        _ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool
+    ) {
+        (navigationBar as? ChatNavigationBar)?.passesThroughBackground = !usesCompactStack || viewController === compactInspector
+    }
+
+    func navigationController(
         _ navigationController: UINavigationController,
         didShow viewController: UIViewController,
         animated: Bool
     ) {
+        if viewController === compactListPane, let inspector = compactInspector {
+            inspector.releaseConversation()
+            compactInspector = nil
+            requestContentLayoutUpdate()
+        }
         // The bar stays hidden when restored before the transition has been torn down.
         DispatchQueue.main.async { [weak self] in
             self?.updateCompactTabBar(animated: animated)

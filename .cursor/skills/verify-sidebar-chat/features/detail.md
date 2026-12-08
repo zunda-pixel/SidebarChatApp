@@ -381,7 +381,7 @@ capsule again, which must close it the same way. The check then taps Expand Conv
 the expanded detail and repeats the same checks, so the expansion ends instead of pushing the
 conversation off the leading edge. Closing that contact with the capsule must keep the conversation expanded, with
 Show Conversations and no Conversations heading; the check then restores the split view. It then rotates to portrait, opens the contact
-from the full-width conversation as a sheet and closes it, and rotates back to landscape.
+from the full-width conversation in a full-height trailing inspector and closes it, and rotates back to landscape. Narrow cover displays retain the sheet.
 
 Opening the contact from the expanded conversation must only narrow the conversation from its
 trailing edge, and closing it must only widen it again. Record opening in light appearance, from
@@ -408,7 +408,7 @@ frames around the tap as well; the contact must slide in or out whole, with its 
 background intact, while the bubbles reflow, with no frame in which the title or messages slide left.
 
 Review `contact-title.png`, `contact-inspector.png`, `contact-inspector-expanded.png` and
-`contact-sheet.png` in light and dark
+`contact-portrait-inspector.png` in light and dark
 appearance. The capsule should show the round avatar, the name and a small chevron on Liquid Glass,
 vertically centered with the Conversations title and the sidebar button. The contact card should
 match the Messages layout: large avatar, bold name, three round glass buttons and inset grouped
@@ -647,3 +647,42 @@ Native reference generation and runtime checks live in
 Do not regenerate these references from the candidate composer. Review actual
 conversation underlap screenshots in both appearances with the same display
 placement, scale and bubble position before claiming a visual match.
+
+
+## Inner portrait contact inspector
+
+Run `PortraitContactInspectorUITests` in portrait, light and dark. The contact Close
+button must be in the trailing half and above 80 pt, with the conversation composer
+to its left. Open/close twice, using Close and the title capsule: the latest-message
+gap must remain within 1 pt and the full composer width must return. Native Back
+must return to the conversation list and restore tabs. Review both intentional
+portrait contact snapshot references; the cover display must still use a sheet.
+
+When sim-use's AX outline is empty on iOS 27.3, use the calibrated rendered check:
+
+```sh
+python3 tests/verify_portrait_contact_coordinates.py --device "$SIM_USE_DEVICE" --output /tmp/portrait-contact
+python3 tests/verify_contact_rotation.py --device "$SIM_USE_DEVICE" --coordinates --output /tmp/portrait-contact-rotation
+```
+
+Use Light, default Dynamic Type, inner portrait (669 × 951 pt), normal speed.
+The first script captures both title/Close round trips and a four-second native
+back swipe. It requires a visible contact avatar when open, none when closed,
+Chat tab tint absent midway through the swipe and restored after completion.
+The second rotates an already open contact through both landscapes and portrait;
+the original all-frame avatar classifier must find no missing interval. Review
+the recordings themselves, including consecutive frames around opening/closing
+and rotation, not only the settled screenshots.
+
+Also open Alex's contact on inner portrait, fold closed, open, and closed again
+with `sim-use ios fold`, capturing each settled state. Pass: cover uses a sheet,
+inner portrait uses a trailing inspector, the same contact stays open, and Close
+restores the conversation. Keep the screenshots and recording with the results.
+
+Keep the native portrait split alive while its contact remains open through inner
+rotations; restore the ordinary navigation placement after closing it. Do not
+replace it with another split and present a second inspector during the rotation.
+The avatar-only continuity check can flag a rotating avatar clipped by the fixed
+recording viewport: retain its raw failure, inspect those original frames, and
+distinguish a clipped picture from a missing contact pane. Never lower its 180-pixel
+criterion or report that check as passing when it fails.

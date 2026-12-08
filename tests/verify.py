@@ -1864,11 +1864,15 @@ class Journey:
         self.run("ios", "rotate", "portrait")
         time.sleep(self.settle)
         self.tap(self.wait("contact-portrait-title", title_capsule))
-        close = self.wait("contact-sheet", contact)
-        self.run("screenshot", "--output", str(self.output / "contact-sheet.png"))
-        verify_contact_colors(self.output / "contact-sheet.png", self.output / "contact-sheet.json")
+        close = self.wait("contact-portrait-inspector", lambda entries: contact(
+            entries, beside=self.element(entries, "Message", "TextArea")
+        ))
+        require(close["x"] > self.screen["width"] / 2 - 30 and close["y"] < 80,
+                "Show a full-height trailing contact inspector in inner portrait")
+        self.run("screenshot", "--output", str(self.output / "contact-portrait-inspector.png"))
+        verify_contact_colors(self.output / "contact-portrait-inspector.png", self.output / "contact-portrait-inspector.json")
         self.tap(close)
-        self.wait("contact-sheet-closed", lambda entries: (
+        self.wait("contact-portrait-inspector-closed", lambda entries: (
             self.latest_message_above_composer(entries), contact_closed(entries)
         ))
         self.run("ios", "rotate", "landscape-left")
