@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zunda-pixel/swift-animation-testing",
       "state" : {
-        "revision" : "66d499c0bb044170c58b7cd77b0e52d8442b778e",
-        "version" : "0.1.0"
+        "revision" : "93c4fbe3e161b58d89c94f3703e40e03f3bf01af",
+        "version" : "0.2.0"
       }
     },
     {
