@@ -148,7 +148,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             splitLeading,
             splitTrailing,
             split.view.topAnchor.constraint(equalTo: view.topAnchor),
-            split.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+            split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
     }
