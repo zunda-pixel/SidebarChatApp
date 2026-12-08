@@ -626,3 +626,28 @@ The existing references already show the intended vertical controls; retain
 them and the original comparison precision when fixing this regression. The
 explicit position check detects a wrongly placed small control even when its
 pixel area is below the whole-screen snapshot tolerance.
+
+
+## Composer background material
+
+Use one native input blur material: regular in light appearance and ultra-thin in
+dark appearance, with a native separator hairline. Keep it inside the same 41 pt
+capsule; preserve the 44 pt control height and bottom gap.
+Messages still scroll behind it, but their text must be softened by the input
+material rather than refracted sharply through standalone button glass.
+
+Run `python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --only ComposerMaterialUITests`
+in portrait/landscape and light/dark. The Debug-only `COMPOSER_MATERIAL_FIXTURE=1`
+launch environment hosts the production composer over text-sized white strokes
+on a blue backdrop. Measure their red-channel range from one screenshot: it must
+be at most 40. The neutral half must stay within 10 of Messages' sampled neutral
+surface (light 253, dark 31). Attach the screenshot and measured values. The test
+then relaunches the normal app and enters/sends a local sample draft to check that
+the material does not intercept input. The fixture is absent from Release and is
+not used by animation scenarios or normal launches.
+
+Review real conversation screenshots while scrolling a sent bubble under the
+composer, with the keyboard hidden. Confirm the field's rim remains visible,
+backdrop text is softened and the surrounding pane stays clear. Compare the
+provided Messages references in the same appearance. Keep existing snapshot
+precision; update references only for an intended material appearance change.

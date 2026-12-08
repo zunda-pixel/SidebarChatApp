@@ -7,6 +7,8 @@ class UITestDiscoveryTests(unittest.TestCase):
     def test_discovers_class_and_parameterized_swift_testing_suites(self):
         suites = ui_snapshots.test_classes()
         self.assertIn('testLandscapePanesReachTheBottomEdge()', suites['InnerDisplayUITests'])
+        self.assertEqual(suites['ComposerMaterialUITests'], [
+            'testComposerBlursBackdropText()'])
         self.assertEqual(suites['VerticalToolbarUITests'], [
             'testLandscapeConversationSizeControlsUseVerticalToolbar()'])
         self.assertEqual(suites['AnimationIntegrationTests'], [

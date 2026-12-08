@@ -356,3 +356,55 @@ conversation reference is pixel-identical in both appearances after this fix;
 this restores the intended design rather than introducing a new reference.
 The two native toolbar tests also have zero failures/skips. Source verification
 and all eight discovery tests passed, including discovery of the new suite.
+
+
+### Message composer background
+
+`ComposerMaterialUITests` measures the production composer over a fixed blue
+backdrop with text-sized white strokes, then opens a normal conversation and
+checks draft entry, sending and draft clearing. Run it through
+`tests/ui_snapshots.py --only ComposerMaterialUITests` in both orientations and
+appearances. The Debug-only fixture avoids accessibility occlusion while scrolling;
+it does not replace the production composer. It requires red-channel stroke
+contrast at most 40, and a neutral surface within 10 of Messages' measured
+light 253 / dark 31.
+
+The original glass rejected this check with contrast 81
+(`/tmp/sidebar-composer-baseline-final`). A single native blur material now
+softens background lettering: systemMaterial in light appearance and
+systemUltraThinMaterial in dark appearance. The selected presets passed both
+orientations, including actual draft/send checks: light at
+`/tmp/sidebar-composer-regular-light`, dark at
+`/tmp/sidebar-composer-appearance-material`. Portrait contrast was 27 / 11 and
+neutral RGB was (245, 246, 245) / (31, 31, 31). The fixed-backdrop before/after
+images were reviewed in `/tmp/sidebar-composer-material-review.png`.
+
+Earlier material trials remain captured under `/tmp/sidebar-composer-*`: stacked
+materials made the neutral dark surface too light; clear glass and thinner light
+materials left excessive stroke contrast. These failures retained the same limits.
+The initial scrolling setup could not reliably locate occluded text through AX;
+the fixed backdrop replaced that setup without changing the material limits.
+
+Messages comparison screenshots are
+`/tmp/sidebar-native-messages-light-overlap.png` and
+`/tmp/sidebar-native-messages-dark-overlap.png`. The user authorized sending
+comparison messages. Native Return sent multiple test bubbles in the simulator's
+Kate Bell demo conversation; the remaining partial draft was cleared.
+
+Related screen verification passed 12 focused AppScreenSnapshotTests cases:
+conversation/contact in portrait and conversation/expanded/contact/Meeting Place
+in landscape, light and dark (`/tmp/sidebar-composer-screens`, dark landscape
+recheck at `/tmp/sidebar-composer-screens-recheck`). Only the reviewed expanded
+dark reference changed; its differing pixels were confined to x=59...2599,
+y=1800...1922, the composer. The other 39 references are byte-for-byte unchanged,
+and precision remains 0.99 / 0.98. All four screen montages were reviewed.
+
+Original `send-message` and `expand-restore` recorded scenarios passed at
+`/tmp/sidebar-composer-animation`, including sync alignment. Their synchronized
+`transition-review.jpg` frame sheets show the stationary composer through send and
+continuous pane resizing. The production animation suite source and package pins
+are unchanged. Real portrait underlap screenshots were also reviewed in
+`/tmp/sidebar-composer-fixed-light-underlap.png` and
+`/tmp/sidebar-composer-fixed-dark-underlap.png`: the outgoing color remains visible
+but lettering is softened. Source verification and all eight discovery tests
+passed. Restored light portrait and Slow Animations after verification.

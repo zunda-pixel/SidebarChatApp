@@ -30,6 +30,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = ConversationTabBarController.makeDefault()
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["COMPOSER_MATERIAL_FIXTURE"] == "1" {
+            window.rootViewController = ComposerMaterialFixture()
+        }
+        #endif
         self.window = window
         window.makeKeyAndVisible()
         AnimationTestingSupport.startIfRequested(in: window)
