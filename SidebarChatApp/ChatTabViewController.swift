@@ -31,7 +31,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     init() {
         super.init(navigationBarClass: ChatNavigationBar.self, toolbarClass: nil)
-        barContainerBehavior = .local
+        // Forward conversation actions to the window's vertical toolbar.
+        // The split columns own their distinct local title bars.
+        barContainerBehavior = .automatic
         setViewControllers([chat], animated: false)
         delegate = self
         compactListPane.title = "Conversations"

@@ -327,3 +327,32 @@ Verified at `/tmp/sidebar-native-delay-control.xcresult`: one control passed wit
 zero skipped tests, while its attached original callback report detected two
 intervals above 50 ms, with a 142 ms maximum. The control is absent from ordinary
 builds, so the normal integration run has no additional skipped test.
+
+
+### Conversation size controls in the vertical toolbar
+
+`VerticalToolbarUITests` checks Expand Conversation and Show Conversations inside
+the right vertical toolbar, at the same position within 1 pt, after contact
+opening/closing and conversation deselection/reopening. It rejects a control in
+the horizontal title bar and a stale Home Add action in Chat. The Meeting Place
+screen test also checks the restored size control after Back. Run the new suite
+in landscape, light and dark, through `tests/ui_snapshots.py --only VerticalToolbarUITests`.
+
+Verification on iPhone Duo 3, iOS 27.3 (2026-12-09): the new test rejected the
+original build for both controls' horizontal/vertical positions
+(`/tmp/sidebar-vertical-control-before`). The final extended test passed in light
+and dark (`/tmp/sidebar-vertical-native`), including contact and selection round
+trips. The production `expand-restore` recording passed all 17 existing checks
+(`/tmp/sidebar-vertical-expand`); its `resize-review.jpg` and upright
+`resize-landscape.mp4` were reviewed. UIKitCorePrivate and AnimationTesting pins,
+production animation suites and snapshot comparison precision remain unchanged.
+
+
+The full AppScreenSnapshotTests matrix passed all 32 tests (nine per landscape
+appearance and seven per portrait appearance, zero failures/skips) in
+`/tmp/sidebar-vertical-screens`. All four exported screen montages were reviewed.
+The 40 reference files remain byte-for-byte unchanged. The existing expanded
+conversation reference is pixel-identical in both appearances after this fix;
+this restores the intended design rather than introducing a new reference.
+The two native toolbar tests also have zero failures/skips. Source verification
+and all eight discovery tests passed, including discovery of the new suite.

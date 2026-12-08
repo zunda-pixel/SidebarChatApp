@@ -922,11 +922,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func updateDetailBarContainer(for viewController: UIViewController) {
         guard let detailNavigation else { return }
+        // Only the detail's title bar changes ownership on push and pop. The outer
+        // controller must keep forwarding size controls to the vertical toolbar.
         let behavior: UIBarContainerBehavior = viewController === detail ? .local : .automatic
-        for container in [detailNavigation, navigationController].compactMap({ $0 })
-            where container.barContainerBehavior != behavior {
-            container.barContainerBehavior = behavior
-            container.setNeedsUpdateOfVerticalBarConfiguration()
+        if detailNavigation.barContainerBehavior != behavior {
+            detailNavigation.barContainerBehavior = behavior
+            detailNavigation.setNeedsUpdateOfVerticalBarConfiguration()
         }
     }
 

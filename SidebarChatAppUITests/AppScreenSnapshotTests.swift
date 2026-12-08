@@ -166,6 +166,11 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         try #require(conversationTitle.waitForExistence(timeout: timeout))
         try await waitForTransition()
         #expect(composer.isHittable)
+        let sizeControl = app.buttons["Expand Conversation"]
+        try #require(sizeControl.waitForExistence(timeout: timeout))
+        #expect(sizeControl.frame.minX >= app.windows.firstMatch.frame.maxX - 84
+                && sizeControl.frame.midY >= 120 && sizeControl.frame.midY <= 180,
+                "Restore the size control in the vertical toolbar after Back")
         #expect(abs(conversationTitle.frame.minX - conversationTitleBeforePush.minX) <= 1
                 && abs(conversationTitle.frame.minY - conversationTitleBeforePush.minY) <= 1,
                 "Restore the local conversation title when returning from the destination")

@@ -604,3 +604,25 @@ including the point at which the divider passes the vertical toolbar. Check row-
 and sidebar-button deselection. Recheck `--divider-after-contact --record` for
 resizing, contact inspector reparenting and stationary scrolling. Settled snapshots
 must remain unchanged.
+
+
+## Conversation size control in the vertical toolbar
+
+Keep the outer Chat navigation controller's bar container automatic so UIKit
+integrates its action with the window's vertical toolbar. The split columns keep
+local title bars; only the detail navigation controller changes to automatic for
+a pushed destination and returns to local on Back. Making the outer controller
+local draws Expand/Show Conversations beside the title instead of in the toolbar.
+
+Run `python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --orientation landscape
+--only VerticalToolbarUITests` in light and dark. The test opens, expands, restores,
+opens/closes a contact, deselects and reopens. Both controls must be inside the
+rightmost 84 pt and centered 120–180 pt below the window top, stay at the same
+position within 1 pt across expansion/restoration, and disappear with the contact
+or deselection. Chat must not retain Home's Add action. The existing Meeting Place
+snapshot test also checks the size control after Back. Record `expand-restore`
+and review the video for a stationary vertical control while the live panes move.
+The existing references already show the intended vertical controls; retain
+them and the original comparison precision when fixing this regression. The
+explicit position check detects a wrongly placed small control even when its
+pixel area is below the whole-screen snapshot tolerance.
