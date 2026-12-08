@@ -270,6 +270,7 @@ class Journey:
             (self.output / f"{name}.json").write_text(raw)
             try:
                 data = json.loads(raw)["data"]
+                self.screen = data["screen"]
                 bundle_id = data["appPackage"]
                 require(bundle_id == "com.example.SidebarChatApp"
                         or (not bundle_id and data.get("appLabel") == "SidebarChatApp"),
@@ -439,15 +440,16 @@ class Journey:
             self.tap(self.wait(f"check-{title}", lambda entries: self.element(entries, title, "StaticText")))
 
         def checked(entries):
-            self.element(entries, first, TITLE_ROLES)
+            self.element(entries, "2 Conversations Selected", "StaticText")
+            require(not any(item.get("label") == "Message" for item in entries),
+                    "Replace the conversation and composer with the selection count")
             item = next((item for item in entries if item.get("label") == trash), {})
             require(item.get("value") == "2 conversations selected", "Keep both conversations checked")
             button = self.element(entries, trash, "Button")
             row = self.element(entries, first, "StaticText")
-            composer = self.element(entries, "Message", "TextArea")
             require(button["x"] + button["width"] <= row["x"] + row["width"] + 2,
                     "Keep the bottom toolbar within the conversation list")
-            require(abs(button["y"] - composer["y"]) <= 50,
+            require(self.screen["height"] - 90 <= button["y"] < self.screen["height"],
                     "Place the trash action near the bottom edge")
             return button
 
@@ -485,7 +487,16 @@ class Journey:
         self.wait("deleted-in-portrait", deleted)
         subprocess.run(["xcrun", "simctl", "launch", "--terminate-running-process",
                         self.device, "com.example.SidebarChatApp"], check=True, timeout=15)
-        self.tap(self.wait("relaunch-chat-tab", lambda entries: self.element(entries, "Chat", "RadioButton")))
+        def chat_tab(entries):
+            for label in ("Chat", "Toggle sidebar"):
+                if any(item.get("label") == label for item in entries):
+                    return label, self.element(entries, label)
+            raise RuntimeError("Expected Chat or its sidebar control")
+
+        label, frame = self.wait("relaunch-chat-tab", chat_tab)
+        self.tap(frame)
+        if label != "Chat":
+            self.tap(self.wait("relaunch-chat-sidebar", lambda entries: self.element(entries, "Chat", "StaticText")))
         def restored(entries):
             self.element(entries, first, "StaticText")
             self.element(entries, second, "StaticText")

@@ -215,6 +215,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let count = checkedConversationIDs.count
         trashItem.isEnabled = count > 0
         trashItem.accessibilityValue = count == 1 ? "1 conversation selected" : "\(count) conversations selected"
+        onMultipleSelectionChange?(selectingConversations ? count : nil)
     }
 
     private func confirmDeletion() {
@@ -286,6 +287,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     var onSelectionChange: ((Conversation.ID?) -> Void)?
+    var onMultipleSelectionChange: ((Int?) -> Void)?
     var onScrollBeginDragging: (() -> Void)?
     var onScroll: (() -> Void)?
 
