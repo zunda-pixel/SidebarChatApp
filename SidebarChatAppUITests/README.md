@@ -160,6 +160,16 @@ target sets `TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS` to an empty value.
 
 ## Results
 
+Hinge layout synchronization, 2026-12-08: native angle readback can complete before
+the display and pane layout change. Each scoped body now waits for three consecutive
+observations of the cover layout, panes on opposite sides of the reserved hinge band,
+or the full-open 42% list layout. After restoring the original angle, it also waits
+for the original full-open layout before the existing conversation assertions run.
+The existing 20 s UI timeout, 0.001 rad angle tolerance, title/composer/newest-message
+hittability and 1 pt message clearance are retained. All six posture/appearance cases
+passed in `/tmp/sidebar-animation-integration-final`.
+
+
 Search toolbar containment fix, 2026-12-08: automatic bar integration promoted the
 list's active search into the split container, whose bounds include the offscreen
 detail pane. The field was laid out beyond its visible column and disappeared from

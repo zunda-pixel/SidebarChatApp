@@ -42,6 +42,9 @@ struct AnimationIntegrationTests {
             #expect(trace.scenario.id == scenario)
             #expect(!trace.frames.isEmpty)
             #expect(!suite.checks.isEmpty)
+            let contactHandoffs = trace.events.filter { $0.name == "title.hostRestore" && $0.kind == .begin }
+            #expect(contactHandoffs.count == (scenario == "open-conversation" ? 0 : 2),
+                    "Keep the contact check anchors tied to its two handoffs")
             Attachment.record(try trace.encoded(), named: "\(scenario)-trace.json")
             Attachment.record(try JSONEncoder().encode(suite), named: "\(scenario)-suite.json")
             AnimationSwiftTesting.expectPasses(Evaluator.evaluate(suite, on: trace))
@@ -63,14 +66,56 @@ struct AnimationIntegrationTests {
         let alex = app.collectionViews.staticTexts["Alex Morgan"].firstMatch
         try #require(alex.waitForExistence(timeout: timeout))
         alex.tap()
+        try await waitForLayout(.open, in: app, innerFrame: window)
         try assertConversation(in: app)
         try await AnimationHinge.withAngle(angle) {
             #expect(abs(hinge.angle - angle.radians) <= 0.001)
+            try await waitForLayout(angle, in: app, innerFrame: window)
             try assertConversation(in: app)
             Attachment.record(app.screenshot().pngRepresentation, named: "conversation-at-hinge.png")
         }
         #expect(abs(hinge.angle - original) <= 0.001)
+        try await waitForLayout(.open, in: app, innerFrame: window)
         try assertConversation(in: app)
+    }
+
+    /// Angle readback can precede the display switch and the split's hinge layout.
+    private func waitForLayout(_ angle: HingeAngle, in app: XCUIApplication, innerFrame: CGRect) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(timeout))
+        var settled = 0
+        var lastWindow = CGRect.zero
+        var lastTitle = CGRect.zero
+        repeat {
+            lastWindow = app.windows.firstMatch.frame
+            let title = app.navigationBars.buttons["Alex Morgan"].firstMatch
+            var matches = false
+            if title.exists {
+                lastTitle = title.frame
+                if angle == .closed {
+                    matches = min(lastWindow.width, lastWindow.height) < 600
+                        && !app.buttons["Expand Conversation"].exists
+                } else {
+                    let listRow = app.collectionViews.staticTexts["Jamie Chen"].firstMatch
+                    let innerDisplay = abs(lastWindow.width - innerFrame.width) <= 1
+                        && abs(lastWindow.height - innerFrame.height) <= 1
+                    if angle == .halfOpen {
+                        // UIKit reserves a band around the hinge; the panes stay on either side.
+                        matches = innerDisplay && listRow.exists
+                            && listRow.frame.maxX <= innerFrame.midX + 1
+                            && lastTitle.minX >= innerFrame.midX
+                            && app.textViews["Message"].frame.minX >= innerFrame.midX
+                    } else {
+                        matches = innerDisplay
+                            && abs(lastTitle.minX - (innerFrame.minX + innerFrame.width * 0.42 + 20)) <= 1
+                    }
+                }
+            }
+            settled = matches ? settled + 1 : 0
+            if settled == 3 { return }
+            try await Task.sleep(for: .milliseconds(100))
+        } while clock.now < deadline
+        try #require(settled == 3, "Settle the conversation at hinge \(angle.radians): window \(lastWindow), title \(lastTitle)")
     }
 
     private func tapChat(in app: XCUIApplication) throws {
