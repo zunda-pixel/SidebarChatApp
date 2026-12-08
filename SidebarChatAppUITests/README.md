@@ -31,6 +31,48 @@ changes anywhere in the app. Each test needs one layout and skips in the other.
 | --- | --- |
 | `testLandscapeChoosingChatKeepsTheSidebarOpen` | With the sidebar open on Home after launch, choosing Chat shows the conversation list beside the sidebar, which keeps its Hide Sidebar button |
 
+## Swift Testing and hinge scenarios
+
+`AnimationIntegrationTests` uses the published AnimationTesting adapters and
+runs as one serialized Swift Testing suite in the existing UI test target.
+
+| Test | Cases and checks |
+| --- | --- |
+| `testLandscapeRecordedAnimations` | `open-conversation`, `contact-title`, and `contact-title-expanded`; evaluates the app's real probe trace with the production check suite through `AnimationSwiftTesting.expectPasses` |
+| `testLandscapeHingePreservesConversation` | Closed, half-open and open; uses `AnimationHinge.withAngle`, preserves Alex's conversation and newest sent message above the composer, and verifies the original hinge angle and conversation are restored |
+
+Run at normal animation speed on a dedicated Duo simulator, starting with its inner
+display in landscape:
+
+```sh
+python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --orientation landscape \
+  --appearance both --only AnimationIntegrationTests --output /tmp/sidebar-animation-ui
+```
+
+The normal script also discovers this suite. Its landscape tests are excluded from
+portrait jobs. The existing XCTest screenshot and performance tests remain available.
+The suite owns one app and device at a time; do not run another device-control job on
+that simulator concurrently. Physical-device execution has not been verified. Closed
+hinge cases require the simulator because the native API cannot reopen a closed
+physical Duo.
+
+In Debug, `ANIMATION_TESTING_UI_RESULTS=1` exposes the completed trace and its actual
+suite through a transparent accessibility-only result element. The result is compressed
+to keep accessibility transfers small. It is added only to explicitly requested
+animation runs and draws no pixels. A test-only start button is removed before recording. It supplies a time budget from
+the production scenario; the test makes no hierarchy queries during that interval so
+accessibility sampling cannot disturb the geometry probe. The UI test decodes the
+completed result, attaches the original
+trace and suite JSON, and records the report with the Swift Testing adapter. Missing,
+malformed, failed or nonpassing results fail the test. Jobs selecting zero tests also fail. Hinge cases attach screenshots.
+The Python CLI and its recording/Instruments workflow remain available for longer
+animation runs, Slow Animations with `--time-scale 10`, and frame-by-frame review.
+
+Verified on 2026-12-08 with iPhone Duo 3, iOS 27.3: all three recorded scenarios and
+all three hinge postures passed in both light and dark appearance. The existing
+`InnerDisplayUITests/testLandscapePanesReachTheBottomEdge` also passed in the same
+test target. The production check tolerances were unchanged.
+
 ## Run
 
 The tests run in the orientation and appearance the device is in, and XCUIDevice does not rotate

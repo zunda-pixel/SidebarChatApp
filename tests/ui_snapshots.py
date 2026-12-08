@@ -44,12 +44,19 @@ def current_appearance(device):
 
 
 def test_classes():
-    """Each test class with its test names, read from the UI test sources."""
+    """XCTest classes and Swift Testing suites, including parameterized tests."""
     classes = {}
     for source in sorted((ROOT / TARGET).glob("*.swift")):
         text = source.read_text()
-        name = re.search(r"^final class (\w+)\s*:", text, re.MULTILINE)
-        tests = re.findall(r"^\s*func (test\w+)\(\)", text, re.MULTILINE)
+        name = re.search(r"^(?:final class|struct) (\w+)\s*[:{]", text, re.MULTILINE)
+        methods = re.findall(r"^\s*func (test\w+)\(([^)]*)\)", text, re.MULTILINE)
+        tests = []
+        for method, parameters in methods:
+            if name and name.group(0).startswith("struct"):
+                labels = [p.split(":", 1)[0].strip().split()[0] + ":"
+                          for p in parameters.split(",") if ":" in p]
+                method += "(" + "".join(labels) + ")"
+            tests.append(method)
         if name and tests:
             classes[name.group(1)] = tests
     return classes
@@ -59,6 +66,10 @@ def make_jobs(orientations, appearances, only):
     """Jobs with the most tests first, so the simulators finish at about the same time."""
     classes = test_classes()
     if only and "/" in only:
+        suite, method = only.split("/", 1)
+        selector = next((m for m in classes.get(suite, [])
+                         if m == method or m.split("(", 1)[0] == method), method)
+        only = f"{suite}/{selector}"
         return [(appearance, orientation, only, []) for appearance in appearances for orientation in orientations]
     if only:
         classes = {only: classes.get(only, [])}
@@ -74,12 +85,12 @@ def make_jobs(orientations, appearances, only):
     return [job[1:] for job in jobs]
 
 
-def skipped_tests(bundle):
+def test_summary(bundle):
     summary = run("xcrun", "xcresulttool", "get", "test-results", "summary", "--path", str(bundle), check=False)
     try:
-        return json.loads(summary.stdout)["skippedTests"]
+        return json.loads(summary.stdout)
     except (ValueError, KeyError):
-        return 0
+        return {}
 
 
 def prepare(device, display):
@@ -114,12 +125,15 @@ def work(device, jobs, xctestrun, output, results, lock):
              *[f"-skip-testing:{TARGET}/{filter_}/{skip}" for skip in skipped],
              "-resultBundlePath", str(bundle)],
             capture_output=True, text=True)
-        lines = [line for line in test.stdout.splitlines() if " error: " in line or "' failed (" in line]
+        (output / f"{name}.log").write_text(test.stdout + test.stderr)
+        lines = [line for line in test.stdout.splitlines() if " error: " in line or "' failed (" in line or "recorded an issue" in line]
         # A test skips when the simulator is not in the job's orientation, and a skip is not a failure.
-        skips = skipped_tests(bundle)
+        summary = test_summary(bundle)
+        skips = summary.get("skippedTests", 0)
         if skips:
             lines.append(f"{skips} tests skipped. Check that the simulator rotated to {orientation}.")
-        passed = test.returncode == 0 and skips == 0
+        passed = (test.returncode == 0 and skips == 0
+                  and summary.get("result") == "Passed" and summary.get("passedTests", 0) > 0)
         with lock:
             results[name] = passed
             status = "pass" if passed else "FAIL"
@@ -136,7 +150,7 @@ def main():
     parser.add_argument("--display", choices=["inner", "cover"], default="inner")
     parser.add_argument("--orientation", choices=[*ORIENTATIONS, "both"], default="both")
     parser.add_argument("--appearance", choices=["light", "dark", "both"], default="both")
-    parser.add_argument("--only", help=f"Test class or class/test, for -only-testing:{TARGET}/<value>")
+    parser.add_argument("--only", help=f"Test class/suite or suite/test, for -only-testing:{TARGET}/<value>")
     parser.add_argument("--output", type=Path, default=Path("/tmp/sidebar-chat-ui-tests"))
     args = parser.parse_args()
 

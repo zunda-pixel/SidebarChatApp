@@ -12,6 +12,30 @@ enum AppInstrumentation {
 @MainActor
 enum AnimationTestingSupport {
     private static var runner: ScenarioRunner?
+
+    /// Exposed only for an explicitly requested Debug UI-test run; it draws no pixels.
+    private static func resultView(in window: UIWindow) -> UILabel? {
+        #if DEBUG
+        guard ProcessInfo.processInfo.environment["ANIMATION_TESTING_UI_RESULTS"] == "1" else { return nil }
+        let label = UILabel(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        label.backgroundColor = .clear
+        label.textColor = .clear
+        label.isAccessibilityElement = true
+        label.accessibilityIdentifier = AnimationTestingUIResult.identifier
+        label.accessibilityLabel = "Animation Testing running"
+        window.addSubview(label)
+        return label
+        #else
+        return nil
+        #endif
+    }
+
+    private static func publish(_ result: AnimationTestingUIResult, to label: UILabel?) {
+        guard let label else { return }
+        do { label.accessibilityValue = try result.accessibilityValue() }
+        catch { label.accessibilityValue = "Could not encode UI test result: \(error)" }
+        label.accessibilityLabel = AnimationTestingUIResult.readyLabel
+    }
     /// With Slow Animations, the host stretches the scenario's timeline by the same factor.
     private static let timeScale =
         ProcessInfo.processInfo.environment["ANIMATION_TESTING_TIME_SCALE"].flatMap(Double.init) ?? 1
@@ -29,11 +53,37 @@ enum AnimationTestingSupport {
             tabs.sidebar.isHidden = true
         }
         // Let the launch and tab change settle before the scenario starts.
-        Task {
-            try? await Task.sleep(for: .seconds(1.5 * timeScale))
-            guard let chatTab = tabs.selectedViewController as? ChatTabViewController else { return }
-            run(scenario, chatTab: chatTab, window: window, folder: folder, performance: performance)
+        let start: @MainActor () -> Void = {
+            Task {
+                try? await Task.sleep(for: .seconds(1.5 * timeScale))
+                guard let chatTab = tabs.selectedViewController as? ChatTabViewController else { return }
+                run(scenario, chatTab: chatTab, window: window, folder: folder, performance: performance)
+            }
         }
+        #if DEBUG
+        if environment["ANIMATION_TESTING_UI_RESULTS"] == "1" {
+            // Launch/AX queries must finish before sampling. The UI test reads this
+            // budget once, starts the run, then makes no AX requests until it ends.
+            let captureLimit: TimeInterval
+            switch scenario.end {
+            case let .after(time): captureLimit = time
+            case let .quietAfter(_, _, _, timeout): captureLimit = timeout
+            }
+            let button = UIButton(type: .system)
+            button.setTitle("Run animation", for: .normal)
+            button.accessibilityIdentifier = "animation-testing-start"
+            button.accessibilityValue = "\((1.5 + captureLimit) * timeScale + 2)"
+            button.frame = CGRect(x: 20, y: 20, width: 140, height: 44)
+            button.backgroundColor = .systemBackground
+            button.addAction(UIAction { [weak button] _ in
+                button?.removeFromSuperview()
+                start()
+            }, for: .touchUpInside)
+            window.addSubview(button)
+            return
+        }
+        #endif
+        start()
     }
 
     private static func run(_ scenario: AnimationScenario, chatTab: ChatTabViewController, window: UIWindow, folder: URL, performance: Bool) {
@@ -46,6 +96,8 @@ enum AnimationTestingSupport {
         configuration += "+experimental-defects"
         parameters["defect"] = ExperimentalDefects.active ?? "none"
         #endif
+        let resultView = resultView(in: window)
+        let suite = performance ? scenario.performanceSuite : scenario.suite
         let probe = AnimationProbe(
             scenario: ScenarioRecord(id: scenario.rawValue, driver: "in-process", parameters: parameters),
             configuration: .init(samplesGeometry: !performance, buildConfiguration: configuration)
@@ -77,15 +129,23 @@ enum AnimationTestingSupport {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let suite = performance ? scenario.performanceSuite : scenario.suite
             try encoder.encode(suite).write(to: folder.appending(path: "\(scenario.rawValue).suite.json"))
         } catch {
             print("ANIMATION_TESTING_ERROR \(error)")
+            publish(.failed(String(describing: error)), to: resultView)
+            return
         }
         runner.run(in: window) { result in
             switch result {
-            case let .success(url): print("ANIMATION_TESTING_TRACE \(url.path)")
-            case let .failure(error): print("ANIMATION_TESTING_ERROR \(error)")
+            case let .success(url):
+                print("ANIMATION_TESTING_TRACE \(url.path)")
+                if resultView != nil {
+                    do { publish(.completed(trace: try AnimationTrace.read(from: url), suite: suite), to: resultView) }
+                    catch { publish(.failed(String(describing: error)), to: resultView) }
+                }
+            case let .failure(error):
+                print("ANIMATION_TESTING_ERROR \(error)")
+                publish(.failed(String(describing: error)), to: resultView)
             }
             self.runner = nil
         }

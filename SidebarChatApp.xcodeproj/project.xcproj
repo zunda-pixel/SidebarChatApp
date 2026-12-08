@@ -36,6 +36,7 @@
   "files": [
     { "kind": "folder", "path": "SidebarChatApp", "target-membership": [ "SidebarChatApp" ] },
     { "kind": "folder", "path": "SidebarChatAppUITests", "target-membership": [ "SidebarChatAppUITests" ] },
+    { "kind": "folder", "path": "TestingSupport", "target-membership": [ "SidebarChatApp", "SidebarChatAppUITests" ] },
     {
       "kind": "group",
       "name": "Products",
@@ -96,6 +97,16 @@
       ],
       "package-product-members": [
         {
+          "package": "swift-animation-testing",
+          "product-name": "AnimationTestingSwiftTesting",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+        {
+          "package": "swift-animation-testing",
+          "product-name": "AnimationTestingUIAutomation",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+        {
           "package": "swift-snapshot-testing",
           "product-name": "SnapshotTesting",
           "build-phase": { "build-phase": "frameworks" },
@@ -114,7 +125,7 @@
         "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
         "TEST_TARGET_NAME": "SidebarChatApp",
-        // Xcode hides the Testing module from UI test bundles, but SnapshotTesting links it.
+        // UI tests import Testing directly; SnapshotTesting also links it.
         "TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS": "",
       },
     },
