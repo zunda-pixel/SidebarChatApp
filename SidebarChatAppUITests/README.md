@@ -38,7 +38,7 @@ runs as one serialized Swift Testing suite in the existing UI test target.
 
 | Test | Cases and checks |
 | --- | --- |
-| `testLandscapeRecordedAnimations` | `open-conversation`, `contact-title`, and `contact-title-expanded`; evaluates the app's real probe trace with the production check suite through `AnimationSwiftTesting.expectPasses` |
+| `testLandscapeRecordedAnimations` | `open-conversation`, `contact-title`, `contact-title-expanded`, and `reselect-during-close`; evaluates the app's real probe trace with the unchanged production check suite through `AnimationSwiftTesting.expectPasses` and also requires optional results to pass |
 | `testLandscapeHingePreservesConversation` | Closed, half-open and open; uses `AnimationHinge.withAngle`, preserves Alex's conversation and newest sent message above the composer, and verifies the original hinge angle and conversation are restored |
 
 Run at normal animation speed on a dedicated Duo simulator, starting with its inner

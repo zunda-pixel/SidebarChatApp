@@ -80,6 +80,16 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        AppInstrumentation.shared.event("navigation.sizeChange", input: [
+            "from": "\(view.bounds.size)", "to": "\(size)",
+            "window": "\(view.window?.bounds.size ?? .zero)", "transform": "\(coordinator.targetTransform)"
+        ])
+        // A tiled sidebar also resizes this navigation controller, without rotating its window.
+        guard !coordinator.targetTransform.isIdentity else {
+            super.viewWillTransition(to: size, with: coordinator)
+            requestContentLayoutUpdate()
+            return
+        }
         let transition = UUID()
         rotation = transition
         let keepSidebarClosed = hasConversationContent
@@ -286,6 +296,10 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
         animator: any UITabBarController.Sidebar.Animating
     ) {
+        AppInstrumentation.shared.event("sidebar.visibilityCallback", input: [
+            "rotating": "\(rotation != nil)", "compact": "\(usesCompactStack)",
+            "hidden": "\(sidebar.isHidden)", "placement": "\(sidebar.preferredPlacement)"
+        ])
         // UIKit can re-present the sidebar while adapting the same split to a new orientation.
         // That is a layout change, not the user's request to deselect the conversation.
         if tabBarController.selectedViewController === self, rotation == nil,

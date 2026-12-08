@@ -1,6 +1,5 @@
 import AnimationTesting
 import UIKit
-import UIKitCorePrivate
 
 /// UIKit animates the detail navigation title's inset separately from the panes.
 /// While the panes move, this corrects only the title's rendering on every frame,
@@ -36,9 +35,18 @@ final class DetailTitleAligner: NSObject {
     private var alignsOutgoingTitle = false
     private var followsPane = false
     private var handoff = Handoff.contact
-    private var contactAnimationTime: CFTimeInterval?
+    private struct PaneAnimationState: Equatable {
+        var beginTime: CFTimeInterval
+        var duration: CFTimeInterval
+        var timeOffset: CFTimeInterval
+        var speed: Float
+        var from: CGFloat
+        var to: CGFloat
+    }
+    private var paneAnimations: [String: PaneAnimationState] = [:]
     private var titleParent: UIView?
     private var titleFrame = CGRect.zero
+    private var titleTop: CGFloat = 0
     private var titleIndex = 0
     private var titleConstraints: [NSLayoutConstraint] = []
     private var titleTranslates = true
@@ -97,8 +105,10 @@ final class DetailTitleAligner: NSObject {
         }
         contactLink?.isEnabled = false
         contactLink = nil
-        contactAnimationTime = nil
-        control?.layer.removeAnimation(forKey: "contact.paneLeading")
+        for key in paneAnimations.keys {
+            control?.layer.removeAnimation(forKey: "contact.paneLeading.\(key)")
+        }
+        paneAnimations = [:]
         sample = nil
         finishing = nil
         link?.invalidate()
@@ -129,7 +139,9 @@ final class DetailTitleAligner: NSObject {
     private func correctTitle() {
         guard let geometry = geometry() else { return }
         if control == nil {
-            guard let control = navigationBarTitleControl(in: geometry.navigationBar) else { return }
+            // During a reversal UIKit may retain an outgoing title host beside the new one.
+            // Follow the navigation item’s current view rather than that stale host.
+            guard let control = geometry.navigationBar.topItem?.titleView else { return }
             self.control = control
             restingTransform = control.layer.sublayerTransform
         }
@@ -137,6 +149,8 @@ final class DetailTitleAligner: NSObject {
         if followsPane, let control, titleParent == nil, let parent = control.superview {
             titleParent = parent
             titleFrame = control.frame
+            let barFrame = control.convert(control.bounds, to: geometry.navigationBar)
+            titleTop = barFrame.minY
             titleIndex = parent.subviews.firstIndex(of: control) ?? 0
             titleTranslates = control.translatesAutoresizingMaskIntoConstraints
             var ancestor: UIView? = parent
@@ -148,6 +162,7 @@ final class DetailTitleAligner: NSObject {
             control.removeFromSuperview()
             geometry.navigationBar.addSubview(control)
             control.translatesAutoresizingMaskIntoConstraints = true
+            control.frame = barFrame
         }
         guard let control,
               let titleLayer = control.layer.presentation(),
@@ -168,7 +183,10 @@ final class DetailTitleAligner: NSObject {
             paneX = alignsOutgoingTitle ? trailing(columnLayer) : max(trailing(listLayer), trailing(columnLayer))
         }
         #if ANIMATION_TESTING_DEFECTS
-        paneX = ExperimentalDefects.titlePaneX(paneX)
+        let titleDefectOffset = ExperimentalDefects.titlePaneX(paneX) - paneX
+        paneX += titleDefectOffset
+        #else
+        let titleDefectOffset: CGFloat = 0
         #endif
         // A stationary corrected title can hide UIKit's still-moving inset.
         let sampledTitleX: CGFloat
@@ -204,10 +222,10 @@ final class DetailTitleAligner: NSObject {
         CATransaction.setDisableActions(true)
         if followsPane {
             let modelPaneX = geometry.pane.layer.convert(geometry.pane.layer.bounds.origin, to: geometry.window.layer).x
+                + titleDefectOffset
             let bar = geometry.navigationBar
             let target = bar.convert(CGPoint(x: modelPaneX + titleInset, y: 0), from: geometry.window).x
-            let top = titleParent.map { $0.convert(titleFrame, to: bar).minY } ?? control.frame.minY
-            control.frame = CGRect(x: target, y: top, width: titleFrame.width, height: titleFrame.height)
+            control.frame = CGRect(x: target, y: titleTop, width: titleFrame.width, height: titleFrame.height)
             followPaneAnimation(geometry.pane.layer, with: control.layer)
         } else {
             control.layer.sublayerTransform = CATransform3DTranslate(restingTransform, paneX + titleInset - titleX, 0, 0)
@@ -219,25 +237,67 @@ final class DetailTitleAligner: NSObject {
     /// The pane's spring runs on the render server. Reuse its leading-edge animation
     /// so the title follows the same frame, rather than sampling the previous frame.
     private func followPaneAnimation(_ pane: CALayer, with title: CALayer) {
-        guard let position = pane.animation(forKey: "position") as? CABasicAnimation,
-              contactAnimationTime != position.beginTime,
-              let from = position.fromValue as? NSValue else { return }
-        let to = (position.toValue as? NSValue)?.cgPointValue ?? pane.position
-        var leadingDelta = from.cgPointValue.x - (position.isAdditive ? 0 : to.x)
-        if let bounds = pane.animation(forKey: "bounds.size") as? CABasicAnimation,
-           let fromSize = bounds.fromValue as? NSValue {
-            let toSize = (bounds.toValue as? NSValue)?.cgSizeValue ?? pane.bounds.size
-            leadingDelta -= pane.anchorPoint.x * (fromSize.cgSizeValue.width - (bounds.isAdditive ? 0 : toSize.width))
+        var states: [String: PaneAnimationState] = [:]
+        var sources: [String: CABasicAnimation] = [:]
+        // UIKit retains several additive position and bounds animations when a spring reverses.
+        // Preserve each one's timing rather than reading only the original "position" key.
+        for key in pane.animationKeys() ?? [] {
+            guard let animation = pane.animation(forKey: key) as? CABasicAnimation,
+                  let from = animation.fromValue as? NSValue else { continue }
+            let start: CGFloat
+            let end: CGFloat
+            switch animation.keyPath {
+            case "position":
+                let to = (animation.toValue as? NSValue)?.cgPointValue ?? pane.position
+                start = from.cgPointValue.x - (animation.isAdditive ? 0 : to.x)
+                end = animation.isAdditive ? to.x : 0
+            case "bounds.size":
+                let to = (animation.toValue as? NSValue)?.cgSizeValue ?? pane.bounds.size
+                start = -pane.anchorPoint.x * (from.cgSizeValue.width - (animation.isAdditive ? 0 : to.width))
+                end = animation.isAdditive ? -pane.anchorPoint.x * to.width : 0
+            default:
+                continue
+            }
+            states[key] = PaneAnimationState(
+                beginTime: animation.beginTime, duration: animation.duration,
+                timeOffset: animation.timeOffset, speed: animation.speed, from: start, to: end
+            )
+            sources[key] = animation
         }
-        let animation = position.copy() as! CABasicAnimation
-        animation.delegate = nil
-        animation.keyPath = "position.x"
-        animation.fromValue = leadingDelta
-        animation.toValue = 0
-        animation.isAdditive = true
-        animation.beginTime = title.convertTime(position.beginTime, from: pane)
-        title.add(animation, forKey: "contact.paneLeading")
-        contactAnimationTime = position.beginTime
+        guard states != paneAnimations else { return }
+        for key in paneAnimations.keys {
+            title.removeAnimation(forKey: "contact.paneLeading.\(key)")
+        }
+        for (key, state) in states {
+            guard let source = sources[key] else { continue }
+            let animation: CABasicAnimation
+            if let spring = source as? CASpringAnimation {
+                let copy = CASpringAnimation(keyPath: "position")
+                copy.mass = spring.mass
+                copy.stiffness = spring.stiffness
+                copy.damping = spring.damping
+                copy.initialVelocity = spring.initialVelocity
+                copy.allowsOverdamping = spring.allowsOverdamping
+                animation = copy
+            } else {
+                animation = CABasicAnimation(keyPath: "position")
+            }
+            animation.duration = source.duration
+            animation.speed = source.speed
+            animation.timeOffset = source.timeOffset
+            animation.timingFunction = source.timingFunction
+            animation.fillMode = source.fillMode
+            animation.isRemovedOnCompletion = source.isRemovedOnCompletion
+            animation.repeatCount = source.repeatCount
+            animation.repeatDuration = source.repeatDuration
+            animation.isCumulative = source.isCumulative
+            animation.fromValue = NSValue(cgPoint: CGPoint(x: state.from, y: 0))
+            animation.toValue = NSValue(cgPoint: CGPoint(x: state.to, y: 0))
+            animation.isAdditive = true
+            animation.beginTime = title.convertTime(source.beginTime, from: pane)
+            title.add(animation, forKey: "contact.paneLeading.\(key)")
+        }
+        paneAnimations = states
     }
 
 }

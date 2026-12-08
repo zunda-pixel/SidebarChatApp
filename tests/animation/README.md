@@ -625,11 +625,204 @@ before its first job completed as host load approached 1000 and even process
 inspection stalled for over a minute. It is incomplete, not a passing matrix.
 The final-source single existing landscape conversation snapshot passed in
 `/tmp/sidebar-animation-local-root-snapshot`. All 40 reference-image hashes remain
-unchanged. The final-source 20-run matrix, normal/Slow Animations recordings and
-related interrupted scenarios still need completion on a responsive host. The
-earlier pane-following candidate's 20 ordinary-open runs passed every check;
+unchanged. At the end of that attempt, the final-source 20-run matrix, normal/Slow
+Animations recordings and related interrupted scenarios were still outstanding.
+The resumption below records subsequent verification. The earlier pane-following candidate's 20 ordinary-open runs passed every check;
 its recorded run also passed `verify_selection_video.py --settle` over 57 frames,
 and its consecutive frames were visually reviewed. Those earlier results are
 retained under `/tmp/sidebar-animation-open-20` and
 `/tmp/sidebar-animation-pane-title-open`; they do not substitute for the remaining
 final-source verification.
+
+
+### Verification resumed after host recovery on 2026-12-08
+
+A load check before boot reported 7.28, but booting the dedicated Duo 3 started
+many simulator services and raised the one-minute host load to 174.15. The first
+light integration run retained one inconclusive result: two selection-window
+samples instead of the unchanged minimum of three. Its title and all required
+checks passed. After startup work settled, the same source and unchanged suite
+passed in dark and then light. Both reports contain all 14 ordinary-open checks
+and all 10 checks for each contact scenario passing, including optional checks;
+the hinge cases also passed. The light callback interval was at most 18.5 ms and
+dark at most 23.7 ms against 50 ms, with three samples in each selection window.
+The title-to-pane offset was within 0.5 pt of its 20 pt target.
+
+Retain the boot-time failure at `/tmp/sidebar-animation-resume-integration`.
+The successful light rerun is `/tmp/sidebar-animation-responsive-light`, with
+host observations in `/tmp/sidebar-animation-responsive-light-host.txt`; the
+successful dark run is in the original resume output. Check load after boot,
+not just before it, and allow simulator startup work to settle before timing
+measurements. No test delay, retry policy, tolerance or suite requirement was
+changed to obtain these results.
+
+The initial screen matrix caught a separate regression in the pushed Meeting
+Place destination's bar ownership. Commit `463f512` restores automatic integration
+for that destination in both its detail and outer Chat navigation containers,
+then restores local conversation bars when returning. The existing dark image
+comparison caught the regression; added position assertions also reproduced it
+in light without changing snapshot precision. See the [UI test evidence](../../SidebarChatAppUITests/README.md).
+
+The complete fixed-source screen matrix passed 32 comparisons with zero skipped
+tests: 9 landscape and 7 portrait screens in each appearance, in
+`/tmp/sidebar-animation-final-snapshots`. All 40 reference-image hashes are unchanged,
+as are the image precision (0.99), perceptual precision (0.98) and crops. Output
+images and consecutive frames of the detail push/pop recording were reviewed.
+
+### Sidebar resize mistaken for rotation
+
+The supplementary `reselect-during-close` run exposed another production failure
+with the unchanged suite. Its second `transition.sidebar` begin was absent, so
+three checks lacked their original window; the settled-window visibility and
+quiescence checks also failed. Diagnostic events showed that UIKit did deliver
+the hide callback. Chat had treated a width change from 951 to 671 pt as rotation,
+although the window remained 951 × 669 pt and the coordinator's target transform
+was identity. Its rotation filter discarded the callback, delaying pending
+conversation presentation until the old opening completion.
+
+Chat now reserves its rotation protection for nonidentity window rotation
+transforms. Ordinary container resizing still calls UIKit and requests placement
+reconciliation, while visibility callbacks remain available to reverse the panes.
+`navigation.sizeChange` and `sidebar.visibilityCallback` retain the relevant
+geometry and filtering state in the production trace. No synthetic transition
+anchor or completion was introduced: the second original begin/end pair now
+comes from the actual native callback. The unchanged nine checks passed on the
+first recorded fixed run, with 84 message measurements instead of the failed
+run's 112 and the same original budget.
+
+Before-fix evidence: `/tmp/sidebar-animation-final-normal/reselect-during-close`,
+`/tmp/sidebar-reselect-before-record`, and `/tmp/sidebar-reselect-diagnostic`.
+The initial fixed recording and trace are in `/tmp/sidebar-reselect-fixed-record`.
+The same scenario is now a fourth argument of the native Swift Testing integration
+test, using its existing suite; the original three arguments, hinge cases, contact
+handoff counts and optional-check assertions remain in place.
+
+### Incoming title during sidebar reversal
+
+A supplementary title-to-pane check keeps the original 20 ± 3 pt ordinary-open
+criterion during the second native sidebar transition, using that transition’s
+existing 250 ms leading-sampling allowance. It is a separate suite in
+`tests/animation/reselect-title.suite.json`; the original nine-check scenario and
+`AnimationTestingSupport.swift` are unchanged. Swift Testing evaluates both suites.
+For a CLI trace, evaluate the supplemental check separately:
+
+```sh
+../swift-animation-testing/.build/debug/animation-testing evaluate \
+  --trace /tmp/sidebar-animation-final-verified/reselect-during-close/run-01/trace.json \
+  --suite tests/animation/reselect-title.suite.json --report-dir /tmp/reselect-title-report
+```
+
+The captured pre-fix trace at `/tmp/sidebar-reselect-fixed-record` fails this check
+by up to 6.43 pt; the first corrected trace at `/tmp/sidebar-title-actual` passes
+with a worst error of 0.32 pt. That first candidate still had a vertical-host
+handoff problem, so it is not final verification evidence for other checks.
+
+The final implementation follows the navigation item's current live title view,
+rather than a retained outgoing native host. It fixes the title's bar-relative top
+when reparenting, and composes every retained pane position/width spring when a
+transition reverses. It restores the native parent and constraints on completion.
+No new private API or local package override is used.
+
+The pixel observer now finds the incoming title from the received bubble and its
+avatar, excluding message text behind the transparent bar. During a reversal,
+rightward title motion is compared with the pane's simultaneous rightward motion;
+the original 3 px independent-motion limit remains. Title width (6 px), message
+spacing (8 px), vertical motion (3 px) and ordinary-opening checks are unchanged.
+Four captured current-title frames extend the existing fixtures. Tests reject a
+clipped name, a 12 px independently shifted title, and the existing vertically
+shifted message. This corrects the measurement target rather than accepting a
+missing or displaced title.
+
+For isolated compiler products without changing package versions, the UI runner
+accepts `--derived-data /tmp/sidebar-animation-clean-build` and
+`--cloned-source-packages "$PWD/DerivedData/SourcePackages"`. The latter disables
+automatic package resolution and reuses the existing pinned checkouts. Always
+require a successful build before installation and test execution. Failed raw
+build experiments are retained in `/tmp/sidebar-title-*-build.log` and are not
+accepted as verification evidence.
+
+### Native UI sampling and XCTest system logging
+
+The first final native UI run retained a genuine 73.0 ms sampling gap in light
+and a 71.1 ms gap in dark, both near trace time 2.65 s during the reversal.
+The original 50 ms maximum interior gap correctly made three original checks
+and the supplemental title check inconclusive. All 20 ordinary CLI repetitions
+stayed below 42 ms in that window; this was not a reason to relax the native check.
+The failures remain in `/tmp/sidebar-final-native-14`.
+
+A separate temporary native test and Time Profiler recording reproduced the
+problem at 75.5 ms (`/tmp/sidebar-native-cadence.trace`). The main-thread stacks
+at the missing interval were `XCTAnimationDidStop` →
+`UIViewAnimationStateAccessibility.animationDidStop` →
+`_UIAccessibilityBroadcastNotificationFunction` → `_os_activity_stream_reflect`,
+including synchronous XPC logging and repeated dyld image lookups. The title
+handoff itself took about 5 ms. Avoiding unchanged title commits did not resolve
+the gap and that candidate was reverted. The test’s explicit result reads also
+started after the gap, as confirmed by mapping the trace clock to the test log.
+
+Only the native recorded-scenario application's launch now sets
+`OS_ACTIVITY_MODE=disable`, and attaches that setting as
+`measurement-environment.txt`. This removes system-log output from the measured
+process; the AnimationTesting in-process event store, trace, suites, timestamps,
+required/optional assertions and all numeric limits remain active. Snapshot and
+hinge launches and the ordinary CLI/Instruments workflow retain their existing
+logging configuration. In the isolated control, the original nine checks passed,
+the maximum reversal sample interval was 16.67 ms, and every event-name/kind count
+matched the failed trace (128 events). See
+`/tmp/sidebar-cadence-without-system-log` and its exported attachments.
+
+This is scoped measurement configuration for the current Xcode/runtime, not a
+production logging change. The permanent, compile-flagged native positive control
+`AnimationIntegrationTests/rejectsInjectedMainThreadStall()` verifies the original
+50 ms callback check against the existing 120 ms defect with the same setting.
+Its [build and run procedure](../../SidebarChatAppUITests/README.md#native-timing-without-system-log-reflection)
+keeps it separate from normal builds.
+
+### Final accepted evidence on 2026-12-08
+
+All measurements use the published AnimationTesting 0.2.0 and UIKitCorePrivate
+0.0.21 pins. `AnimationTestingSupport.swift` is byte-identical to the retained
+pre-fix file (SHA-256 `9a56bbfd551f176b7809be999810da5b8cec5cda4abd793378622d45c2b61032`).
+
+| Verification | Result | Evidence |
+| --- | --- | --- |
+| Native Swift Testing recorded scenarios and XCUIHinge postures, both appearances | 14 conditions passed, including every optional check | `/tmp/sidebar-final-native-stable` and `/tmp/sidebar-final-native-light-resume` |
+| Ordinary open, contact, expanded contact and reversal | 20 runs each, all original checks passed; reversal also passed its supplemental title check | `/tmp/sidebar-animation-final-verified` |
+| Final normal-build reversal | Another 20 original and 20 supplemental suites passed | `/tmp/sidebar-final-reselect-stable` |
+| Open then close, switch during open and close then reopen | All original checks passed | `/tmp/sidebar-final-interrupted` |
+| Normal and Slow recordings | Reviewed moving panes, intact title and bubbles, and native handoffs; normal/Slow reversal pixel checks passed | `/tmp/sidebar-title-y-smoke`, `/tmp/sidebar-final-slow` |
+| Full screen snapshots | 32 passed, zero failures or skips | `/tmp/sidebar-final-screen-stable` |
+| Message/row menu snapshots in both orientations and appearances | 8 passed, zero failures or skips | `/tmp/sidebar-final-menu-snapshots` |
+| Five existing compile-only defects | Each detected 5/5 by its original targeted check | `/tmp/sidebar-final-defects` |
+| Native real-stall control with system logging disabled | Passed; original callback checker rejected the injected delay, maximum 142 ms against 50 ms | `/tmp/sidebar-native-delay-control.xcresult` |
+
+The normal repetition total is 100 runs: 1,040 original check results and 40
+supplemental reversal-title results passed. All 40 reference PNG hashes, crop
+regions and comparison precision (0.99 / 0.98) are unchanged. Exported images for
+all four screen configurations and all eight menu captures were visually reviewed.
+The native control also confirms the fault build and active defect in the trace.
+The normal installed binary was restored and its SHA-256 compared with the clean
+normal build after the control; Slow Animations was restored to zero.
+
+The light full native attempt retained an inconclusive optional selection check
+because only two samples landed in its original window. The explicit light
+recorded-scenario rerun passed all four cases, including the same three-sample
+minimum; the dark full run and both sets of three hinge cases passed. The failed
+attempt remains in `/tmp/sidebar-final-native-stable`. No automatic test retries,
+artificial samples, longer check windows or tolerance changes were introduced.
+
+Two ordinary-speed host rotation attempts arrived after the open had ended, so
+their original overlap precondition remains inconclusive in
+`/tmp/sidebar-animation-verified-normal/rotate-during-open` and
+`/tmp/sidebar-rotate-responsive`. The final Slow rotation recording satisfied that
+same precondition and passed, with all four video markers aligned using their own
+window orientation. The Slow ordinary-open duration check remains unsupported by
+its original requirement that Slow Animations be disabled; its other 13 checks
+passed. These records were preserved rather than reclassified as passing.
+
+Host load was checked throughout. A later indexing/test-service spike reached
+105.22 during the screen matrix; the queued menu/fault driver was held and resumed
+when one-minute load fell below eight. A further post-build spike occurred during
+the final fault/control phase. Host/system services were not modified to obtain
+passing results. Full build logs and strict success/error validation are retained
+with the final UI outputs.

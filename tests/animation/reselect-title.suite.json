@@ -1,0 +1,41 @@
+{
+  "id": "reselect-title",
+  "checks": [
+    {
+      "expected": {
+        "value": {
+          "_0": 20
+        }
+      },
+      "id": "title-follows-reselected-pane",
+      "maximumLeadingGap": 0.25,
+      "minimumCoverage": 0.9,
+      "minimumFrames": 3,
+      "reference": "detail",
+      "referenceEdge": "minX",
+      "required": true,
+      "requirements": {
+        "device": "any",
+        "slowAnimations": "any"
+      },
+      "subject": "title.detail",
+      "subjectEdge": "minX",
+      "tolerance": 3,
+      "type": "relativePosition",
+      "window": {
+        "start": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "begin",
+          "occurrence": 1,
+          "offset": 0
+        },
+        "end": {
+          "reference": "traceEnd",
+          "occurrence": 0,
+          "offset": 0
+        }
+      }
+    }
+  ]
+}

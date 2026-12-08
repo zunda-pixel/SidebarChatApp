@@ -545,7 +545,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             searchBarAligner.tick()
             AppInstrumentation.shared.measure("selection.titleLayout") { detailNavigation?.layoutTitle() }
             AppInstrumentation.shared.measure("selection.messageLayout") { messages.prepareForPresentation() }
-            startTitleAlignment(followingPane: sidebarTransition == nil && splitSidebar?.isHidden != false, handoff: .conversation)
+            startTitleAlignment(followingPane: sidebarTransition != nil || splitSidebar?.isHidden != false, handoff: .conversation)
         }
         if let sidebar = splitSidebar, sidebarTransition != nil || !sidebar.isHidden {
             pendingConversation = id

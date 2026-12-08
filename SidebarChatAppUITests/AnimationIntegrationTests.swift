@@ -18,7 +18,7 @@ struct AnimationIntegrationTests {
         return app
     }
 
-    @Test(arguments: ["open-conversation", "contact-title", "contact-title-expanded"])
+    @Test(arguments: ["open-conversation", "contact-title", "contact-title-expanded", "reselect-during-close"])
     func testLandscapeRecordedAnimations(_ scenario: String) async throws {
         let app = application()
         // XCTest's mirrored UIKit accessibility logs synchronously block animation callbacks.
@@ -49,12 +49,24 @@ struct AnimationIntegrationTests {
             #expect(!trace.frames.isEmpty)
             #expect(!suite.checks.isEmpty)
             let contactHandoffs = trace.events.filter { $0.name == "title.hostRestore" && $0.kind == .begin }
-            #expect(contactHandoffs.count == (scenario == "open-conversation" ? 0 : 2),
+            let expectedContactHandoffs = scenario == "contact-title" || scenario == "contact-title-expanded" ? 2 : 0
+            #expect(contactHandoffs.count == expectedContactHandoffs,
                     "Keep the contact check anchors tied to its two handoffs")
             Attachment.record(try trace.encoded(), named: "\(scenario)-trace.json")
             Attachment.record(try JSONEncoder().encode(suite), named: "\(scenario)-suite.json")
             let report = Evaluator.evaluate(suite, on: trace)
             AnimationSwiftTesting.expectPasses(report)
+            if scenario == "reselect-during-close" {
+                let title = CheckSuite(id: "reselect-title", checks: [
+                    Check("title-follows-reselected-pane", .relativePosition(RelativePosition(
+                        subject: "title.detail", .minX, reference: "detail", .minX,
+                        expected: .value(20), tolerance: 3,
+                        window: TimeWindow(from: .event("transition.sidebar", .begin, occurrence: 1), to: .traceEnd)
+                    ).sampling(leadingGap: 0.25))),
+                ])
+                let titleReport = Evaluator.evaluate(title, on: trace)
+                AnimationSwiftTesting.expectPasses(titleReport)
+            }
             for result in report.results where !result.required {
                 #expect(result.status == .pass, "\(result.id): \(result.summary)")
             }
