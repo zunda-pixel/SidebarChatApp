@@ -584,3 +584,23 @@ and Slow Animations recordings and review consecutive frames around the driver's
 handoff to the native title host. The native host must match the displayed title
 within a quarter of a physical pixel before correction ends; low per-frame motion
 alone is insufficient under Slow Animations.
+
+
+## Divider follows the conversation pane while deselecting
+
+Keep the divider in the list column, outside its scrolling content, attached to
+that column's trailing edge. During deselection the list reserves the vertical
+toolbar's width while the column and detail continue to the screen edge. Attaching
+the divider to the inset list instead makes it lag the detail by up to 84 pt.
+The divider may pass behind the vertical toolbar as the detail leaves.
+
+Record `close-then-reopen` at normal speed and with Slow Animations (`--time-scale
+10` for Slow). Evaluate each trace with `tests/animation/divider-motion.suite.json`
+using the Animation Testing CLI. Both closing and reopening require the divider's
+right edge to equal the detail's left edge within 1 pt. The native test also
+requires its last visible closing sample to reach within 1 pt of the screen edge. Keep the scenario's original
+checks and the supplemental Select checks active. Review consecutive video frames,
+including the point at which the divider passes the vertical toolbar. Check row-tap
+and sidebar-button deselection. Recheck `--divider-after-contact --record` for
+resizing, contact inspector reparenting and stationary scrolling. Settled snapshots
+must remain unchanged.

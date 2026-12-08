@@ -868,3 +868,75 @@ selection/discovery and six selection-video unit checks passed.
 The landscape screen matrix also passed all 18 checks (nine light, nine dark;
 zero failures or skips) against the existing references in
 `/tmp/sidebar-select-snapshots`. Both exported screen montages were reviewed.
+
+
+### Divider reaches the screen edge during deselection (2026-12-09)
+
+The divider followed the inset scrolling list while the detail followed the full
+list column. During deselection the list reserves the vertical toolbar, causing
+the divider to lag the detail by up to 83.9 pt and disappear beside the toolbar.
+Anchoring the divider to its existing list-column host fixes the boundary without
+changing the sidebar spring, pane motion, scrolling or inspector reparenting.
+It now travels with the detail past the toolbar to the screen edge before hiding.
+
+The supplemental `divider-motion.suite.json` requires `divider.maxX` to match
+`detail.minX` within 1 pt through closing and reopening. The native
+`testLandscapeSelectMotionDuringDeselect()` evaluates it alongside the original
+13 checks and the two Select checks, and also requires the last visible closing
+sample to reach within 1 pt of the screen edge. Existing production suites,
+50 ms sampling limits, package pins and snapshot references are unchanged.
+
+Evidence on iPhone Duo 3, iOS 27.3:
+
+- The baseline `/tmp/sidebar-select-fixed/run-01` fails the added closing check
+  with 83.9 pt error (`/tmp/sidebar-divider-before-check`). This is a valid
+  normal-speed trace of the immediately preceding build.
+- `/tmp/sidebar-divider-fixed/run-01` passes all 17 checks, with 0.0 pt divider
+  error in both directions. The last visible edge is 950.35 pt on a 951 pt window.
+- Twenty valid normal-speed repeats pass the original and supplemental checks:
+  18 of the first 20 attempts plus two additional attempts
+  (`/tmp/sidebar-divider-repeats`, `/tmp/sidebar-divider-additional`). The first
+  and ninth original attempts remain inconclusive for sampling gaps; no findings
+  were reclassified or tolerances changed.
+- The first Slow recording remains inconclusive for 69.7/61.7 ms sampling gaps
+  (`/tmp/sidebar-divider-slow`). A second recording passes all original and
+  supplemental checks (`/tmp/sidebar-divider-slow-additional`): 0.0 pt divider
+  error across 299 closing and 301 reopening frames, last visible edge 950.43 pt.
+  Review sheets and upright previews are beside the original recordings;
+  `last-30-frames.jpg` preserves consecutive 60 fps endpoint frames.
+- The first related reselection run remains inconclusive after a delayed
+  transition left no settled observation window (`/tmp/sidebar-divider-related`).
+  The additional run passes unchanged checks.
+
+The initial fresh baseline capture `/tmp/sidebar-divider-before` used the user's
+existing Slow Animations setting without scaling scenario delays. Its missing
+completion anchors are not valid evidence of a product failure. The valid prior
+normal-speed baseline above provides the reproduction. Slow verification uses
+`--time-scale 10`, and the user's original Slow setting is restored after checks.
+
+
+`--divider-after-contact --record` passed all ten screenshots after three cycles
+of reselection, expansion/restoration and contact opening/closing, plus scrolling
+(`/tmp/sidebar-divider-contact`). Normal and Slow sidebar-button recordings were
+also reviewed, including consecutive normal-speed motion frames; the existing
+Select pixel check passed 103 and 305 frames respectively
+(`/tmp/sidebar-divider-sidebar-normal`, `/tmp/sidebar-divider-sidebar-slow`).
+The sim-use cached-process warnings during setup correspond to the scenario
+runner's explicit app relaunches; the recordings include the selected initial
+conversation and the actual closing transition.
+
+
+The native Swift Testing case passed in light and dark appearance with one test,
+zero failures and zero skips per result bundle (`/tmp/sidebar-divider-native`).
+Attachments contain all 13 original, two Select and two divider checks passing;
+the additional last-visible-screen-edge assertion passed in both cases. The three
+related scenarios passed all 9/10/10 checks in
+`/tmp/sidebar-divider-related-additional`. Source verification, eight discovery
+unit tests and six selection-video unit tests passed.
+
+
+The landscape snapshot matrix passed all 18 tests (nine light and nine dark,
+zero failures or skips) against unchanged references
+(`/tmp/sidebar-divider-snapshots`). Both exported screen montages were reviewed.
+The app remains installed on Duo 3; its original Slow Animations setting (enabled)
+and light appearance were restored after verification.

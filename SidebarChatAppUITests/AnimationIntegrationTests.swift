@@ -92,6 +92,25 @@ struct AnimationIntegrationTests {
                     ).sampling(leadingGap: 0.25))),
                 ])
                 AnimationSwiftTesting.expectPasses(Evaluator.evaluate(motion, on: trace))
+                let divider = CheckSuite(id: "divider-motion", checks: (0...1).map { occurrence in
+                    Check("divider-follows-detail-\(occurrence)", .relativePosition(RelativePosition(
+                        subject: "divider", .maxX, reference: "detail", .minX,
+                        expected: .value(0), tolerance: 1,
+                        window: TimeWindow(
+                            from: .event("transition.sidebar", .begin, occurrence: occurrence),
+                            to: .event("transition.sidebar", .end, occurrence: occurrence)
+                        )
+                    ).sampling(leadingGap: 0.25)))
+                })
+                AnimationSwiftTesting.expectPasses(Evaluator.evaluate(divider, on: trace))
+                let closed = try #require(trace.events.first {
+                    $0.name == "transition.sidebar" && $0.kind == .end
+                })
+                let lastVisible = try #require(trace.frames.last {
+                    $0.time < closed.time && $0.observation("divider")?.isVisible == true
+                }?.observation("divider")?.frame)
+                #expect(abs(lastVisible.maxX - trace.environment.windowSize.width) <= 1,
+                        "Carry the divider to the screen edge before hiding it")
             }
             for result in report.results where !result.required {
                 #expect(result.status == .pass, "\(result.id): \(result.summary)")

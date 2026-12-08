@@ -193,10 +193,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         separator.translatesAutoresizingMaskIntoConstraints = false
         // UIKit reparents this column while presenting its inspector. Keep the divider
         // inside the column, outside the scrolling list, so its constraints stay attached.
+        // Its trailing edge meets the detail. The list alone excludes the vertical
+        // toolbar while closing; following that inset would separate the pane boundaries.
         listColumn.view.addSubview(separator)
         NSLayoutConstraint.activate([
             separator.widthAnchor.constraint(equalToConstant: 1),
-            separator.trailingAnchor.constraint(equalTo: list.view.trailingAnchor),
+            separator.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor),
             separator.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
             separator.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
