@@ -31,8 +31,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var listTrailing = list.view.trailingAnchor.constraint(equalTo: listColumn.view.trailingAnchor)
     private var selectTrailing: NSLayoutConstraint?
     private let selectTrailingMargin: CGFloat = 20
-    private let listFraction: CGFloat = 0.42
-    private let sidebarWidth: CGFloat = 280
     /// UIKit moves the tiled sidebar with a critically damped spring of stiffness 341,
     /// which is a 0.34 s perceptual duration.
     private let sidebarSpringDuration: TimeInterval = 0.34
@@ -431,9 +429,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         detail.updatePropertiesIfNeeded()
     }
 
-    private var fullWidth: CGFloat { view.window?.bounds.width ?? view.bounds.width }
-
-    private var splitListWidth: CGFloat { hingePosition ?? fullWidth * listFraction }
+    private var columnLayout: ChatColumnLayout {
+        ChatColumnLayout(
+            fullWidth: view.window?.bounds.width ?? view.bounds.width,
+            hingePosition: hingePosition,
+            toolbarInset: view.safeAreaInsets.right,
+            boundsWidth: view.bounds.width,
+            showsDetailColumn: showsDetailColumn,
+            hasDetailConversation: detailConversationID != nil,
+            contactInspectorOffset: contactInspectorOffset
+        )
+    }
 
     private func updateHingePosition() {
         let position = view.reservedRegions(kind: .division)
@@ -458,33 +464,20 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
     }
 
-    private var splitDetailWidth: CGFloat {
-        max(0, fullWidth - splitListWidth - view.safeAreaInsets.right)
-    }
-
-    private var expandedDetailWidth: CGFloat { fullWidth - view.safeAreaInsets.right }
-
+    /// Applies `columnLayout` to the split. Keep this order: each split width setter lays out the
+    /// columns synchronously.
     private func updateColumnGeometry() {
-        let listWidth = splitListWidth
-        let toolbarInset = view.safeAreaInsets.right
         list.separatorsExtendToTrailingEdge = !showsDetailColumn
         updateMessagesTrailingInset()
-        let detailWidth = splitDetailWidth
+        let layout = columnLayout
         if detailSizeTransition == nil {
-            messages.updatePaneWidth(detailIsExpanded ? expandedDetailWidth : detailWidth)
+            messages.updatePaneWidth(detailIsExpanded ? layout.expandedDetailWidth : layout.splitDetailWidth)
         }
-        // Keep the offscreen detail at its settled width. In folded split view,
-        // UIKit fits the columns into the two reserved display regions.
-        let minimumSecondaryWidth = hingePosition == nil || !showsDetailColumn ? detailWidth : 0
-        if split.minimumSecondaryColumnWidth != minimumSecondaryWidth {
-            split.minimumSecondaryColumnWidth = minimumSecondaryWidth
+        if split.minimumSecondaryColumnWidth != layout.minimumSecondaryWidth {
+            split.minimumSecondaryColumnWidth = layout.minimumSecondaryWidth
         }
-        let outgoingInset = !showsDetailColumn && detailConversationID != nil ? toolbarInset : 0
-        let trailing = showsDetailColumn ? contactInspectorOffset : detailWidth + outgoingInset
-        let primary = showsDetailColumn ? listWidth : max(0, view.bounds.width - toolbarInset + outgoingInset)
-        let listInset = -outgoingInset
-        if listTrailing.constant != listInset {
-            listTrailing.constant = listInset
+        if listTrailing.constant != layout.listTrailing {
+            listTrailing.constant = layout.listTrailing
         }
         if let bar = listColumn.navigationController?.navigationBar {
             let occlusion = bar.reservedRegions(kind: .occlusion)
@@ -493,17 +486,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 .max() ?? 0
             // The list inset can already exclude the vertical toolbar. Respect both
             // trailing boundaries without subtracting the same reserved region twice.
-            selectTrailing?.constant = min(listInset - selectTrailingMargin, -occlusion)
+            selectTrailing?.constant = min(layout.listTrailing - selectTrailingMargin, -occlusion)
         }
-        if splitTrailing.constant != trailing {
-            splitTrailing.constant = trailing
+        if splitTrailing.constant != layout.splitTrailing {
+            splitTrailing.constant = layout.splitTrailing
         }
-        let minimumPrimary = showsDetailColumn ? min(sidebarWidth, listWidth) : primary
-        if split.minimumPrimaryColumnWidth != minimumPrimary {
-            split.minimumPrimaryColumnWidth = minimumPrimary
+        if split.minimumPrimaryColumnWidth != layout.minimumPrimaryWidth {
+            split.minimumPrimaryColumnWidth = layout.minimumPrimaryWidth
         }
-        if split.preferredPrimaryColumnWidth != primary {
-            split.preferredPrimaryColumnWidth = primary
+        if split.preferredPrimaryColumnWidth != layout.preferredPrimaryWidth {
+            split.preferredPrimaryColumnWidth = layout.preferredPrimaryWidth
         }
         // UIKit can clamp the primary column below the preferred width.
         let leading = detailIsExpanded && hingePosition == nil ? -split.primaryColumnWidth : 0
@@ -628,7 +620,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         )
         animatePaneResize {
             self.setDetailExpanded(expanded)
-            self.messages.resizeBubbles(toPaneWidth: expanded ? self.expandedDetailWidth : self.splitDetailWidth)
+            self.messages.resizeBubbles(toPaneWidth: expanded ? self.columnLayout.expandedDetailWidth : self.columnLayout.splitDetailWidth)
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
             AppInstrumentation.shared.end(interval)
@@ -826,7 +818,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             self.view.layoutIfNeeded()
         }
         startTitleAlignment(followingPane: true)
-        animateContactInspector(transition, offset: 0, toolbarMargin: false, paneWidth: splitDetailWidth)
+        animateContactInspector(transition, offset: 0, toolbarMargin: false, paneWidth: columnLayout.splitDetailWidth)
     }
 
     /// Keeps the conversation clear of the vertical toolbar's safe area, which the inspector takes
@@ -892,7 +884,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 self.view.layoutIfNeeded()
             }
             startTitleAlignment(followingPane: true)
-            animateContactInspector(transition, offset: offscreen, toolbarMargin: true, paneWidth: expandedDetailWidth) {
+            animateContactInspector(transition, offset: offscreen, toolbarMargin: true, paneWidth: columnLayout.expandedDetailWidth) {
                 UIView.animate(withDuration: 0) {
                     self.setContactToolbarMargin(false)
                     self.split.hide(.inspector)
