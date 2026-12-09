@@ -25,8 +25,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
     private let measurer = ChatMessageMeasurer()
-    private weak var menuSourceCell: ChatMessageCell?
-    private var menuPreview: ChatMessageMenuPreview?
+    private let menuLift = ChatMessageMenuLift()
     private var bubbleDisplayLink: CADisplayLink?
     /// The pane's width on screen when the current resize began, and the width it is moving to.
     private var resizingPaneWidths: (start: CGFloat, end: CGFloat) = (0, 0)
@@ -170,7 +169,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let position = scrollPosition()
         maximumBubbleWidth = limit
         guard isViewLoaded else { return }
-        if menuPreview != nil {
+        if menuLift.isPresenting {
             for cell in visibleMessageCells {
                 cell.setMaximumBubbleWidth(limit)
             }
@@ -540,22 +539,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         configuration: UIContextMenuConfiguration,
         highlightPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        menuSourceCell?.setMenuSourceHidden(false)
-        menuSourceCell?.setMenuSourceAlpha(1)
-        menuSourceCell = nil
-        menuPreview?.remove()
-        menuPreview = nil
+        menuLift.reset()
         guard let id = configuration.identifier as? UUID, let row = indexPath(forMessageWithID: id),
-              let cell = collectionView.cellForItem(at: row) as? ChatMessageCell,
-              let preview = ChatMessageMenuPreview(from: cell, backgroundColor: liftedConversationBackground)
-        else { return nil }
-        // The preview lies under the live text. Hide the bubble while UIKit scales the preview so its
-        // text is not drawn twice.
-        cell.setMenuSourceHidden(true)
-        cell.setMenuSourceAlpha(0)
-        menuSourceCell = cell
-        menuPreview = preview
-        return preview.targetedPreview
+              let cell = collectionView.cellForItem(at: row) as? ChatMessageCell else { return nil }
+        return menuLift.lift(cell, backgroundColor: liftedConversationBackground)
     }
 
     func contextMenuInteraction(
@@ -563,8 +550,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         willDisplayMenuFor configuration: UIContextMenuConfiguration,
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
-        menuSourceCell?.setMenuSourceHidden(true)
-        menuSourceCell?.setMenuSourceAlpha(0)
+        menuLift.hideSource()
     }
 
     func contextMenuInteraction(
@@ -572,7 +558,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         configuration: UIContextMenuConfiguration,
         dismissalPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        menuPreview?.targetedPreview ?? bubblePreview(for: configuration)
+        menuLift.targetedPreview ?? bubblePreview(for: configuration)
     }
 
     func contextMenuInteraction(
@@ -580,35 +566,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         willEndFor configuration: UIContextMenuConfiguration,
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
-        let preview = menuPreview
-        menuSourceCell?.setMenuSourceHidden(false)
-        // Crossfade only when a hinge change rewrapped the bubble while the menu was open. Otherwise
-        // the live text would appear under the returning preview, so swap them once it lands.
-        let rewrapped = if let preview, let cell = menuSourceCell {
-            !preview.matches(cell.bubbleFrame.size)
-        } else {
-            false
-        }
-        let animations = { [weak cell = menuSourceCell] in
-            guard rewrapped else { return }
-            cell?.setMenuSourceAlpha(1)
-            preview?.fadeOut()
-        }
-        let completion = { [weak self, weak cell = menuSourceCell] in
-            guard let self, menuPreview === preview else { return }
-            cell?.setMenuSourceHidden(false)
-            cell?.setMenuSourceAlpha(1)
-            preview?.remove()
-            menuPreview = nil
-            menuSourceCell = nil
-        }
-        if let animator {
-            animator.addAnimations(animations)
-            animator.addCompletion(completion)
-        } else {
-            animations()
-            completion()
-        }
+        menuLift.end(animator: animator)
     }
 
     private func bubblePreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
