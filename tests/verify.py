@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import signal
+import struct
 import subprocess
 import time
 
@@ -1129,6 +1130,34 @@ class Journey:
         self.run("screenshot", "--output", str(screenshot))
         verify_chat_separator_screenshot(screenshot, row, trailing_inset=36)
 
+    def rendered_split_width(self, name, approximate_width):
+        screenshot = self.output / f"{name}.png"
+        self.run("screenshot", "--output", str(screenshot))
+        header = screenshot.read_bytes()[:24]
+        require(header[:8] == b"\x89PNG\r\n\x1a\n", "Expected a PNG screenshot")
+        width, height = struct.unpack(">II", header[16:24])
+        pixels = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-i", str(screenshot), "-vf", "format=gray",
+            "-frames:v", "1", "-f", "rawvideo", "pipe:1",
+        ], timeout=30)
+        require(len(pixels) == width * height, "Expected the unscaled screenshot")
+        scale = width / self.screen["width"]
+        edge = round(approximate_width * scale)
+        radius, neighbor = round(3 * scale), round(10 * scale)
+        scores = []
+        for x in range(edge - radius, edge + radius + 1):
+            contrasts = []
+            for y in range(round(8 * scale), height - round(8 * scale)):
+                value = pixels[y * width + x]
+                left = value - pixels[y * width + x - neighbor]
+                right = value - pixels[y * width + x + neighbor]
+                contrasts.append(min(abs(left), abs(right)) if left * right > 0 else 0)
+            coverage = sum(c >= 8 for c in contrasts) / len(contrasts)
+            scores.append((coverage, sum(contrasts), -x))
+        coverage, _, negative_x = max(scores)
+        require(coverage >= 0.95, "Locate the continuous rendered conversation divider")
+        return -negative_x / scale
+
     def verify_split_minimum_width(self):
         chat = conversation_name(5)
         sidebar_row = self.wait("native-sidebar", lambda entries: self.element(entries, "Chat", "StaticText"))
@@ -1141,6 +1170,7 @@ class Journey:
             return self.element(entries, chat, "StaticText")["width"]
 
         original_width = self.wait("split-before-drag", split_width)
+        original_rendered_width = self.rendered_split_width("split-width-original", original_width)
         width = original_width
         try:
             if width <= sidebar_width:
@@ -1161,14 +1191,18 @@ class Journey:
             self.wait("split-after-drag", minimum_width)
         finally:
             width = self.wait("split-before-width-restoration", split_width)
+            rendered_width = self.rendered_split_width("split-width-before-restoration", width)
             correction = 0
-            for attempt in range(3):
-                if abs(width - original_width) <= 1:
+            for attempt in range(5):
+                if abs(rendered_width - original_rendered_width) < 0.001:
                     break
-                self.run("swipe", f"{width},320", f"{original_width + correction},320", "--duration", "0.9")
+                self.run("swipe", f"{rendered_width},320", f"{original_rendered_width + correction},320", "--duration", "0.9")
                 time.sleep(self.settle)
                 width = self.wait(f"split-width-restoration-{attempt}", split_width)
-                correction += original_width - width
+                rendered_width = self.rendered_split_width(f"split-width-restoration-{attempt}", width)
+                correction += original_rendered_width - rendered_width
+            require(abs(rendered_width - original_rendered_width) < 0.001,
+                    "Restore the divider to its original rendered pixel")
 
             def restored_width(entries):
                 require(abs(split_width(entries) - original_width) <= 1,

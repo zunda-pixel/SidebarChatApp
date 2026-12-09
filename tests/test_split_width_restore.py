@@ -1,3 +1,4 @@
+import math
 import unittest
 from verify import Journey, conversation_name
 
@@ -14,7 +15,10 @@ class ResizablePane(Journey):
             return dict(label=label, role=role, frame=dict(x=x, y=100, width=width, height=40))
         return predicate([entry('Chat', 'StaticText'), entry('Item 1', 'StaticText', x=280),
                           entry(conversation_name(5), 'Button'),
-                          entry(conversation_name(5), 'StaticText', width=self.width)])
+                          entry(conversation_name(5), 'StaticText', width=math.ceil(self.width))])
+
+    def rendered_split_width(self, name, approximate_width):
+        return self.width
 
     def tap(self, frame):
         pass
@@ -33,10 +37,13 @@ class ResizablePane(Journey):
 
 class SplitWidthRestorationTests(unittest.TestCase):
     def test_restores_the_layout_after_checking_the_minimum(self):
-        pane = ResizablePane()
-        pane.verify_split_minimum_width()
-        self.assertTrue(pane.minimum_reached)
-        self.assertEqual(pane.width, 399)
+        for width in (399, 347 + 1 / 3, 280):
+            with self.subTest(width=width):
+                pane = ResizablePane()
+                pane.width = width
+                pane.verify_split_minimum_width()
+                self.assertTrue(pane.minimum_reached)
+                self.assertAlmostEqual(pane.width, width)
 
     def test_restores_the_layout_when_the_check_is_interrupted(self):
         pane = ResizablePane(fail_after_resize=True)
