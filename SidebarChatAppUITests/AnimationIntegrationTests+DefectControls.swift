@@ -28,6 +28,7 @@ extension AnimationIntegrationTests {
         switch try AnimationTestingUIResult.decode(payload) {
         case let .completed(trace, suite):
             #expect(trace.environment.buildConfiguration.contains("experimental-defects"))
+            #expect(trace.scenario.parameters["runtimeDiagnostics"] == "none")
             #expect(trace.scenario.parameters["defect"] == "main-thread-delay")
             let report = Evaluator.evaluate(suite, on: trace)
             let delay = try #require(report.results.first { $0.id == "main-thread-during-open" })

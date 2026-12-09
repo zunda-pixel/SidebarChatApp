@@ -21,6 +21,7 @@ were shut down are booted and stay booted.
 """
 import argparse
 import json
+import plistlib
 from pathlib import Path
 import queue
 import re
@@ -33,6 +34,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = "SidebarChatAppUITests"
 ORIENTATIONS = {"portrait": "portrait", "landscape": "landscape-left"}
 OTHER = {"portrait": "Landscape", "landscape": "Portrait"}
+ANIMATION_SUITE = "AnimationIntegrationTests"
+HINGE_TEST = "testLandscapeHingePreservesConversation(_:)"
 
 
 def run(*command, check=True):
@@ -80,9 +83,50 @@ def make_jobs(orientations, appearances, only):
                 skipped = [test for test in tests if test.startswith("test" + OTHER[orientation])]
                 if tests and len(skipped) == len(tests):
                     continue
-                jobs.append((len(tests) - len(skipped), appearance, orientation, name, skipped))
+                if name == ANIMATION_SUITE:
+                    jobs.append((len(tests) - len(skipped) - 1, appearance, orientation, name, skipped + [HINGE_TEST]))
+                    jobs.append((1, appearance, orientation, f"{name}/{HINGE_TEST}", []))
+                else:
+                    jobs.append((len(tests) - len(skipped), appearance, orientation, name, skipped))
     jobs.sort(key=lambda job: -job[0])
     return [job[1:] for job in jobs]
+
+
+def is_animation_capture(suite):
+    return suite.split("/", 1)[0] == ANIMATION_SUITE and suite != f"{ANIMATION_SUITE}/{HINGE_TEST}"
+
+
+def test_run_for_suite(source, suite, output):
+    if not is_animation_capture(suite):
+        return source
+    data = plistlib.loads(source.read_bytes())
+    target = data[TARGET]
+    target["UITargetAppMainThreadCheckerEnabled"] = False
+    target["UITargetAppPerformanceAntipatternCheckerEnabled"] = False
+    # Xcode 27 launches UI apps from RuntimeDiagnosticsPolicy, ahead of legacy flags.
+    policy = target.setdefault("RuntimeDiagnosticsPolicy", {})
+    for checker in ("XCTMainThreadCheckerDetectionPolicy", "XCTThreadPerformanceCheckerRuntimeIssueDetectionPolicy"):
+        policy.setdefault(checker, {"severity": 1})["detectionEnabled"] = False
+    for key in ("EnvironmentVariables", "TestingEnvironmentVariables", "UITargetAppEnvironmentVariables"):
+        environment = target.get(key, {})
+        libraries = environment.get("DYLD_INSERT_LIBRARIES", "").split(":")
+        retained = [p for p in libraries if p and Path(p).name not in {"libMainThreadChecker.dylib", "libRPAC.dylib"}]
+        if retained:
+            environment["DYLD_INSERT_LIBRARIES"] = ":".join(retained)
+        else:
+            environment.pop("DYLD_INSERT_LIBRARIES", None)
+    # Copies live beside the results, so retain the build's original path expansion.
+    def expand(value):
+        if isinstance(value, str):
+            return value.replace("__TESTROOT__", str(source.parent.resolve()))
+        if isinstance(value, list):
+            return [expand(v) for v in value]
+        if isinstance(value, dict):
+            return {k: expand(v) for k, v in value.items()}
+        return value
+    destination = output / "animation-measurements.xctestrun"
+    destination.write_bytes(plistlib.dumps(expand(data)))
+    return destination
 
 
 def test_summary(bundle):
@@ -102,7 +146,7 @@ def prepare(device, display):
         "--batteryState", "charged", "--batteryLevel", "100")
 
 
-def work(device, jobs, xctestrun, output, results, lock):
+def work(device, jobs, xctestrun, output, results, lock, capture_xctestrun):
     state = (None, None)
     while True:
         try:
@@ -119,8 +163,9 @@ def work(device, jobs, xctestrun, output, results, lock):
         bundle = output / f"{name}.xcresult"
         subprocess.run(["rm", "-rf", str(bundle)], check=True)
         started = time.monotonic()
+        prepared = capture_xctestrun if is_animation_capture(filter_) else xctestrun
         test = subprocess.run(
-            ["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun),
+            ["xcodebuild", "test-without-building", "-xctestrun", str(prepared),
              "-destination", f"id={device}", f"-only-testing:{TARGET}/{filter_}",
              *[f"-skip-testing:{TARGET}/{filter_}/{skip}" for skip in skipped],
              "-resultBundlePath", str(bundle)],
@@ -172,7 +217,8 @@ def main():
     appearances = ["light", "dark"] if args.appearance == "both" else [args.appearance]
     args.output.mkdir(parents=True, exist_ok=True)
     jobs = queue.Queue()
-    for job in make_jobs(orientations, appearances, args.only):
+    planned = make_jobs(orientations, appearances, args.only)
+    for job in planned:
         jobs.put(job)
     started = time.monotonic()
     results = {}
@@ -192,8 +238,10 @@ def main():
              *package_arguments, "build-for-testing"], capture_output=True, text=True)
         require_clean_build(build, args.output / "build.log")
         xctestrun = next(products.glob("*iphonesimulator*.xctestrun"))
+        capture_xctestrun = (test_run_for_suite(xctestrun, ANIMATION_SUITE, args.output)
+                            if any(is_animation_capture(job[2]) for job in planned) else xctestrun)
         lock = threading.Lock()
-        workers = [threading.Thread(target=work, args=(device, jobs, xctestrun, args.output, results, lock))
+        workers = [threading.Thread(target=work, args=(device, jobs, xctestrun, args.output, results, lock, capture_xctestrun))
                    for device in args.device]
         for worker in workers:
             worker.start()

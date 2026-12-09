@@ -65,6 +65,8 @@ struct AnimationIntegrationTests {
         switch try AnimationTestingUIResult.decode(payload) {
         case let .completed(trace, suite):
             #expect(trace.scenario.id == scenario)
+            #expect(trace.scenario.parameters["runtimeDiagnostics"] == "none",
+                    "Measure without injected runtime checkers; use tests/ui_snapshots.py")
             #expect(!trace.frames.isEmpty)
             #expect(!suite.checks.isEmpty)
             let contactHandoffs = trace.events.filter { $0.name == "title.hostRestore" && $0.kind == .begin }

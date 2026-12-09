@@ -535,3 +535,28 @@ The oldest-message and lifetime tests pass in light and dark in
 `/tmp/sidebar-regressions/oldest-normal-video2` passes every required check.
 Earlier attempts retain their sampling-gap inconclusives; the first Slow
 recording also failed marker alignment and is not passing evidence.
+
+### Native animation measurement configuration (2026-12-09)
+
+Xcode injected Main Thread Checker and Thread Performance Checker into native
+animation captures. Removing their `DYLD_INSERT_LIBRARIES` entries and disabling
+the legacy target-app flags did not disable Main Thread Checker on this Xcode.
+An experimental Xcode test plan showed that the generated
+`RuntimeDiagnosticsPolicy.XCTMainThreadCheckerDetectionPolicy.detectionEnabled`
+also controls target-app launches. The capture manifest now disables both
+checker policies and legacy flags and removes only their injected libraries.
+It preserves unrelated policies, their severities and all other injected libraries.
+
+`tests/ui_snapshots.py` creates that manifest once and shares it read-only among
+capture jobs. Hinge cases run separately with the original manifest, as do
+ordinary UI and screen tests. The app records loaded checker images in its trace,
+and native tests require their absence. This checks actual loading rather than
+assuming that a configuration flag took effect.
+
+The injected-stall control passes with the corrected policy in
+`/tmp/sidebar-regressions/native-delay-control/policy/result.xcresult`: the
+original callback check rejects the 120 ms delay while neither checker is loaded.
+The earlier flag-only and launch-environment experiments remain unsuccessful
+and are retained beside it. All sampling counts, gap limits and geometry
+tolerances remain unchanged. The short opening-selection window is being
+verified separately; checker removal alone did not establish a complete pass.

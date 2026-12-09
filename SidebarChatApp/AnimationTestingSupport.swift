@@ -1,4 +1,5 @@
 import AnimationTesting
+import MachO
 import UIKit
 
 enum AppInstrumentation {
@@ -87,7 +88,12 @@ enum AnimationTestingSupport {
     }
 
     private static func run(_ scenario: AnimationScenario, chatTab: ChatTabViewController, window: UIWindow, folder: URL, performance: Bool) {
-        var parameters = ["defect": "none"]
+        let diagnostics = (0..<_dyld_image_count()).compactMap { index -> String? in
+            guard let name = _dyld_get_image_name(index) else { return nil }
+            let library = String(cString: name).split(separator: "/").last.map(String.init)
+            return library == "libMainThreadChecker.dylib" || library == "libRPAC.dylib" ? library : nil
+        }.sorted()
+        var parameters = ["defect": "none", "runtimeDiagnostics": diagnostics.isEmpty ? "none" : diagnostics.joined(separator: ",")]
         var configuration = "Release"
         #if DEBUG
         configuration = "Debug"

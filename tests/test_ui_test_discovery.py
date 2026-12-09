@@ -21,7 +21,8 @@ class UITestDiscoveryTests(unittest.TestCase):
     def test_landscape_swift_testing_suite_is_not_run_in_portrait(self):
         jobs = ui_snapshots.make_jobs(['portrait', 'landscape'], ['light'], None)
         matches = [job for job in jobs if job[2] == 'AnimationIntegrationTests']
-        self.assertEqual(matches, [('light', 'landscape', 'AnimationIntegrationTests', [])])
+        self.assertEqual(matches, [('light', 'landscape', 'AnimationIntegrationTests', [ui_snapshots.HINGE_TEST])])
+        self.assertIn(('light', 'landscape', 'AnimationIntegrationTests/' + ui_snapshots.HINGE_TEST, []), jobs)
 
     def test_parameterized_method_filter_uses_swift_testing_selector(self):
         jobs = ui_snapshots.make_jobs(['landscape'], ['light'],
@@ -44,6 +45,49 @@ class UITestDiscoveryTests(unittest.TestCase):
             self.assertNotRegex(source.read_text(),
                                 r'\b(?:XCTestCase|XCTestExpectation|XCTAssert\w*|XCTSkip\w*|XCTAttachment|XCTWaiter)\b|import XCTest',
                                 source.name)
+
+
+class MeasurementEnvironmentTests(unittest.TestCase):
+    def test_capture_disables_injected_checkers_and_preserves_other_libraries(self):
+        import plistlib
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "products" / "App.xctestrun"
+            source.parent.mkdir()
+            source.write_bytes(plistlib.dumps({ui_snapshots.TARGET: {
+                "UITargetAppPath": "__TESTROOT__/App.app",
+                "RuntimeDiagnosticsPolicy": {
+                    "XCTMainThreadCheckerDetectionPolicy": {"detectionEnabled": True, "severity": 2},
+                    "XCTOtherRuntimeIssuesDetectionPolicy": {"detectionEnabled": True, "severity": 1},
+                },
+                "UITargetAppMainThreadCheckerEnabled": True,
+                "UITargetAppPerformanceAntipatternCheckerEnabled": True,
+                "EnvironmentVariables": {"DYLD_INSERT_LIBRARIES": "/usr/lib/libRPAC.dylib:/tmp/libKeep.dylib"},
+                "TestingEnvironmentVariables": {"DYLD_INSERT_LIBRARIES": "/usr/lib/libMainThreadChecker.dylib"},
+            }}))
+            original = source.read_bytes()
+            output = root / "results"
+            output.mkdir()
+            prepared = ui_snapshots.test_run_for_suite(source, "AnimationIntegrationTests", output)
+            target = plistlib.loads(prepared.read_bytes())[ui_snapshots.TARGET]
+            self.assertFalse(target["UITargetAppMainThreadCheckerEnabled"])
+            self.assertFalse(target["UITargetAppPerformanceAntipatternCheckerEnabled"])
+            policy = target["RuntimeDiagnosticsPolicy"]
+            self.assertFalse(policy["XCTMainThreadCheckerDetectionPolicy"]["detectionEnabled"])
+            self.assertEqual(policy["XCTMainThreadCheckerDetectionPolicy"]["severity"], 2)
+            self.assertEqual(policy["XCTOtherRuntimeIssuesDetectionPolicy"], {"detectionEnabled": True, "severity": 1})
+            self.assertFalse(policy["XCTThreadPerformanceCheckerRuntimeIssueDetectionPolicy"]["detectionEnabled"])
+            self.assertEqual(target["EnvironmentVariables"]["DYLD_INSERT_LIBRARIES"], "/tmp/libKeep.dylib")
+            self.assertNotIn("DYLD_INSERT_LIBRARIES", target["TestingEnvironmentVariables"])
+            self.assertEqual(target["UITargetAppPath"], str(source.parent.resolve() / "App.app"))
+            self.assertEqual(source.read_bytes(), original)
+
+    def test_hinge_and_screen_jobs_keep_the_original_runtime_diagnostics(self):
+        source = Path("unused.xctestrun")
+        for suite in ["AppScreenSnapshotTests", "AnimationIntegrationTests/testLandscapeHingePreservesConversation(_:)"]:
+            with self.subTest(suite=suite):
+                self.assertEqual(ui_snapshots.test_run_for_suite(source, suite, Path("unused")), source)
 
 
 class BuildResultTests(unittest.TestCase):
