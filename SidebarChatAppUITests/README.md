@@ -497,3 +497,18 @@ the verified pre-migration app also leaves opening inconclusive, with two sample
 where three are required. This control does not establish that every native
 failure predates the migration. The native reports remain available alongside
 the passing screen, paired-build, and Slow Animations checks.
+
+### Oldest-message title clearance (2026-12-09)
+
+The scroll inset used the navigation bar bottom and left the oldest bubble 26 pt
+below the 48 pt title capsule. The existing animation check requires 39.7 ± 1 pt.
+The inset now also reserves 24 pt below the live title view. The list section adds
+16 pt, giving a 40 pt gap without changing the existing expectation or tolerance.
+The composer-side inset and newest-message position are unchanged.
+
+`testLandscapeOldestMessageKeepsTitleGapDuringResize()` passes in both appearances,
+checking the native scroll limit in split, expanded and restored layouts. The
+unchanged `testLandscapeConversation()` reference also passes in both appearances.
+The original failing traces and new checks are in `/tmp/sidebar-regressions` and
+`/tmp/sidebar-properties/before/expand-restore-at-oldest`. The separate row-motion
+finding near the composer remains under investigation.

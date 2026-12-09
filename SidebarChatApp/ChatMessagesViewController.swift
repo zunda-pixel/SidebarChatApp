@@ -385,8 +385,12 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard let host = collectionView.superview else { return }
         let viewport = collectionView.frame
         let safeFrame = host.safeAreaLayoutGuide.layoutFrame
-        let titleBottom = navigationController.map { host.convert($0.navigationBar.bounds, from: $0.navigationBar).maxY }
+        var titleBottom = navigationController.map { host.convert($0.navigationBar.bounds, from: $0.navigationBar).maxY }
             ?? safeFrame.minY
+        if let title = navigationController?.topViewController?.navigationItem.titleView {
+            // The section contributes another 16 pt between this inset and the first bubble.
+            titleBottom = max(titleBottom, host.convert(title.bounds, from: title).maxY + 24)
+        }
         let titleInset = max(0, max(titleBottom, safeFrame.minY) - viewport.minY)
         let composerFrame = host.convert(composer.bounds, from: composer)
         let composerOverlap = !composer.isHidden && viewport.intersects(composerFrame)

@@ -113,6 +113,32 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
     }
 
     @Test
+    func testLandscapeOldestMessageKeepsTitleGapDuringResize() async throws {
+        defer { app.terminate() }
+        try requireLandscape()
+        try await openConversation("Taylor Reed")
+        let composer = app.textViews["Message"]
+        for _ in 0..<8 {
+            let start = composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -6))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 300)))
+        }
+        try await waitForTransition()
+        let oldest = app.collectionViews.cells.containing(.staticText, identifier: "Welcome to Taylor Reed.").firstMatch
+        try #require(oldest.waitForExistence(timeout: timeout))
+        let title = app.navigationBars.buttons["Taylor Reed"].firstMatch
+        #expect(abs(oldest.frame.minY - title.frame.maxY - 39.7) <= 1)
+        Attachment.record(app.screenshot().pngRepresentation, named: "oldest-split.png")
+        try tap(app.buttons["Expand Conversation"])
+        try await waitForTransition()
+        #expect(abs(oldest.frame.minY - title.frame.maxY - 39.7) <= 1)
+        Attachment.record(app.screenshot().pngRepresentation, named: "oldest-expanded.png")
+        try tap(app.buttons["Show Conversations"])
+        try await waitForTransition()
+        #expect(abs(oldest.frame.minY - title.frame.maxY - 39.7) <= 1)
+        Attachment.record(app.screenshot().pngRepresentation, named: "oldest-restored.png")
+    }
+
+    @Test
     func testLandscapeExpandedConversation() async throws {
         defer { app.terminate() }
         try requireLandscape()
