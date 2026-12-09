@@ -619,27 +619,21 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         searchBarAligner.list = list.view
         searchBarAligner.start()
-        messages.beginBubbleResize()
-        let transition = UUID()
-        detailSizeTransition = transition
+        let transition = beginDetailResize()
         updateScrollIndicator()
         updateNavigationTitles()
         separator.isHidden = false
         let interval = AppInstrumentation.shared.begin(
             "transition.detailSize", animation: true, input: ["expanded": "\(expanded)"]
         )
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
+        animatePaneResize {
             self.setDetailExpanded(expanded)
             self.messages.resizeBubbles(toPaneWidth: expanded ? self.expandedDetailWidth : self.splitDetailWidth)
             self.view.layoutIfNeeded()
         } completion: { [weak self] finished in
             AppInstrumentation.shared.end(interval)
             guard let self, detailSizeTransition == transition else { return }
-            detailSizeTransition = nil
-            messages.finishBubbleResize()
-            updateColumnGeometry()
-            updateNavigationTitles()
-            updateScrollIndicator()
+            finishDetailResize()
             searchBarAligner.finish()
             if finished && conversationIsSelected {
                 separator.isHidden = expanded
@@ -655,6 +649,38 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if hingePosition != nil {
             updatePrimaryColumnVisibility()
         }
+    }
+
+    /// Starts resizing the detail pane with its bubbles and returns the resize's identity, so a
+    /// completion can tell whether a later resize replaced it.
+    private func beginDetailResize() -> UUID {
+        messages.beginBubbleResize()
+        let transition = UUID()
+        detailSizeTransition = transition
+        return transition
+    }
+
+    /// Settles the columns, titles and scroll indicator once the current resize ends.
+    private func finishDetailResize() {
+        detailSizeTransition = nil
+        messages.finishBubbleResize()
+        updateColumnGeometry()
+        updateNavigationTitles()
+        updateScrollIndicator()
+    }
+
+    /// The curve shared by the detail size and contact inspector slides.
+    private func animatePaneResize(_ animations: @escaping () -> Void, completion: @escaping (Bool) -> Void) {
+        UIView.animate(
+            withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
+            animations: animations, completion: completion
+        )
+    }
+
+    /// Shows the detail size control in the vertical toolbar.
+    private func showDetailSizeControl() {
+        navigationItem.setRightBarButton(detailSizeItem, animated: false)
+        navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
     }
 
     private func updateDetailSizeButton() {
@@ -738,8 +764,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         DispatchQueue.main.async { [weak self] in
             guard let self, conversationIsSelected, detailNavigation?.topViewController === detail else { return }
             navigationItem.setRightBarButton(nil, animated: false)
-            navigationItem.setRightBarButton(detailSizeItem, animated: false)
-            navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
+            showDetailSizeControl()
         }
     }
 
@@ -789,9 +814,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         // them. Bringing the split's trailing edge back then slides the inspector in while the
         // conversation narrows from its trailing edge.
         titleAligner.stop()
-        messages.beginBubbleResize()
-        let transition = UUID()
-        detailSizeTransition = transition
+        let transition = beginDetailResize()
         UIView.animate(withDuration: 0) {
             self.split.hide(.primary)
             self.setDetailExpanded(false)
@@ -835,7 +858,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         _ transition: UUID, offset: CGFloat, toolbarMargin: Bool, paneWidth: CGFloat,
         completion: (() -> Void)? = nil
     ) {
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) {
+        animatePaneResize {
             self.contactInspectorOffset = offset
             self.updateColumnGeometry()
             self.resizeContactInspector()
@@ -845,11 +868,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         } completion: { [weak self] _ in
             guard let self, detailSizeTransition == transition else { return }
             completion?()
-            detailSizeTransition = nil
-            messages.finishBubbleResize()
-            updateColumnGeometry()
-            updateNavigationTitles()
-            updateScrollIndicator()
+            finishDetailResize()
         }
     }
 
@@ -863,9 +882,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             // slides away while the conversation widens, then return to the expanded layout, which
             // looks identical, without animating it.
             titleAligner.stop()
-            messages.beginBubbleResize()
-            let transition = UUID()
-            detailSizeTransition = transition
+            let transition = beginDetailResize()
             var offscreen: CGFloat = 0
             UIView.animate(withDuration: 0) {
                 offscreen = self.moveContactInspectorOffscreen()
@@ -899,8 +916,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             messages.animateTrailingEdge(from: previousTrailingEdge)
         }
         if conversationIsSelected, detailNavigation?.topViewController === detail {
-            navigationItem.setRightBarButton(detailSizeItem, animated: false)
-            navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
+            showDetailSizeControl()
         }
     }
 
@@ -939,8 +955,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         // Reapply the actual destination after an interactive transition is cancelled.
         updateDetailBarContainer(for: viewController)
         guard viewController === detail, conversationIsSelected else { return }
-        navigationItem.setRightBarButton(detailSizeItem, animated: false)
-        self.navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
+        showDetailSizeControl()
     }
 
     /// Yields to `messagesMinimumWidth` during sidebar transitions.
