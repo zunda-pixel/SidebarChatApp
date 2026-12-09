@@ -131,4 +131,6 @@ For every user-reported regression, add or extend a check in the same change as 
 
 | Judge main-run-loop callback gaps using the actual delivery of each original sample. Keep geometry on its original display clock, retain every original callback threshold and anchor, and fail on missing or reordered records. | `AnimationIntegrationTests/testLandscapeSamplingClock`, original 50 ms checks in both appearances, injected 120 ms stall control, `test_delivery_clock.py`, raw and derived trace/report attachments. |
 
+| Read an animation trace and its resolved check suite only after the app has published completion for the same run. Never evaluate the initial suite merely because the raw trace exists. | `tests/animation/test_publication.py` delayed/stale publication checks, unchanged video-sync failure checks, replay of the captured Slow Animations trace with initial and completed suites, and a fresh `expand-restore-at-oldest --time-scale 10` run. |
+
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.

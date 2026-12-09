@@ -15,6 +15,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 
 from video_sync import sync_recording
 from delivery_clock import evaluate_delivery
@@ -24,6 +25,13 @@ BUNDLE = "com.example.SidebarChatApp"
 SCENARIOS = ("open-conversation", "open-then-close", "switch-during-open", "rotate-during-open", "type-draft", "open-scrub-curved",
              "open-scrub", "open-reverse", "close-then-reopen", "reselect-during-close", "expand-restore", "expand-reverse", "expand-restore-at-oldest", "expand-restore-in-history",
              "send-message", "contact-title", "contact-title-expanded")
+
+
+def results_ready(marker, run_id):
+    try:
+        return marker.read_text() == run_id
+    except FileNotFoundError:
+        return False
 
 
 def default_cli():
@@ -45,7 +53,7 @@ def device_copy(args, source, destination):
 
 def run_on_device(args, scenario, index, out, environment):
     """Runs one scenario on a physical device with devicectl. Video is not recorded here."""
-    for name in ("trace.json", "suite.json"):
+    for name in ("trace.json", "suite.json", "ready"):
         (out / name).unlink(missing_ok=True)
     instruments = None
     if args.xctrace:
@@ -64,8 +72,10 @@ def run_on_device(args, scenario, index, out, environment):
     deadline = time.time() + args.timeout + (60 if args.xctrace else 0)
     time.sleep(4)
     while time.time() < deadline:
-        if device_copy(args, f"tmp/AnimationTesting/{scenario}.json", out / "trace.json"):
-            break
+        if (device_copy(args, f"tmp/AnimationTesting/{scenario}.ready", out / "ready")
+                and results_ready(out / "ready", environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID"])):
+            if device_copy(args, f"tmp/AnimationTesting/{scenario}.json", out / "trace.json"):
+                break
         time.sleep(1)
     if instruments:
         time.sleep(1)
@@ -86,8 +96,9 @@ def run_on_device(args, scenario, index, out, environment):
 
 def run_once(args, scenario, index, out):
     out.mkdir(parents=True, exist_ok=True)
+    run_id = str(uuid.uuid4())
     if args.physical:
-        environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario}
+        environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario, "SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID": run_id}
         if args.performance:
             environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance"
         if args.defect:
@@ -97,7 +108,7 @@ def run_once(args, scenario, index, out):
         return evaluate_run(args, index, out, [], xctrace=args.xctrace)
     folder = container(args.device) / "tmp" / "AnimationTesting"
     shutil.rmtree(folder, ignore_errors=True)
-    environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario}
+    environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario, "SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID": run_id}
     if args.defect:
         environment["SIMCTL_CHILD_ANIMATION_TESTING_DEFECT"] = args.defect
     if args.performance:
@@ -130,7 +141,8 @@ def run_once(args, scenario, index, out):
     # Instruments takes a while to load its template before it launches the app.
     deadline = time.time() + args.timeout + (60 if args.xctrace else 0)
     rotated = False
-    while not trace.exists() and time.time() < deadline:
+    ready = folder / f"{scenario}.ready"
+    while not results_ready(ready, run_id) and time.time() < deadline:
         if request.exists():
             # The app asks the host for steps it cannot perform itself, such as rotating the simulator.
             action = request.read_text().split()
@@ -156,8 +168,8 @@ def run_once(args, scenario, index, out):
         instruments.wait(timeout=180)
     if args.rotate_back:
         subprocess.run(["xcrun", "simctl", "terminate", args.device, BUNDLE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if not trace.exists():
-        return {"run": index, "status": "inconclusive", "error": "no trace written before the timeout"}
+    if not results_ready(ready, run_id) or not trace.exists():
+        return {"run": index, "status": "inconclusive", "error": "completed trace and suite were not published before the timeout"}
     shutil.copy(trace, out / "trace.json")
     shutil.copy(folder / f"{scenario}.suite.json", out / "suite.json")
     if args.record:

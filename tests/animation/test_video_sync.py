@@ -94,6 +94,7 @@ class RotatingVideoSyncTests(unittest.TestCase):
                 data.mkdir(parents=True)
                 (data / "open-conversation.json").write_text("{}")
                 (data / "open-conversation.suite.json").write_text("{}")
+                (data / "open-conversation.ready").write_text(kwargs["env"]["SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID"])
 
             args = SimpleNamespace(physical=False, device="sim", defect=None, performance=False,
                                    time_scale=1, record=True, xctrace=False, timeout=1, rotate_back=False, cli="cli")

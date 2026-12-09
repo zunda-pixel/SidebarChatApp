@@ -961,3 +961,17 @@ of manually labelled samples. The experimental native 120 ms stall control must
 also reject the stall using the original limit.
 
 See Apple's [timestamp documentation](https://developer.apple.com/documentation/quartzcore/cadisplaylink/timestamp).
+
+### Completed result publication
+
+The raw trace is saved before display-lifetime checks are resolved. In the
+captured Slow Animations case, the runner's former 300 ms wait copied the initial
+wildcard suite while the app was still resolving it. That copy reported low
+coverage for rows 11 and 12. The completed suite passed all 20 checks against
+the exact same trace, with the original coverage, frame-count and motion limits.
+
+The app now atomically writes `<scenario>.ready` after saving the completed suite.
+Its contents match the runner's unique `ANIMATION_TESTING_RUN_ID`. Simulator and
+device runners require that publication before copying either file; a stale
+marker from an earlier launch cannot satisfy it. A timeout remains inconclusive.
+The native adapter already waits for the completed UI payload.

@@ -156,6 +156,8 @@ enum AnimationTestingSupport {
                     let trace = try AnimationTrace.read(from: url)
                     let resolved = MessageContinuityScopes.resolve(suite, on: trace)
                     try JSONEncoder().encode(resolved).write(to: folder.appending(path: "\(scenario.rawValue).suite.json"), options: .atomic)
+                    let runID = ProcessInfo.processInfo.environment["ANIMATION_TESTING_RUN_ID"] ?? "native"
+                    try Data(runID.utf8).write(to: folder.appending(path: "\(scenario.rawValue).ready"), options: .atomic)
                     publish(.completed(trace: trace, suite: resolved), to: resultView)
                 } catch {
                     publish(.failed(String(describing: error)), to: resultView)
