@@ -36,6 +36,49 @@ enum MessageContinuityFixtures {
         Attachment.record(try JSONEncoder().encode(fixed), named: "lifetime-after-report.json")
     }
 
+    static func verifySamplingClock() throws {
+        let suite = CheckSuite(id: "delivery-fixture", checks: [
+            Check("selection", .callbackGaps(CallbackGaps(
+                window: TimeWindow(from: .event("scenario.step", .instant), to: .event("transition.open", .begin, offset: 0.1)),
+                maximumInterval: 0.05
+            )))
+        ])
+        var sample = trace()
+        sample.scenario.parameters["sampleDeliveryClock"] = ProbeDeliveryClock.version
+        let display = [0.35, 0.39, 0.5, 0.55, 0.566, 0.6]
+        let delivery = [0.355, 0.535, 0.54, 0.553, 0.57, 0.605]
+        sample.frames = display.enumerated().map { index, time in
+            FrameRecord(index: index, time: time, targetTime: time + 1 / 60,
+                        observations: [], label: index == 2 ? "manual" : nil)
+        }
+        sample.events = [EventRecord(time: 0.4, name: "scenario.step", kind: .instant),
+                         EventRecord(time: 0.48, name: "transition.open", kind: .begin)]
+        sample.events += delivery.enumerated().map { index, time in
+            EventRecord(time: time, name: ProbeDeliveryClock.eventName, kind: .instant, input: ["index": String(index)])
+        }
+        let original = sample
+        #expect(Evaluator.evaluate(suite, on: sample).results[0].status == .inconclusive)
+        let report = try ProbeDeliveryClock.evaluate(suite, on: sample)
+        #expect(report.results[0].status == .pass)
+        #expect(report.results[0].framesInWindow == 3, "Do not count manual samples")
+        #expect(sample == original, "Keep the original geometry and display clock")
+        #expect(try ProbeDeliveryClock.timingTrace(from: sample).frames.count == sample.frames.count)
+        var stalled = sample
+        for (index, time) in [(3, 0.69), (4, 0.71), (5, 0.73)] {
+            stalled.events[index + 2].time = time
+        }
+        #expect(try ProbeDeliveryClock.evaluate(suite, on: stalled).results[0].status == .fail,
+                "Reject a real 155 ms stall with the original 50 ms threshold")
+        var missing = sample
+        missing.events.removeLast()
+        #expect(throws: ProbeDeliveryClock.MappingError.self) { try ProbeDeliveryClock.timingTrace(from: missing) }
+        var reordered = sample
+        reordered.events[2].input["index"] = "5"
+        #expect(throws: ProbeDeliveryClock.MappingError.self) { try ProbeDeliveryClock.timingTrace(from: reordered) }
+        Attachment.record(try original.encoded(), named: "delivery-original-trace.json")
+        Attachment.record(try ProbeDeliveryClock.timingTrace(from: original).encoded(), named: "delivery-timing-trace.json")
+    }
+
     private static func trace(jump: Bool = false, dropSamples: Bool = false, missingEnd: Bool = false, missingBegin: Bool = false) -> AnimationTrace {
         var events = [EventRecord(time: 0, name: "message.display", kind: .instant,
                                   input: ["element": "message.0", "cell": "stable", "phase": "begin"])]

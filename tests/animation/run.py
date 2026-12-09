@@ -17,6 +17,7 @@ import sys
 import time
 
 from video_sync import sync_recording
+from delivery_clock import evaluate_delivery
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.example.SidebarChatApp"
@@ -184,8 +185,11 @@ def evaluate_run(args, index, out, evidence, xctrace=False):
     if evaluate.stderr:
         (out / "evaluate-error.txt").write_text(evaluate.stderr)
     report = json.loads((out / "report.json").read_text()) if (out / "report.json").exists() else None
-    status = {0: "pass", 1: "fail", 2: "inconclusive"}.get(evaluate.returncode, "error")
-    return {"run": index, "status": status, "exit": evaluate.returncode,
+    code = evaluate.returncode
+    if report is not None:
+        report, code = evaluate_delivery(args.cli, out, report, code, evidence)
+    status = {0: "pass", 1: "fail", 2: "inconclusive"}.get(code, "error")
+    return {"run": index, "status": status, "exit": code,
             "checks": {r["id"]: r["status"] for r in (report or {}).get("results", [])}}
 
 

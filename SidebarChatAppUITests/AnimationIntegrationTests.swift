@@ -38,6 +38,11 @@ struct AnimationIntegrationTests {
         try MessageContinuityFixtures.verify()
     }
 
+    @Test
+    func testLandscapeSamplingClock() throws {
+        try MessageContinuityFixtures.verifySamplingClock()
+    }
+
     private func checkRecordedAnimation(_ scenario: String) async throws {
         let app = application()
         // XCTest's mirrored UIKit accessibility logs synchronously block animation callbacks.
@@ -75,7 +80,9 @@ struct AnimationIntegrationTests {
                     "Keep the contact check anchors tied to its two handoffs")
             Attachment.record(try trace.encoded(), named: "\(scenario)-trace.json")
             Attachment.record(try JSONEncoder().encode(suite), named: "\(scenario)-suite.json")
-            let report = Evaluator.evaluate(suite, on: trace)
+            Attachment.record(try ProbeDeliveryClock.timingTrace(from: trace).encoded(), named: "\(scenario)-timing-trace.json")
+            Attachment.record(try JSONEncoder().encode(Evaluator.evaluate(suite, on: trace)), named: "\(scenario)-display-clock-report.json")
+            let report = try ProbeDeliveryClock.evaluate(suite, on: trace)
             AnimationSwiftTesting.expectPasses(report)
             if scenario == "reselect-during-close" {
                 let title = CheckSuite(id: "reselect-title", checks: [

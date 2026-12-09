@@ -30,7 +30,7 @@ extension AnimationIntegrationTests {
             #expect(trace.environment.buildConfiguration.contains("experimental-defects"))
             #expect(trace.scenario.parameters["runtimeDiagnostics"] == "none")
             #expect(trace.scenario.parameters["defect"] == "main-thread-delay")
-            let report = Evaluator.evaluate(suite, on: trace)
+            let report = try ProbeDeliveryClock.evaluate(suite, on: trace)
             let delay = try #require(report.results.first { $0.id == "main-thread-during-open" })
             #expect(delay.status == .fail)
             Attachment.record(try trace.encoded(), named: "delay-control-trace.json")

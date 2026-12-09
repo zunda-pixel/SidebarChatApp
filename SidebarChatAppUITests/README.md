@@ -567,3 +567,12 @@ that the original configuration started a 30 fps H.264 recording for every case;
 the capture configuration starts none. User JSON attachments remain enabled,
 and hinge and snapshot jobs retain the original configuration. Explicit 60 fps
 `sim-use` recordings remain a separate visual verification.
+
+The sample-delivery fixture passes without adding samples or changing limits.
+The native injected 120 ms stall control also passes: the original 50 ms check
+rejects its 138.1 ms interval, with no runtime checker loaded. The complete normal
+capture jobs remain unsuccessful under host contention (missing observations,
+including a 761.7 ms gap); these runs are not counted as passes. Both hinge jobs
+pass with the original configuration. Raw and derived evidence is retained in
+`/tmp/sidebar-regressions/native-delivery-final` and
+`/tmp/sidebar-regressions/delivery-delay-control`.

@@ -129,4 +129,6 @@ For every user-reported regression, add or extend a check in the same change as 
 
 | Keep automatic XCTest video encoding out of native animation timing captures while retaining trace/report attachments and the original configuration for snapshots and hinge cases. | `test_ui_test_discovery.py` capture-manifest checks, simulator capture-service logs, and `AnimationIntegrationTests` with unchanged timing limits. |
 
+| Judge main-run-loop callback gaps using the actual delivery of each original sample. Keep geometry on its original display clock, retain every original callback threshold and anchor, and fail on missing or reordered records. | `AnimationIntegrationTests/testLandscapeSamplingClock`, original 50 ms checks in both appearances, injected 120 ms stall control, `test_delivery_clock.py`, raw and derived trace/report attachments. |
+
 Run `python3 tests/verify.py` for source rules. For the simulator journey and the visual checks, follow [verification instructions](.cursor/skills/verify-sidebar-chat/SKILL.md). Review the recording itself before claiming an animation regression is fixed.

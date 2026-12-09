@@ -940,3 +940,24 @@ zero failures or skips) against unchanged references
 (`/tmp/sidebar-divider-snapshots`). Both exported screen montages were reviewed.
 The app remains installed on Duo 3; its original Slow Animations setting (enabled)
 and light appearance were restored after verification.
+
+### Callback delivery clock
+
+`CADisplayLink.timestamp` identifies the last displayed frame, rather than the
+instant at which the main run loop delivers a sample. The probe records one
+`sample.delivery` event at entry to its state provider for each original frame,
+with the matching frame index. `ProbeDeliveryClock` and the CLI runner use those
+actual times only for `callbackGaps`. Geometry, labels, original frame times and
+event anchors remain in the raw trace. No samples are inserted or interpolated.
+The original suite's windows, 50 ms limits and minimum three cadence samples
+remain unchanged. Missing or misordered delivery records are errors.
+
+Native attachments include the original trace/suite, derived timing trace and
+original display-clock report. CLI results keep `display-clock-report.json` and
+`.txt`, and the exact callback subset and timing report in `sample-delivery/`.
+The combined report replaces callback results only; a geometry failure survives.
+The fixture checks a real 155 ms gap, missing records, index mismatch and exclusion
+of manually labelled samples. The experimental native 120 ms stall control must
+also reject the stall using the original limit.
+
+See Apple's [timestamp documentation](https://developer.apple.com/documentation/quartzcore/cadisplaylink/timestamp).

@@ -94,6 +94,7 @@ enum AnimationTestingSupport {
             return library == "libMainThreadChecker.dylib" || library == "libRPAC.dylib" ? library : nil
         }.sorted()
         var parameters = ["defect": "none", "runtimeDiagnostics": diagnostics.isEmpty ? "none" : diagnostics.joined(separator: ",")]
+        if !performance { parameters["sampleDeliveryClock"] = ProbeDeliveryClock.version }
         var configuration = "Release"
         #if DEBUG
         configuration = "Debug"
@@ -110,7 +111,13 @@ enum AnimationTestingSupport {
         )
         let chat = chatTab.splitChat
         chat.installAnimationTestingProbes(probe)
-        probe.trackState {
+        var sampleIndex = 0
+        probe.trackState { [weak probe] in
+            if let probe, AppInstrumentation.shared.sink === probe {
+                probe.record(EventRecord(time: probe.now, name: ProbeDeliveryClock.eventName, kind: .instant,
+                                         input: ["index": String(sampleIndex)]))
+                sampleIndex += 1
+            }
             var state = chat.animationTestingState
             let compact = chatTab.compactState
             state["placement"] = compact.usesCompactStack ? "tabBar" : "sidebar"
@@ -405,7 +412,7 @@ enum AnimationScenario: String, CaseIterable {
                 Check("main-thread-during-open", .callbackGaps(CallbackGaps(
                     window: open, maximumInterval: AnimationThresholds.callbackInterval
                 ))),
-                Check("main-thread-during-selection", required: false, .callbackGaps(CallbackGaps(
+                Check("main-thread-during-selection", .callbackGaps(CallbackGaps(
                     window: TimeWindow(from: .event("scenario.step", .instant), to: .event("transition.open", .begin, offset: 0.1)),
                     maximumInterval: AnimationThresholds.callbackInterval
                 ))),
