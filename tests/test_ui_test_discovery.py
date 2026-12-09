@@ -57,6 +57,8 @@ class MeasurementEnvironmentTests(unittest.TestCase):
             source.parent.mkdir()
             source.write_bytes(plistlib.dumps({ui_snapshots.TARGET: {
                 "UITargetAppPath": "__TESTROOT__/App.app",
+                "SystemAttachmentLifetime": "deleteOnSuccess",
+                "UserAttachmentLifetime": "keepAlways",
                 "RuntimeDiagnosticsPolicy": {
                     "XCTMainThreadCheckerDetectionPolicy": {"detectionEnabled": True, "severity": 2},
                     "XCTOtherRuntimeIssuesDetectionPolicy": {"detectionEnabled": True, "severity": 1},
@@ -71,6 +73,8 @@ class MeasurementEnvironmentTests(unittest.TestCase):
             output.mkdir()
             prepared = ui_snapshots.test_run_for_suite(source, "AnimationIntegrationTests", output)
             target = plistlib.loads(prepared.read_bytes())[ui_snapshots.TARGET]
+            self.assertEqual(target["SystemAttachmentLifetime"], "keepNever")
+            self.assertEqual(target["UserAttachmentLifetime"], "keepAlways")
             self.assertFalse(target["UITargetAppMainThreadCheckerEnabled"])
             self.assertFalse(target["UITargetAppPerformanceAntipatternCheckerEnabled"])
             policy = target["RuntimeDiagnosticsPolicy"]

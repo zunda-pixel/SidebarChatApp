@@ -101,6 +101,8 @@ def test_run_for_suite(source, suite, output):
         return source
     data = plistlib.loads(source.read_bytes())
     target = data[TARGET]
+    # Automatic XCTest movies contend with the in-process timing probe.
+    target["SystemAttachmentLifetime"] = "keepNever"
     target["UITargetAppMainThreadCheckerEnabled"] = False
     target["UITargetAppPerformanceAntipatternCheckerEnabled"] = False
     # Xcode 27 launches UI apps from RuntimeDiagnosticsPolicy, ahead of legacy flags.

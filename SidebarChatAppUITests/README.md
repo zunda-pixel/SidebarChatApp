@@ -560,3 +560,10 @@ The earlier flag-only and launch-environment experiments remain unsuccessful
 and are retained beside it. All sampling counts, gap limits and geometry
 tolerances remain unchanged. The short opening-selection window is being
 verified separately; checker removal alone did not establish a complete pass.
+
+Automatic XCTest screen recordings are also disabled only for timing captures
+(`SystemAttachmentLifetime=keepNever`). Simulator capture-service logs confirmed
+that the original configuration started a 30 fps H.264 recording for every case;
+the capture configuration starts none. User JSON attachments remain enabled,
+and hinge and snapshot jobs retain the original configuration. Explicit 60 fps
+`sim-use` recordings remain a separate visual verification.
