@@ -16,7 +16,16 @@ class UITestDiscoveryTests(unittest.TestCase):
         self.assertEqual(suites['AnimationIntegrationTests'], [
             'testLandscapeRecordedAnimations(_:)', 'testLandscapeSelectMotionDuringDeselect()',
             'testLandscapeOldestMessageDuringResize()', 'testLandscapeMessageDisplayLifetimes()',
-            'testLandscapeSamplingClock()', 'testLandscapeHingePreservesConversation(_:)'])
+            'testLandscapeMeasurementSeparation()', 'testLandscapeHingePreservesConversation(_:)'])
+
+    def test_keeps_the_original_native_animation_scenarios(self):
+        import re
+        source = (ui_snapshots.ROOT / 'SidebarChatAppUITests/AnimationIntegrationTests.swift').read_text()
+        match = re.search(r'@Test\(arguments:\s*\[([^\]]+)\]\)\s*func testLandscapeRecordedAnimations', source)
+        self.assertIsNotNone(match)
+        scenarios = set(re.findall(r'"([^"]+)"', match.group(1)))
+        self.assertTrue({'open-conversation', 'contact-title', 'contact-title-expanded',
+                         'reselect-during-close'} <= scenarios)
 
     def test_landscape_swift_testing_suite_is_not_run_in_portrait(self):
         jobs = ui_snapshots.make_jobs(['portrait', 'landscape'], ['light'], None)

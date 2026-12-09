@@ -71,7 +71,7 @@ xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -s com.apple.UIKit.SimulatorSlow
 xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -p com.apple.UIKit.SimulatorSlowMotionAnimationState
 ```
 
-Set the state back to 0 and post again afterwards. With Slow Animations enabled, pass `--time-scale 10`. The app waits ten times longer
+Set the state back to 0 and post again afterwards. With Slow Animations enabled, pass `--time-scale 10 --expect-slow-animations enabled`. The app waits ten times longer
 before the scenario and between its steps, and the script waits ten times longer for the trace.
 Checks with fixed offsets after an event still use real time: `open-duration` reports unsupported
 and `send-message` judges its settled windows too early. Geometry checks of the other scenarios
@@ -552,8 +552,8 @@ for the beginning of the slide.
 ```sh
 python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title --runs 20 --output /tmp/contact-title-normal
 python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title-expanded --runs 20 --output /tmp/contact-title-expanded-normal
-python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title --time-scale 10 --record --output /tmp/contact-title-slow
-python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title-expanded --time-scale 10 --record --output /tmp/contact-title-expanded-slow
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title --time-scale 10 --expect-slow-animations enabled --record --output /tmp/contact-title-slow
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario contact-title-expanded --time-scale 10 --expect-slow-animations enabled --record --output /tmp/contact-title-expanded-slow
 ```
 
 The same position checks reject the captured pre-fix trace: its horizontal coordinate
@@ -941,27 +941,6 @@ zero failures or skips) against unchanged references
 The app remains installed on Duo 3; its original Slow Animations setting (enabled)
 and light appearance were restored after verification.
 
-### Callback delivery clock
-
-`CADisplayLink.timestamp` identifies the last displayed frame, rather than the
-instant at which the main run loop delivers a sample. The probe records one
-`sample.delivery` event at entry to its state provider for each original frame,
-with the matching frame index. `ProbeDeliveryClock` and the CLI runner use those
-actual times only for `callbackGaps`. Geometry, labels, original frame times and
-event anchors remain in the raw trace. No samples are inserted or interpolated.
-The original suite's windows, 50 ms limits and minimum three cadence samples
-remain unchanged. Missing or misordered delivery records are errors.
-
-Native attachments include the original trace/suite, derived timing trace and
-original display-clock report. CLI results keep `display-clock-report.json` and
-`.txt`, and the exact callback subset and timing report in `sample-delivery/`.
-The combined report replaces callback results only; a geometry failure survives.
-The fixture checks a real 155 ms gap, missing records, index mismatch and exclusion
-of manually labelled samples. The experimental native 120 ms stall control must
-also reject the stall using the original limit.
-
-See Apple's [timestamp documentation](https://developer.apple.com/documentation/quartzcore/cadisplaylink/timestamp).
-
 ### Completed result publication
 
 The raw trace is saved before display-lifetime checks are resolved. In the
@@ -975,3 +954,38 @@ Its contents match the runner's unique `ANIMATION_TESTING_RUN_ID`. Simulator and
 device runners require that publication before copying either file; a stale
 marker from an earlier launch cannot satisfy it. A timeout remains inconclusive.
 The native adapter already waits for the completed UI payload.
+
+### Geometry and callback measurements
+
+Geometry is recorded after Core Animation commits, using the original published
+probe clock. Callback checks replay the same scenario separately with the
+published probe's `samplesGeometry: false` configuration. This avoids counting
+geometry observation as part of the callback workload and avoids after-commit
+coalescing. The native adapter and `run.py` evaluate the exact original callback
+check subset on that event-only trace. No frame timestamps, event anchors,
+windows, frame requirements or limits are rewritten.
+
+The runs must match the app build, scenario actions, time scale, defect,
+appearance, Dynamic Type, window, device and Slow Animations state. A missing or
+mismatched cadence run cannot pass. Callback success cannot erase any geometry
+failure. The separation fixture checks those conditions; the experimental
+120 ms main-thread stall must still fail the original 50 ms callback check.
+
+CLI output keeps the original `geometry-report.json`/`.txt`, original geometry
+trace and suite, and `cadence/trace.json`, `suite.json` and `report.json`. The final
+report combines only callback results from the second run. Callback finding
+times and frame indices belong to the cadence trace, rather than the geometry
+recording. Native attachments preserve the same two original traces and suites.
+The opening test additionally locks its original 50 ms limit, three-observation
+minimum and selection window, and requires all optional diagnostics to pass.
+
+When verifying Slow Animations, pass `--expect-slow-animations enabled` in
+addition to `--time-scale 10`. Time scale schedules the scenario; it does not
+enable Simulator Slow Animations. The runner requires the probe's measured
+animation-speed calibration to report the expected state. A mismatched state
+remains inconclusive before evaluation, with its original trace retained.
+
+On this simulator runtime the Simulator setting is the stateful notification
+`com.apple.UIKit.SimulatorSlowMotionAnimationState`: set its state and then post
+the same notification. Restore the previous state after the recording. Do not
+infer activation from notification success; require the calibration above.

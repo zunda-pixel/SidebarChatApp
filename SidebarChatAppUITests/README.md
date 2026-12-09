@@ -558,8 +558,10 @@ The injected-stall control passes with the corrected policy in
 original callback check rejects the 120 ms delay while neither checker is loaded.
 The earlier flag-only and launch-environment experiments remain unsuccessful
 and are retained beside it. All sampling counts, gap limits and geometry
-tolerances remain unchanged. The short opening-selection window is being
-verified separately; checker removal alone did not establish a complete pass.
+tolerances remain unchanged. Checker removal alone did not establish a complete pass for the short
+opening-selection window. Native capture completion remains unverified on the appearance-preserving layout.
+The `native-stable-primary` experiment passed timing but failed unchanged screen
+references, so its column-width change was rejected.
 
 Automatic XCTest screen recordings are also disabled only for timing captures
 (`SystemAttachmentLifetime=keepNever`). Simulator capture-service logs confirmed
@@ -568,11 +570,13 @@ the capture configuration starts none. User JSON attachments remain enabled,
 and hinge and snapshot jobs retain the original configuration. Explicit 60 fps
 `sim-use` recordings remain a separate visual verification.
 
-The sample-delivery fixture passes without adding samples or changing limits.
-The native injected 120 ms stall control also passes: the original 50 ms check
-rejects its 138.1 ms interval, with no runtime checker loaded. The complete normal
-capture jobs remain unsuccessful under host contention (missing observations,
-including a 761.7 ms gap); these runs are not counted as passes. Both hinge jobs
-pass with the original configuration. Raw and derived evidence is retained in
-`/tmp/sidebar-regressions/native-delivery-final` and
-`/tmp/sidebar-regressions/delivery-delay-control`.
+Geometry and callback measurement replay the same production scenario in two
+phases. The callback phase uses the published event-only probe; both phases
+retain the original frame clock, checks, event anchors, limits and sample counts.
+Native attachments retain both raw traces and suites plus the geometry and
+combined reports. `testLandscapeMeasurementSeparation` rejects incompatible
+runs, missing cadence data and attempts to hide a geometry failure with a
+callback pass. The opening test also asserts its original three-sample minimum
+and 50 ms limit. See [measurement details](../tests/animation/README.md#geometry-and-callback-measurements).
+
+See [handoff status](../docs/agent-handoff-2026-12-09.md) for outstanding validation.

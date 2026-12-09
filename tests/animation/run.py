@@ -8,6 +8,7 @@ result: 0 pass, 1 fail, 2 inconclusive or unsupported.
 """
 import argparse
 import collections
+import copy
 import json
 from pathlib import Path
 import shutil
@@ -18,7 +19,7 @@ import time
 import uuid
 
 from video_sync import sync_recording
-from delivery_clock import evaluate_delivery
+from measurement import callback_suite, combine_report
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = "com.example.SidebarChatApp"
@@ -98,9 +99,9 @@ def run_once(args, scenario, index, out):
     out.mkdir(parents=True, exist_ok=True)
     run_id = str(uuid.uuid4())
     if args.physical:
-        environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario, "SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID": run_id}
-        if args.performance:
-            environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance"
+        environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario, "SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID": run_id, "SIMCTL_CHILD_ANIMATION_TESTING_RUN": "geometry"}
+        if args.performance or args.cadence_only:
+            environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance" if args.performance else "cadence"
         if args.defect:
             environment["SIMCTL_CHILD_ANIMATION_TESTING_DEFECT"] = args.defect
         if not run_on_device(args, scenario, index, out, environment):
@@ -108,18 +109,19 @@ def run_once(args, scenario, index, out):
         return evaluate_run(args, index, out, [], xctrace=args.xctrace)
     folder = container(args.device) / "tmp" / "AnimationTesting"
     shutil.rmtree(folder, ignore_errors=True)
-    environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario, "SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID": run_id}
+    environment = {"SIMCTL_CHILD_ANIMATION_TESTING_SCENARIO": scenario, "SIMCTL_CHILD_ANIMATION_TESTING_RUN_ID": run_id, "SIMCTL_CHILD_ANIMATION_TESTING_RUN": "geometry"}
     if args.defect:
         environment["SIMCTL_CHILD_ANIMATION_TESTING_DEFECT"] = args.defect
-    if args.performance:
-        environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance"
+    if args.performance or args.cadence_only:
+        environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance" if args.performance else "cadence"
     if args.time_scale != 1:
         environment["SIMCTL_CHILD_ANIMATION_TESTING_TIME_SCALE"] = str(args.time_scale)
     recorder = None
     video = out / "recording.mp4"
     if args.record:
         recorder = subprocess.Popen(
-            ["sim-use", "record-video", "--device", args.device, "--fps", "60", "--quality", "100", "--output", str(video)],
+            ["sim-use", "record-video", "--device", args.device, "--fps", "60", "--quality", "100",
+             "--scale", str(getattr(args, "video_scale", 1)), "--output", str(video)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1.5)
     instruments = None
@@ -191,15 +193,42 @@ def evaluate_run(args, index, out, evidence, xctrace=False):
                                    capture_output=True, text=True)
         (out / "signposts.txt").write_text(signposts.stdout + signposts.stderr)
         evidence += ["--evidence", f"instruments={out / 'run.trace'}", "--evidence", f"signposts={out / 'signposts.json'}"]
+    for name in ("report.json", "report.txt"):
+        (out / name).unlink(missing_ok=True)
+    expected = getattr(args, "expect_slow_animations", None)
+    if expected:
+        actual = json.loads((out / "trace.json").read_text())["environment"]["slowAnimations"]["state"]
+        if actual != expected:
+            return {"run": index, "status": "inconclusive", "exit": 2, "checks": {},
+                    "error": f"Expected Slow Animations {expected}; captured {actual}"}
     evaluate = subprocess.run(
         [str(args.cli), "evaluate", "--trace", str(out / "trace.json"), "--suite", str(out / "suite.json"),
          "--report-dir", str(out)] + evidence, capture_output=True, text=True)
     if evaluate.stderr:
         (out / "evaluate-error.txt").write_text(evaluate.stderr)
-    report = json.loads((out / "report.json").read_text()) if (out / "report.json").exists() else None
+    if evaluate.returncode not in (0, 1, 2) or not (out / "report.json").exists():
+        return {"run": index, "status": "inconclusive", "exit": 2,
+                "error": "Evaluator did not produce a fresh report", "checks": {}}
+    report = json.loads((out / "report.json").read_text())
     code = evaluate.returncode
-    if report is not None:
-        report, code = evaluate_delivery(args.cli, out, report, code, evidence)
+    trace = json.loads((out / "trace.json").read_text())
+    suite = json.loads((out / "suite.json").read_text())
+    if trace["runKind"] == "functional" and callback_suite(suite)["checks"]:
+        cadence_args = copy.copy(args)
+        cadence_args.cadence_only = True
+        cadence_args.performance = False
+        cadence_args.record = False
+        cadence_args.xctrace = False
+        cadence_args.rotate_back = False
+        cadence_out = out / "cadence"
+        shutil.rmtree(cadence_out, ignore_errors=True)
+        error = None
+        try:
+            measured = run_once(cadence_args, trace["scenario"]["id"], index, cadence_out)
+            error = measured.get("error")
+        except (ValueError, OSError, subprocess.CalledProcessError) as failure:
+            error = str(failure)
+        report, code = combine_report(out, report, cadence_out, error)
     status = {0: "pass", 1: "fail", 2: "inconclusive"}.get(code, "error")
     return {"run": index, "status": status, "exit": code,
             "checks": {r["id"]: r["status"] for r in (report or {}).get("results", [])}}
@@ -213,6 +242,8 @@ def main():
     parser.add_argument("--defect", help="Experimental defect; needs a build with ANIMATION_TESTING_DEFECTS")
     parser.add_argument("--performance", action="store_true", help="Record events only, without geometry sampling")
     parser.add_argument("--record", action="store_true", help="Record a 60 fps video and align it with the trace")
+    parser.add_argument("--video-scale", type=float, default=1,
+                        help="sim-use recording scale (0.1–1); does not affect screenshots or geometry checks")
     parser.add_argument("--physical", action="store_true",
                         help="Run on a connected physical device with devicectl (no video or host rotation)")
     parser.add_argument("--warm-up", type=int, default=0, help="Unrecorded runs before the measured runs")
@@ -222,9 +253,14 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("/tmp/animation-testing"))
     parser.add_argument("--cli", type=Path, default=default_cli())
     parser.add_argument("--timeout", type=float, default=20)
+    parser.add_argument("--expect-slow-animations", choices=["enabled", "disabled"],
+                        help="Reject a capture whose measured animation speed has the wrong Slow Animations state")
     parser.add_argument("--time-scale", type=float, default=1,
                         help="Stretch step times, e.g. 10 with Simulator Slow Animations enabled (simulator only)")
+    parser.set_defaults(cadence_only=False)
     args = parser.parse_args()
+    if not 0.1 <= args.video_scale <= 1:
+        parser.error("--video-scale must be between 0.1 and 1")
     args.timeout *= args.time_scale
     if not args.cli.exists():
         sys.exit(f"Build the CLI first: swift build --package-path {args.cli.parents[2]}")

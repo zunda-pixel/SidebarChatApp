@@ -2,6 +2,7 @@ import AnimationTesting
 import AnimationTestingSwiftTesting
 import AnimationTestingUIAutomation
 import Foundation
+import QuartzCore
 import Testing
 import XCUIAutomation
 
@@ -39,103 +40,129 @@ struct AnimationIntegrationTests {
     }
 
     @Test
-    func testLandscapeSamplingClock() throws {
-        try MessageContinuityFixtures.verifySamplingClock()
+    func testLandscapeMeasurementSeparation() throws {
+        try MessageContinuityFixtures.verifyMeasurementSeparation()
     }
 
-    private func checkRecordedAnimation(_ scenario: String) async throws {
+    private enum CaptureFailure: Error { case failed(String) }
+
+    func captureRecordedAnimation(_ scenario: String, cadence: Bool = false, defect: String? = nil) async throws -> (AnimationTrace, CheckSuite) {
         let app = application()
         // XCTest's mirrored UIKit accessibility logs synchronously block animation callbacks.
         // Measure the in-process trace without that logging cost; keep every suite check active.
         app.launchEnvironment["OS_ACTIVITY_MODE"] = Self.measurementLoggingMode
         Attachment.record(Data("OS_ACTIVITY_MODE=\(Self.measurementLoggingMode); in-process events and criteria unchanged".utf8),
-                          named: "measurement-environment.txt")
+                          named: cadence ? "cadence-measurement-environment.txt" : "measurement-environment.txt")
         app.launchEnvironment["ANIMATION_TESTING_SCENARIO"] = scenario
         app.launchEnvironment["ANIMATION_TESTING_UI_RESULTS"] = "1"
+        app.launchEnvironment["ANIMATION_TESTING_UI_AUTOSTART"] = "1"
+        app.launchEnvironment["ANIMATION_TESTING_RUN"] = cadence ? "cadence" : "geometry"
+        app.launchEnvironment["ANIMATION_TESTING_DEFECT"] = defect
         app.launch()
         defer { app.terminate() }
+        let launchReturned = CACurrentMediaTime()
+        // Even the start-button tap and its implicit idle wait activate AX observation.
+        // Autostart after launch settles, and first read AX only after capture ends.
+        try await Task.sleep(for: .seconds(AnimationMeasurements.nativeReadDelay))
+        let firstQuery = CACurrentMediaTime()
         let window = app.windows.firstMatch.frame
         try #require(window.width > window.height && window.height >= 600, "Use the inner display in landscape")
-        let start = app.buttons["animation-testing-start"]
-        try #require(start.waitForExistence(timeout: timeout))
-        let budget = try #require((start.value as? String).flatMap(Double.init))
-        try #require(budget.isFinite && budget > 0 && budget < 60)
-        start.tap()
-        // Do not let hierarchy queries perturb the main-thread geometry samples.
-        try await Task.sleep(for: .seconds(budget))
         let result = app.staticTexts[AnimationTestingUIResult.identifier]
         try #require(result.waitForExistence(timeout: timeout), "Publish the production probe result")
         try #require(result.wait(for: \.label, toEqual: AnimationTestingUIResult.readyLabel, timeout: timeout))
         let payload = try #require(result.value as? String)
         switch try AnimationTestingUIResult.decode(payload) {
         case let .completed(trace, suite):
+            #expect(trace.origin >= launchReturned, "Begin sampling after XCTest launch monitoring returns")
+            let finished = try #require(trace.finishTime)
+            #expect(trace.origin + finished <= firstQuery, "Finish sampling before the first AX query")
             #expect(trace.scenario.id == scenario)
-            #expect(trace.scenario.parameters["runtimeDiagnostics"] == "none",
-                    "Measure without injected runtime checkers; use tests/ui_snapshots.py")
+            #expect(trace.scenario.parameters["runtimeDiagnostics"] == "none")
+            #expect(trace.scenario.parameters["measurementMode"] == (cadence ? "cadence" : "geometry"))
+            #expect(trace.scenario.parameters["defect"] == (defect ?? "none"))
             #expect(!trace.frames.isEmpty)
             #expect(!suite.checks.isEmpty)
-            let contactHandoffs = trace.events.filter { $0.name == "title.hostRestore" && $0.kind == .begin }
-            let expectedContactHandoffs = scenario == "contact-title" || scenario == "contact-title-expanded" ? 2 : 0
-            #expect(contactHandoffs.count == expectedContactHandoffs,
-                    "Keep the contact check anchors tied to its two handoffs")
-            Attachment.record(try trace.encoded(), named: "\(scenario)-trace.json")
-            Attachment.record(try JSONEncoder().encode(suite), named: "\(scenario)-suite.json")
-            Attachment.record(try ProbeDeliveryClock.timingTrace(from: trace).encoded(), named: "\(scenario)-timing-trace.json")
-            Attachment.record(try JSONEncoder().encode(Evaluator.evaluate(suite, on: trace)), named: "\(scenario)-display-clock-report.json")
-            let report = try ProbeDeliveryClock.evaluate(suite, on: trace)
-            AnimationSwiftTesting.expectPasses(report)
-            if scenario == "reselect-during-close" {
-                let title = CheckSuite(id: "reselect-title", checks: [
-                    Check("title-follows-reselected-pane", .relativePosition(RelativePosition(
-                        subject: "title.detail", .minX, reference: "detail", .minX,
-                        expected: .value(20), tolerance: 3,
-                        window: TimeWindow(from: .event("transition.sidebar", .begin, occurrence: 1), to: .traceEnd)
-                    ).sampling(leadingGap: 0.25))),
-                ])
-                let titleReport = Evaluator.evaluate(title, on: trace)
-                AnimationSwiftTesting.expectPasses(titleReport)
-            }
-            if scenario == "close-then-reopen" {
-                let window = TimeWindow(
-                    from: .event("transition.sidebar", .begin),
-                    to: .event("transition.sidebar", .end, offset: 0.3)
-                )
-                let motion = CheckSuite(id: "select-deselect", checks: [
-                    Check("select-follows-list-while-deselecting", .relativePosition(RelativePosition(
-                        subject: "select", .maxX, reference: "list", .maxX,
-                        expected: .value(-20), tolerance: 1, window: window
-                    ).sampling(leadingGap: 0.25))),
-                    Check("select-label-keeps-its-inset", .relativePosition(RelativePosition(
-                        subject: "select.label", .maxX, reference: "select", .maxX,
-                        expected: .value(-16), tolerance: 1, window: window
-                    ).sampling(leadingGap: 0.25))),
-                ])
-                AnimationSwiftTesting.expectPasses(Evaluator.evaluate(motion, on: trace))
-                let divider = CheckSuite(id: "divider-motion", checks: (0...1).map { occurrence in
-                    Check("divider-follows-detail-\(occurrence)", .relativePosition(RelativePosition(
-                        subject: "divider", .maxX, reference: "detail", .minX,
-                        expected: .value(0), tolerance: 1,
-                        window: TimeWindow(
-                            from: .event("transition.sidebar", .begin, occurrence: occurrence),
-                            to: .event("transition.sidebar", .end, occurrence: occurrence)
-                        )
-                    ).sampling(leadingGap: 0.25)))
-                })
-                AnimationSwiftTesting.expectPasses(Evaluator.evaluate(divider, on: trace))
-                let closed = try #require(trace.events.first {
-                    $0.name == "transition.sidebar" && $0.kind == .end
-                })
-                let lastVisible = try #require(trace.frames.last {
-                    $0.time < closed.time && $0.observation("divider")?.isVisible == true
-                }?.observation("divider")?.frame)
-                #expect(abs(lastVisible.maxX - trace.environment.windowSize.width) <= 1,
-                        "Carry the divider to the screen edge before hiding it")
-            }
-            for result in report.results where !result.required {
-                #expect(result.status == .pass, "\(result.id): \(result.summary)")
-            }
-        case let .failed(message):
-            Issue.record("Production scenario failed: \(message)", severity: .error)
+            let prefix = cadence ? "\(scenario)-cadence" : scenario
+            Attachment.record(try trace.encoded(), named: "\(prefix)-trace.json")
+            Attachment.record(try JSONEncoder().encode(suite), named: "\(prefix)-suite.json")
+            return (trace, suite)
+        case let .failed(message): throw CaptureFailure.failed(message)
+        }
+    }
+
+    private func checkRecordedAnimation(_ scenario: String) async throws {
+        let (trace, suite) = try await captureRecordedAnimation(scenario)
+        let callbacks = AnimationMeasurements.callbackSuite(from: suite)
+        var cadence: AnimationTrace?
+        if !callbacks.checks.isEmpty {
+            let (captured, cadenceSuite) = try await captureRecordedAnimation(scenario, cadence: true)
+            #expect(cadenceSuite == callbacks, "Keep the original callback criteria")
+            cadence = captured
+        }
+        Attachment.record(try JSONEncoder().encode(Evaluator.evaluate(suite, on: trace)), named: "\(scenario)-geometry-report.json")
+        let report = try AnimationMeasurements.evaluate(suite, geometry: trace, cadence: cadence)
+        let contactHandoffs = trace.events.filter { $0.name == "title.hostRestore" && $0.kind == .begin }
+        let expectedContactHandoffs = scenario == "contact-title" || scenario == "contact-title-expanded" ? 2 : 0
+        #expect(contactHandoffs.count == expectedContactHandoffs,
+                "Keep the contact check anchors tied to its two handoffs")
+        if scenario == "open-conversation" {
+            let selection = try #require(suite.checks.first { $0.id == "main-thread-during-selection" })
+            #expect(selection.required)
+            #expect(selection.kind == .callbackGaps(CallbackGaps(
+                window: TimeWindow(from: .event("scenario.step", .instant), to: .event("transition.open", .begin, offset: 0.1)),
+                maximumInterval: 0.05, includesPrecedingInterval: false, minimumFrames: 3
+            )), "Preserve the original callback criterion and anchors")
+        }
+        AnimationSwiftTesting.expectPasses(report)
+        if scenario == "reselect-during-close" {
+            let title = CheckSuite(id: "reselect-title", checks: [
+                Check("title-follows-reselected-pane", .relativePosition(RelativePosition(
+                    subject: "title.detail", .minX, reference: "detail", .minX,
+                    expected: .value(20), tolerance: 3,
+                    window: TimeWindow(from: .event("transition.sidebar", .begin, occurrence: 1), to: .traceEnd)
+                ).sampling(leadingGap: 0.25))),
+            ])
+            let titleReport = Evaluator.evaluate(title, on: trace)
+            AnimationSwiftTesting.expectPasses(titleReport)
+        }
+        if scenario == "close-then-reopen" {
+            let window = TimeWindow(
+                from: .event("transition.sidebar", .begin),
+                to: .event("transition.sidebar", .end, offset: 0.3)
+            )
+            let motion = CheckSuite(id: "select-deselect", checks: [
+                Check("select-follows-list-while-deselecting", .relativePosition(RelativePosition(
+                    subject: "select", .maxX, reference: "list", .maxX,
+                    expected: .value(-20), tolerance: 1, window: window
+                ).sampling(leadingGap: 0.25))),
+                Check("select-label-keeps-its-inset", .relativePosition(RelativePosition(
+                    subject: "select.label", .maxX, reference: "select", .maxX,
+                    expected: .value(-16), tolerance: 1, window: window
+                ).sampling(leadingGap: 0.25))),
+            ])
+            AnimationSwiftTesting.expectPasses(Evaluator.evaluate(motion, on: trace))
+            let divider = CheckSuite(id: "divider-motion", checks: (0...1).map { occurrence in
+                Check("divider-follows-detail-\(occurrence)", .relativePosition(RelativePosition(
+                    subject: "divider", .maxX, reference: "detail", .minX,
+                    expected: .value(0), tolerance: 1,
+                    window: TimeWindow(
+                        from: .event("transition.sidebar", .begin, occurrence: occurrence),
+                        to: .event("transition.sidebar", .end, occurrence: occurrence)
+                    )
+                ).sampling(leadingGap: 0.25)))
+            })
+            AnimationSwiftTesting.expectPasses(Evaluator.evaluate(divider, on: trace))
+            let closed = try #require(trace.events.first {
+                $0.name == "transition.sidebar" && $0.kind == .end
+            })
+            let lastVisible = try #require(trace.frames.last {
+                $0.time < closed.time && $0.observation("divider")?.isVisible == true
+            }?.observation("divider")?.frame)
+            #expect(abs(lastVisible.maxX - trace.environment.windowSize.width) <= 1,
+                    "Carry the divider to the screen edge before hiding it")
+        }
+        for result in report.results where !result.required {
+            #expect(result.status == .pass, "\(result.id): \(result.summary)")
         }
     }
 

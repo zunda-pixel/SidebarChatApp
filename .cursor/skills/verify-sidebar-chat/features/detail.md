@@ -686,3 +686,25 @@ The avatar-only continuity check can flag a rotating avatar clipped by the fixed
 recording viewport: retain its raw failure, inspect those original frames, and
 distinguish a clipped picture from a missing contact pane. Never lower its 180-pixel
 criterion or report that check as passing when it fails.
+
+## Reversing an oldest-message resize
+
+Use the inner display in landscape-left (951 × 669 pt), default text size and
+light appearance. Run `expand-restore-at-oldest` to leave Alex Morgan at its
+oldest message in split view. Record with `sim-use record-video --device
+"$SIM_USE_DEVICE" --fps 60 --quality 100 --output oldest-reversal.mp4`. Then run:
+
+```sh
+sim-use ios batch --device "$SIM_USE_DEVICE" \
+  --step 'tap --point 903,148' --step 'sleep 0.12' \
+  --step 'tap --point 903,148' --step 'sleep 3'
+```
+
+Stop the recording with Control-C. Repeat with verified Slow Animations enabled,
+using a 1.2 s delay between taps and 8 s after the second tap, then restore the
+previous Slow setting. Keep both videos, consecutive frames around the reversal
+and the settled `sim-use describe-ui` outlines. Pass if the first bubble remains
+39.7 ± 1 pt below the title, visible rows resize continuously without a vertical
+step, the direction reverses before expansion settles, and the split layout and
+oldest message return intact. Use the unchanged automated oldest-message checks
+for the complete expansion and restoration before reviewing the reversal.

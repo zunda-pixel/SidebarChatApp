@@ -45,6 +45,7 @@ enum AnimationTestingSupport {
         let environment = ProcessInfo.processInfo.environment
         guard let id = environment["ANIMATION_TESTING_SCENARIO"], let scenario = AnimationScenario(rawValue: id) else { return }
         let performance = environment["ANIMATION_TESTING_RUN"] == "performance"
+        let cadenceOnly = environment["ANIMATION_TESTING_RUN"] == "cadence"
         let folder = FileManager.default.temporaryDirectory.appending(path: "AnimationTesting")
         try? FileManager.default.removeItem(at: folder)
         guard let tabs = window.rootViewController as? UITabBarController else { return }
@@ -56,13 +57,16 @@ enum AnimationTestingSupport {
         // Let the launch and tab change settle before the scenario starts.
         let start: @MainActor () -> Void = {
             Task {
-                try? await Task.sleep(for: .seconds(1.5 * timeScale))
+                let delay = environment["ANIMATION_TESTING_UI_AUTOSTART"] == "1"
+                    ? AnimationMeasurements.nativeStartupDelay : 1.5
+                try? await Task.sleep(for: .seconds(delay * timeScale))
                 guard let chatTab = tabs.selectedViewController as? ChatTabViewController else { return }
-                run(scenario, chatTab: chatTab, window: window, folder: folder, performance: performance)
+                run(scenario, chatTab: chatTab, window: window, folder: folder, performance: performance, cadenceOnly: cadenceOnly)
             }
         }
         #if DEBUG
-        if environment["ANIMATION_TESTING_UI_RESULTS"] == "1" {
+        if environment["ANIMATION_TESTING_UI_RESULTS"] == "1",
+           environment["ANIMATION_TESTING_UI_AUTOSTART"] != "1" {
             // Launch/AX queries must finish before sampling. The UI test reads this
             // budget once, starts the run, then makes no AX requests until it ends.
             let captureLimit: TimeInterval
@@ -87,14 +91,15 @@ enum AnimationTestingSupport {
         start()
     }
 
-    private static func run(_ scenario: AnimationScenario, chatTab: ChatTabViewController, window: UIWindow, folder: URL, performance: Bool) {
+    private static func run(_ scenario: AnimationScenario, chatTab: ChatTabViewController, window: UIWindow, folder: URL, performance: Bool, cadenceOnly: Bool) {
         let diagnostics = (0..<_dyld_image_count()).compactMap { index -> String? in
             guard let name = _dyld_get_image_name(index) else { return nil }
             let library = String(cString: name).split(separator: "/").last.map(String.init)
             return library == "libMainThreadChecker.dylib" || library == "libRPAC.dylib" ? library : nil
         }.sorted()
         var parameters = ["defect": "none", "runtimeDiagnostics": diagnostics.isEmpty ? "none" : diagnostics.joined(separator: ",")]
-        if !performance { parameters["sampleDeliveryClock"] = ProbeDeliveryClock.version }
+        parameters["measurementMode"] = performance ? "performance" : cadenceOnly ? "cadence" : "geometry"
+        parameters["timeScale"] = String(timeScale)
         var configuration = "Release"
         #if DEBUG
         configuration = "Debug"
@@ -104,20 +109,14 @@ enum AnimationTestingSupport {
         parameters["defect"] = ExperimentalDefects.active ?? "none"
         #endif
         let resultView = resultView(in: window)
-        let suite = performance ? scenario.performanceSuite : scenario.suite
+        let suite = performance ? scenario.performanceSuite : cadenceOnly ? AnimationMeasurements.callbackSuite(from: scenario.suite) : scenario.suite
         let probe = AnimationProbe(
             scenario: ScenarioRecord(id: scenario.rawValue, driver: "in-process", parameters: parameters),
-            configuration: .init(samplesGeometry: !performance, buildConfiguration: configuration)
+            configuration: .init(samplesGeometry: !performance && !cadenceOnly, buildConfiguration: configuration)
         )
         let chat = chatTab.splitChat
         chat.installAnimationTestingProbes(probe)
-        var sampleIndex = 0
-        probe.trackState { [weak probe] in
-            if let probe, AppInstrumentation.shared.sink === probe {
-                probe.record(EventRecord(time: probe.now, name: ProbeDeliveryClock.eventName, kind: .instant,
-                                         input: ["index": String(sampleIndex)]))
-                sampleIndex += 1
-            }
+        probe.trackState {
             var state = chat.animationTestingState
             let compact = chatTab.compactState
             state["placement"] = compact.usesCompactStack ? "tabBar" : "sidebar"
