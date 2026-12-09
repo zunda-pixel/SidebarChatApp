@@ -15,6 +15,7 @@ class UITestDiscoveryTests(unittest.TestCase):
             'testLandscapeConversationSizeControlsUseVerticalToolbar()'])
         self.assertEqual(suites['AnimationIntegrationTests'], [
             'testLandscapeRecordedAnimations(_:)', 'testLandscapeSelectMotionDuringDeselect()',
+            'testLandscapeOldestMessageDuringResize()', 'testLandscapeMessageDisplayLifetimes()',
             'testLandscapeHingePreservesConversation(_:)'])
 
     def test_landscape_swift_testing_suite_is_not_run_in_portrait(self):

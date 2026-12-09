@@ -28,6 +28,16 @@ struct AnimationIntegrationTests {
         try await checkRecordedAnimation("close-then-reopen")
     }
 
+    @Test
+    func testLandscapeOldestMessageDuringResize() async throws {
+        try await checkRecordedAnimation("expand-restore-at-oldest")
+    }
+
+    @Test
+    func testLandscapeMessageDisplayLifetimes() throws {
+        try MessageContinuityFixtures.verify()
+    }
+
     private func checkRecordedAnimation(_ scenario: String) async throws {
         let app = application()
         // XCTest's mirrored UIKit accessibility logs synchronously block animation callbacks.

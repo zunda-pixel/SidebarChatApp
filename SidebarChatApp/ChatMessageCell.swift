@@ -90,6 +90,7 @@ final class ChatMessageCell: UICollectionViewCell {
         ])
     }
 
+    var representedMessageID: ChatMessage.ID?
     var bubbleFrame: CGRect { bubble.frame }
     var bubbleView: UIView { bubbleBackground }
     func attachMenuPreview(_ preview: UIView) {

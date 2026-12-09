@@ -3,12 +3,26 @@ import UIKit
 import UIKitCorePrivate
 
 private final class ChatMessageLayout: UICollectionViewFlowLayout {
+    var keepsOldestVisible = false
+    var resizeStartAttributes: [IndexPath: UICollectionViewLayoutAttributes] = [:]
+
+    override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
+        guard keepsOldestVisible, let collectionView else {
+            return super.targetContentOffset(forProposedContentOffset: proposedContentOffset)
+        }
+        let inset = collectionView.adjustedContentInset
+        return CGPoint(x: proposedContentOffset.x, y: max(-inset.top, collectionViewContentSize.height - collectionView.bounds.height + inset.bottom))
+    }
+
     var sendSourceFrame: CGRect?
     var sendBubbleFrame: CGRect = .zero
 
     override func initialLayoutAttributesForAppearingItem(at itemIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
         // Recycled cells enter at their final row, rather than animating from the
         // cached position of a different message when a conversation is reopened.
+        if let start = resizeStartAttributes[itemIndexPath] {
+            return start.copy() as? UICollectionViewLayoutAttributes
+        }
         guard let attributes = layoutAttributesForItem(at: itemIndexPath)?.copy()
             as? UICollectionViewLayoutAttributes else { return nil }
         if itemIndexPath.item == 0, let sendSourceFrame, let collectionView {
@@ -164,6 +178,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     private func configure(_ cell: ChatMessageCell, for message: ChatMessage) {
+        cell.representedMessageID = message.id
         cell.configure(
             text: message.text,
             isOutgoing: message.isOutgoing,
@@ -284,6 +299,21 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// Call before the animation that resizes the pane, so the swap to the resizing text is not animated.
     func beginBubbleResize() {
         resizingScrollPosition = scrollPosition()
+        let layout = collectionView.collectionViewLayout as! ChatMessageLayout
+        layout.resizeStartAttributes.removeAll()
+        if case .oldest? = resizingScrollPosition {
+            layout.keepsOldestVisible = true
+            layout.resizeStartAttributes = Dictionary(uniqueKeysWithValues: (0..<messages.count).compactMap { item in
+                let row = IndexPath(item: item, section: 0)
+                guard let attributes = layout.layoutAttributesForItem(at: row)?.copy() as? UICollectionViewLayoutAttributes else { return nil }
+                if let cell = collectionView.cellForItem(at: row), let frame = cell.layer.presentation()?.frame {
+                    attributes.frame = frame
+                }
+                return (row, attributes)
+            })
+        } else {
+            layout.keepsOldestVisible = false
+        }
         resizingPaneWidths = (visiblePaneWidth, visiblePaneWidth)
         for cell in visibleMessageCells {
             cell.beginAnimatedText()
@@ -328,6 +358,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         bubbleDisplayLink?.invalidate()
         bubbleDisplayLink = nil
         guard isViewLoaded else { return }
+        (collectionView.collectionViewLayout as? ChatMessageLayout)?.keepsOldestVisible = false
+        (collectionView.collectionViewLayout as? ChatMessageLayout)?.resizeStartAttributes.removeAll()
         if let position = resizingScrollPosition {
             resizingScrollPosition = nil
             applyScrollPosition(position)
@@ -427,6 +459,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         conversationID = conversation?.id
         pendingScrollPosition = nil
         resizingScrollPosition = nil
+        if isViewLoaded, let layout = collectionView.collectionViewLayout as? ChatMessageLayout {
+            layout.keepsOldestVisible = false
+            layout.resizeStartAttributes.removeAll()
+        }
         composer.isHidden = conversation == nil
         if conversation == nil { composer.endEditing(false) }
         composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
@@ -465,11 +501,26 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         visibleCells(prefix: "text.") { $0.textView }
     }
 
+    private func messageElementID(for cell: ChatMessageCell) -> String? {
+        guard let id = cell.representedMessageID, let index = messages.firstIndex(where: { $0.id == id }) else { return nil }
+        return "message.\(index)"
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard AppInstrumentation.shared.isRecording, let cell = cell as? ChatMessageCell, let id = messageElementID(for: cell) else { return }
+        AppInstrumentation.shared.event("message.display", input: ["element": id, "cell": String(describing: ObjectIdentifier(cell)), "phase": "begin"])
+    }
+
+    override func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+        guard AppInstrumentation.shared.isRecording, let cell = cell as? ChatMessageCell, let id = messageElementID(for: cell) else { return }
+        AppInstrumentation.shared.event("message.display", input: ["element": id, "cell": String(describing: ObjectIdentifier(cell)), "phase": "end"])
+    }
+
     private func visibleCells(prefix: String, view: (ChatMessageCell) -> UIView) -> [(id: String, view: UIView)] {
         guard isViewLoaded else { return [] }
-        return collectionView.indexPathsForVisibleItems.compactMap { indexPath in
-            guard let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell else { return nil }
-            return ("\(prefix)\(messages.count - 1 - indexPath.item)", view(cell))
+        return collectionView.visibleCells.compactMap { cell in
+            guard let cell = cell as? ChatMessageCell, let id = messageElementID(for: cell) else { return nil }
+            return (prefix + id.dropFirst("message.".count), view(cell))
         }
     }
 

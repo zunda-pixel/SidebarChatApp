@@ -139,9 +139,13 @@ enum AnimationTestingSupport {
             switch result {
             case let .success(url):
                 print("ANIMATION_TESTING_TRACE \(url.path)")
-                if resultView != nil {
-                    do { publish(.completed(trace: try AnimationTrace.read(from: url), suite: suite), to: resultView) }
-                    catch { publish(.failed(String(describing: error)), to: resultView) }
+                do {
+                    let trace = try AnimationTrace.read(from: url)
+                    let resolved = MessageContinuityScopes.resolve(suite, on: trace)
+                    try JSONEncoder().encode(resolved).write(to: folder.appending(path: "\(scenario.rawValue).suite.json"), options: .atomic)
+                    publish(.completed(trace: trace, suite: resolved), to: resultView)
+                } catch {
+                    publish(.failed(String(describing: error)), to: resultView)
                 }
             case let .failure(error):
                 print("ANIMATION_TESTING_ERROR \(error)")
@@ -651,9 +655,8 @@ enum AnimationScenario: String, CaseIterable {
                 oldestInPlace("oldest-message-in-place-resizing", from: Self.step(2), to: .traceEnd),
                 // The long third message, a row in the middle and one above the composer.
                 noJump("message.2"), noJump("message.4"), noJump("message.9"),
-                // The row under the composer at the bottom edge starts 44 pt lower when the list scrolls
-                // to stay at the oldest message. Reported, not required. See the README.
-                noJump("message.*", required: false),
+                // New rows have UIKit display lifetimes shorter than the complete resize scenario.
+                noJump("message.*"),
                 Check("text-fits-its-bubble", .eventBudget(EventBudget(
                     name: "message.text.clipped", window: .wholeTrace, maximumCount: 0
                 ))),

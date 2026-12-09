@@ -512,3 +512,26 @@ unchanged `testLandscapeConversation()` reference also passes in both appearance
 The original failing traces and new checks are in `/tmp/sidebar-regressions` and
 `/tmp/sidebar-properties/before/expand-restore-at-oldest`. The separate row-motion
 finding near the composer remains under investigation.
+
+### Oldest-message cell reuse (2026-12-09)
+
+During expansion the collection view laid out its new width with its old scroll
+offset before restoring the oldest-message anchor. It recycled a visible row and
+animated its replacement from another cell’s 44 pt displaced position. The flow
+layout now proposes the oldest offset before cell layout and retains pre-resize
+attributes for rows entering during that resize. Reversal captures presentation
+positions; finishing or changing conversations clears the saved attributes.
+
+`testLandscapeOldestMessageDuringResize()` runs the production scenario. Its
+all-row continuity check is now required. Coverage is measured during each row’s
+UIKit display lifetime, with the same 90% coverage, minimum frames, speed, gap
+and position limits. A raw continuity finding is never scoped away.
+`testLandscapeMessageDisplayLifetimes()` reproduces the former coverage error
+when a row legitimately leaves, and rejects a 44 pt jump, lost samples and missing
+lifetime events. Original traces and the resolved suites remain attached.
+
+The oldest-message and lifetime tests pass in light and dark in
+`/tmp/sidebar-regressions/native-policy`. The normal-speed aligned recording
+`/tmp/sidebar-regressions/oldest-normal-video2` passes every required check.
+Earlier attempts retain their sampling-gap inconclusives; the first Slow
+recording also failed marker alignment and is not passing evidence.
