@@ -1,10 +1,9 @@
 import UIKit
-import UIKitCorePrivate
 
 final class ChatComposerView: UIView, UITextViewDelegate {
     private let editor = UITextView()
     private let placeholder = UILabel()
-    private let background = UIView()
+    private let background = UIVisualEffectView()
     private lazy var preferredHeight = heightAnchor.constraint(equalToConstant: 44)
     private let sendButton = UIButton(type: .system)
 
@@ -73,7 +72,7 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         // Messages uses regular, interactive glass on its text-entry surface.
         let inputGlass = UIGlassEffect(style: .regular)
         inputGlass.isInteractive = true
-        background._setGlassEffect(inputGlass)
+        background.effect = inputGlass
         background.cornerConfiguration = .capsule(maximumRadius: 21)
         background.isUserInteractionEnabled = false
         background.translatesAutoresizingMaskIntoConstraints = false
