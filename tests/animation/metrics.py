@@ -6,7 +6,7 @@ Usage: python3 tests/animation/metrics.py <runs-dir> [<runs-dir>...]
 Prints, per directory, the distribution of the title offset from the divider during
 the open, the fastest vertical message motion, the longest display-link interval in
 the open, the open duration, sizing repeats and post-open title motion. Thresholds in
-AnimationTestingSupport.swift come from comparing these across normal and defect runs.
+AnimationThresholds.swift come from comparing these across normal and defect runs.
 """
 import collections
 import json
