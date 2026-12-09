@@ -1140,23 +1140,41 @@ class Journey:
             self.element(entries, chat, TITLE_ROLES)
             return self.element(entries, chat, "StaticText")["width"]
 
-        width = self.wait("split-before-drag", split_width)
-        if width <= sidebar_width:
-            self.run("swipe", f"{width},320", f"{sidebar_width + 120},320", "--duration", "0.9")
+        original_width = self.wait("split-before-drag", split_width)
+        width = original_width
+        try:
+            if width <= sidebar_width:
+                self.run("swipe", f"{width},320", f"{sidebar_width + 120},320", "--duration", "0.9")
 
-            def wider_split(entries):
-                width = split_width(entries)
-                require(width > sidebar_width, "Allow dragging the divider wider than the sidebar")
-                return width
+                def wider_split(entries):
+                    width = split_width(entries)
+                    require(width > sidebar_width, "Allow dragging the divider wider than the sidebar")
+                    return width
 
-            width = self.wait("split-after-widening", wider_split)
-        self.run("swipe", f"{width},320", "65,320", "--duration", "0.9")
+                width = self.wait("split-after-widening", wider_split)
+            self.run("swipe", f"{width},320", "65,320", "--duration", "0.9")
 
-        def minimum_width(entries):
-            require(abs(split_width(entries) - sidebar_width) <= 1,
-                    f"Clamp the conversation list to the native sidebar width ({sidebar_width} pt)")
+            def minimum_width(entries):
+                require(abs(split_width(entries) - sidebar_width) <= 1,
+                        f"Clamp the conversation list to the native sidebar width ({sidebar_width} pt)")
 
-        self.wait("split-after-drag", minimum_width)
+            self.wait("split-after-drag", minimum_width)
+        finally:
+            width = self.wait("split-before-width-restoration", split_width)
+            correction = 0
+            for attempt in range(3):
+                if abs(width - original_width) <= 1:
+                    break
+                self.run("swipe", f"{width},320", f"{original_width + correction},320", "--duration", "0.9")
+                time.sleep(self.settle)
+                width = self.wait(f"split-width-restoration-{attempt}", split_width)
+                correction += original_width - width
+
+            def restored_width(entries):
+                require(abs(split_width(entries) - original_width) <= 1,
+                        "Restore the conversation list width after the minimum-width check")
+
+            self.wait("split-width-restored", restored_width)
 
     def verify_portrait_quick_switch(self):
         first_chat, next_chat = conversation_name(6), conversation_name(7)
