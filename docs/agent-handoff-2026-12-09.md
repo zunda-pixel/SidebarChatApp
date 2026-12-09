@@ -89,3 +89,19 @@ runnerで新PCのdeviceを明示し、同一deviceを共有するテストを並
 ユーザーが許可した他処理の一時停止はすべて解除済み（Proxyman含む）。新PCで他の作業を勝手に停止しない。旧PCのUUID/絶対パスを流用せず、自分のsim-use対象を確認する。物理端末を操作しない。
 
 最終的にアプリ原因とテスト原因、各修正commit、実際に合格した検証と残る制限を日本語で報告する。現在は中断であり、依頼全体は完了していない。
+
+## 再開後の検証結果（2026-12-09、新PC、iPhone Duo 1 / iOS 27.3）
+
+コード変更なし（診断用の一時計測は元に戻した）。Package版数・参照画像checksumは不変。
+
+- Python単体テスト: tests 31件・tests/animation 12件合格（新PCではffmpeg導入が必要だった）。
+- 全snapshot matrix: 36/36 job合格（AppScreenSnapshotTests 計34件、portrait/landscape × light/dark）。参照画像は変更なし。
+- Native AnimationIntegrationTests: light/dark とも5件＋4 scenario引数すべて合格、hinge 3角度もlight/dark合格。
+- Negative control: 120 ms注入stallを元の50 ms checkが拒否（最長136.6 ms）。
+- open-conversation 20回、関連12 scenario×3回: 合格。rotate-during-openのみ `conversation-kept-after-rotation` がinconclusive（前提イベント不足）。updateProperties移行前（986fe97）でも同じで既存の問題。合格扱いにしない。
+- `verify.py --split-minimum-width --record`: 合格。実divider位置は元と一致。その直後のlandscape snapshotもlight/dark合格。
+- 最古メッセージ（実Slow、計測speed 0.0996）: functional全合格、sync 4点（誤差≤39 ms）。録画はmedian 16.7 ms・最大35 msで密。
+
+### 選択中callback最低3観測の原因（未解消の余裕不足）
+
+選択stepから最初のcallbackまでのメインスレッド停止はCLIで約90–105 ms、XCTest下で約136 ms。移行前（986fe97）も中央値91 msで同程度なので、updateProperties移行の退行ではない。内訳はタイトル/メッセージの事前レイアウト約30–40 ms、`minimumPrimaryColumnWidth` setterの同期レイアウト約18 ms、Core Animation commit。setter順序の入替えは両setterが各約18 ms払い悪化（CLIで2観測を再現）したため却下。新PCのnativeでは合格するが、window終了までの余裕は約7 ms。ユーザー判断により現状で合格扱いとし、この余裕不足を制限として残す。
