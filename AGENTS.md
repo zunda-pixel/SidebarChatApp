@@ -1,4 +1,26 @@
-# SidebarChatApp regression rules
+# SidebarChatApp rules
+
+## Animation fundamentals
+
+Use these principles when designing, implementing and reviewing animation. Adapted from
+[UIアニメーションを心地よくするための匙加減](https://clickandmagic.com/notes/the_art_of_ui_animation)
+by click and magic, published December 8, 2026.
+
+- Define the starting state, destination and meaning before choosing motion. Both states must work without animation.
+- Use motion to explain cause, direction and relationships. Keep unrelated content still.
+- Trigger actions through deliberate input. Hover may highlight controls, but must not select items or open menus. Keep unsolicited motion limited to necessary feedback or subtle affordances.
+- Respond immediately. For custom transitions, aim to complete most visible travel within about 0.35 s. Treat this as a tuning guide, not a total-duration limit.
+- Start custom easing with EaseOutQuint or a non-overshooting spring. Add acceleration only when the interaction needs it.
+- Give bounce a reason grounded in the interaction's force or intent.
+- Accept interruption, cancellation and reversal during motion. Continue from the current visible state and preserve velocity where appropriate.
+- For custom snapping, project the destination from release velocity, select a nearby target and carry velocity into the spring.
+- Show press feedback immediately and soften its removal. Use linear motion for sustained constant-speed movement.
+
+Prefer UIKit's native navigation, scrolling and gesture behavior. The article's timing, spring and deceleration examples are starting points for custom motion, not replacements for system behavior. Preserve the existing intentional send-bubble overshoot and native scroll bounce.
+
+For each animation change, identify its trigger, moving elements, stationary anchors, destination and interruption behavior. Apply the relevant checks below. Review recordings at normal speed for responsiveness and with Slow Animations for continuity, including interrupted and reversed transitions. Keep existing tolerances and snapshot references unless the intended behavior changes explicitly. Record evidence before declaring the change verified.
+
+## Regression rules
 
 Commit each completed fix. Use `sim-use` for simulator or device interaction. Keep changes to UIKit private access in UIKitCorePrivate and call the package from the app. Keep the package pinned to its published tag.
 
