@@ -5,12 +5,25 @@ import UIKitCorePrivate
 final class ChatSplitViewController: UIViewController, UINavigationControllerDelegate {
     let searchBarAligner = SearchBarAligner()
     let split = UISplitViewController(style: .doubleColumn)
-    let listColumn = UIViewController()
+    let listColumn = ChatListColumnViewController()
     var detailConversationID: Conversation.ID?
     var detailTitle: String? {
         detailConversationID.flatMap { messageSession.conversation(withID: $0)?.title }
     }
     let separator = UIView()
+    let dividerHandle = ConversationDividerHandle()
+    private static let listFractionKey = "ChatListWidthFraction"
+    /// The list's share of the window beside a conversation. UIKit also remembers a dragged column
+    /// width across launches, so keep this in step with it.
+    private var listFraction: CGFloat = {
+        let stored = UserDefaults.standard.double(forKey: ChatSplitViewController.listFractionKey)
+        return stored > 0 ? stored : ChatColumnLayout.defaultListFraction
+    }()
+    private var isFollowingDivider = false
+    /// Whether the window is changing size, when UIKit can briefly clamp the list column.
+    private var isTransitioningSize = false
+    /// The divider resizing last applied to the split.
+    private var appliedListResize = false
     lazy var list = ChatListViewController(messageSession: messageSession)
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     let messages = ChatMessagesViewController()
@@ -169,6 +182,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
             separator.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
+        // The grip straddles both panes, which clip their content, so it sits above the split.
+        view.addSubview(dividerHandle)
+        listColumn.onLayout = { [weak self] in
+            self?.followDraggedDivider()
+            self?.updateDividerHandle()
+        }
     }
 
     private func observeList() {
@@ -260,6 +279,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     func updateScrollIndicator(show: Bool = false) {
+        // Transitions start and end here, which is also when the divider stops or starts resizing.
+        updateListResizing()
         if isMovingPanes || selectionSummary != nil {
             edgeScrollIndicator.detach()
             list.collectionView.showsVerticalScrollIndicator = false
@@ -328,8 +349,61 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             boundsWidth: view.bounds.width,
             showsDetailColumn: showsDetailColumn,
             hasDetailConversation: detailConversationID != nil,
-            contactInspectorOffset: contactInspectorOffset
+            contactInspectorOffset: contactInspectorOffset,
+            listFraction: listFraction,
+            allowsListResize: allowsListResize
         )
+    }
+
+    /// The divider can be dragged only beside a settled conversation in split view.
+    private var allowsListResize: Bool {
+        conversationIsSelected && selectionSummary == nil && !detailIsExpanded && hingePosition == nil
+            && !showsContact && contactInspectorOffset == 0 && !isMovingPanes && !isTransitioningSize
+            && view.window != nil
+    }
+
+    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        isTransitioningSize = true
+        updateListResizing()
+        coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+            self?.isTransitioningSize = false
+            self?.updateListResizing()
+        }
+    }
+
+    /// Applies the column limits when the divider starts or stops accepting drags.
+    func updateListResizing() {
+        if appliedListResize != allowsListResize {
+            updateColumnGeometry()
+        } else {
+            updateDividerHandle()
+        }
+    }
+
+    /// Adopts the list width UIKit sets while the person drags the divider, so the detail and its
+    /// bubbles take the remaining width. Also adopts a width UIKit restored from an earlier launch.
+    private func followDraggedDivider() {
+        guard !isFollowingDivider, appliedListResize, allowsListResize else { return }
+        let layout = columnLayout
+        let width = split.primaryColumnWidth
+        guard abs(width - layout.listWidth) >= 0.5,
+              width >= ChatColumnLayout.minimumListWidth - 0.5, width <= layout.maximumListWidth + 0.5,
+              layout.fullWidth > 0 else { return }
+        listFraction = width / layout.fullWidth
+        UserDefaults.standard.set(Double(listFraction), forKey: Self.listFractionKey)
+        isFollowingDivider = true
+        updateColumnGeometry()
+        isFollowingDivider = false
+    }
+
+    private func updateDividerHandle() {
+        guard dividerHandle.superview != nil else { return }
+        let shown = appliedListResize && !separator.isHidden && separator.window != nil
+        if shown {
+            dividerHandle.center(on: separator.convert(separator.bounds, to: view))
+        }
+        dividerHandle.setShown(shown)
     }
 
     private func updateHingePosition() {
@@ -385,6 +459,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if split.minimumPrimaryColumnWidth != layout.minimumPrimaryWidth {
             split.minimumPrimaryColumnWidth = layout.minimumPrimaryWidth
         }
+        if split.maximumPrimaryColumnWidth != layout.maximumPrimaryWidth {
+            split.maximumPrimaryColumnWidth = layout.maximumPrimaryWidth
+        }
         if split.preferredPrimaryColumnWidth != layout.preferredPrimaryWidth {
             split.preferredPrimaryColumnWidth = layout.preferredPrimaryWidth
         }
@@ -399,6 +476,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split.preferredDisplayMode = .automatic
             split.preferredDisplayMode = .oneBesideSecondary
         }
+        appliedListResize = layout.allowsListResize
+        updateDividerHandle()
     }
 
     private func selectConversation(_ id: Conversation.ID) {

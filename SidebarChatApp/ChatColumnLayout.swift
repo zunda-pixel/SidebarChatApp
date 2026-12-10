@@ -19,21 +19,39 @@ struct ChatColumnLayout {
     var hasDetailConversation: Bool
     /// How far the split extends past the trailing edge for a sliding contact inspector.
     var contactInspectorOffset: CGFloat
+    /// The list column's share of the window beside a conversation, which dragging the divider changes.
+    var listFraction: CGFloat = Self.defaultListFraction
+    /// Whether the settled split lets the person drag the divider. UIKit then resizes the columns
+    /// within `minimumListWidth...maximumListWidth`.
+    var allowsListResize = false
 
-    private static let listFraction: CGFloat = 0.42
-    private static let sidebarWidth: CGFloat = 280
+    static let defaultListFraction: CGFloat = 0.42
+    /// The native sidebar's width, which is also the narrowest list beside a conversation.
+    static let minimumListWidth: CGFloat = 280
+
+    /// The widest list beside a conversation: half the window, leaving the other half to the detail
+    /// and the vertical toolbar.
+    var maximumListWidth: CGFloat { max(Self.minimumListWidth, fullWidth / 2) }
 
     /// The list column's width beside a conversation. On the folded Duo, the list ends at the hinge.
-    var listWidth: CGFloat { hingePosition ?? fullWidth * Self.listFraction }
+    var listWidth: CGFloat {
+        hingePosition ?? min(max(fullWidth * listFraction, Self.minimumListWidth), maximumListWidth)
+    }
 
     var splitDetailWidth: CGFloat { max(0, fullWidth - listWidth - toolbarInset) }
 
     var expandedDetailWidth: CGFloat { fullWidth - toolbarInset }
 
     /// Keeps the offscreen detail at its settled width. In folded split view, UIKit fits the
-    /// columns into the two reserved display regions.
+    /// columns into the two reserved display regions. While the divider can be dragged, the detail
+    /// only has to keep the width that the widest list leaves.
     var minimumSecondaryWidth: CGFloat {
-        hingePosition == nil || !showsDetailColumn ? splitDetailWidth : 0
+        if allowsListResize { return max(0, fullWidth - maximumListWidth - toolbarInset) }
+        return hingePosition == nil || !showsDetailColumn ? splitDetailWidth : 0
+    }
+
+    var maximumPrimaryWidth: CGFloat {
+        allowsListResize ? maximumListWidth : .greatestFiniteMagnitude
     }
 
     /// While the full-width list hides a leaving conversation, the list reaches past the vertical
@@ -47,7 +65,7 @@ struct ChatColumnLayout {
     }
 
     var minimumPrimaryWidth: CGFloat {
-        showsDetailColumn ? min(Self.sidebarWidth, listWidth) : preferredPrimaryWidth
+        showsDetailColumn ? min(Self.minimumListWidth, listWidth) : preferredPrimaryWidth
     }
 
     /// The list's trailing constraint inside its column.

@@ -103,6 +103,33 @@ def verify_conversation_divider_pixels(width, pixels, edge, *, label="frame"):
             f"Expected a continuous conversation divider near {edge} pt: {label}")
 
 
+def divider_handle_coverage(width, pixels, edge):
+    """Return the share of rows around the vertical center that show a grip at least 4 pt wide."""
+    height = len(pixels) // width
+    center = height // 2
+    rows = range(center - 15, center + 16)
+    covered = 0
+    for y in rows:
+        run = longest = 0
+        for x in range(edge - 6, edge + 7):
+            value = pixels[y * width + x]
+            # Compare with the backgrounds past either side of the 6 pt grip.
+            left = value - pixels[y * width + edge - 12]
+            right = value - pixels[y * width + edge + 12]
+            run = run + 1 if abs(left) >= 8 and abs(right) >= 8 else 0
+            longest = max(longest, run)
+        covered += longest >= 4
+    return covered / len(rows)
+
+
+def verify_divider_handle_pixels(width, pixels, edge, *, shown, label="frame"):
+    coverage = divider_handle_coverage(width, pixels, edge)
+    if shown:
+        require(coverage >= 0.9, f"Expected the divider grip centered on the divider near {edge} pt: {label}")
+    else:
+        require(coverage <= 0.5, f"Expected no divider grip near {edge} pt: {label}")
+
+
 # Messages draws the contact card on a blue-tinted charcoal in dark appearance, with rows one step lighter.
 CONTACT_COLORS = {
     "dark": ((24, 28, 31), (51, 57, 64)),
@@ -1190,25 +1217,97 @@ class Journey:
 
             self.wait("split-after-drag", minimum_width)
         finally:
-            width = self.wait("split-before-width-restoration", split_width)
-            rendered_width = self.rendered_split_width("split-width-before-restoration", width)
-            correction = 0
-            for attempt in range(5):
-                if abs(rendered_width - original_rendered_width) < 0.001:
-                    break
-                self.run("swipe", f"{rendered_width},320", f"{original_rendered_width + correction},320", "--duration", "0.9")
-                time.sleep(self.settle)
-                width = self.wait(f"split-width-restoration-{attempt}", split_width)
-                rendered_width = self.rendered_split_width(f"split-width-restoration-{attempt}", width)
-                correction += original_rendered_width - rendered_width
-            require(abs(rendered_width - original_rendered_width) < 0.001,
-                    "Restore the divider to its original rendered pixel")
+            self.restore_split_width(split_width, original_width, original_rendered_width)
 
-            def restored_width(entries):
-                require(abs(split_width(entries) - original_width) <= 1,
-                        "Restore the conversation list width after the minimum-width check")
+    def restore_split_width(self, split_width, original_width, original_rendered_width):
+        """Drag the divider back to its original rendered pixel. UIKit and the app both remember the width."""
+        width = self.wait("split-before-width-restoration", split_width)
+        rendered_width = self.rendered_split_width("split-width-before-restoration", width)
+        correction = 0
+        for attempt in range(5):
+            if abs(rendered_width - original_rendered_width) < 0.001:
+                break
+            self.run("swipe", f"{rendered_width},320", f"{original_rendered_width + correction},320", "--duration", "0.9")
+            time.sleep(self.settle)
+            width = self.wait(f"split-width-restoration-{attempt}", split_width)
+            rendered_width = self.rendered_split_width(f"split-width-restoration-{attempt}", width)
+            correction += original_rendered_width - rendered_width
+        require(abs(rendered_width - original_rendered_width) < 0.001,
+                "Restore the divider to its original rendered pixel")
 
-            self.wait("split-width-restored", restored_width)
+        def restored_width(entries):
+            require(abs(split_width(entries) - original_width) <= 1,
+                    "Restore the conversation list width after the divider check")
+
+        self.wait("split-width-restored", restored_width)
+
+    def divider_handle_screenshot(self, name, edge, *, shown):
+        screenshot = self.output / f"{name}.png"
+        self.run("screenshot", "--output", str(screenshot))
+        width, pixels = screenshot_pixels(screenshot)
+        verify_divider_handle_pixels(width, pixels, round(edge * width / self.screen["width"]),
+                                     shown=shown, label=screenshot)
+
+    def verify_divider_handle(self):
+        """Start on the unfolded landscape Duo with Home and the tiled sidebar visible, at the default list width."""
+        chat = conversation_name(5)
+        self.tap(self.wait("handle-sidebar", lambda entries: self.element(entries, "Chat", "StaticText")))
+        self.tap(self.wait("handle-list", lambda entries: self.element(entries, chat, "StaticText")))
+
+        def split_width(entries):
+            self.element(entries, chat, TITLE_ROLES)
+            return self.element(entries, chat, "StaticText")["width"]
+
+        def pane(entries):
+            width = split_width(entries)
+            composer = self.element(entries, "Message", "TextArea")
+            return width, composer["x"] - width
+
+        original_width, composer_gap = self.wait("handle-open", pane)
+        # The tiled sidebar and the opening slide must finish before the divider is measured.
+        time.sleep(max(self.settle, 1))
+        original_rendered_width = self.rendered_split_width("handle-width-original", original_width)
+        try:
+            self.divider_handle_screenshot("handle-open", original_width, shown=True)
+            # Drag the grip itself, at the vertical center of the divider.
+            middle = self.screen["height"] / 2
+            target = original_width + 70
+            self.run("swipe", f"{original_width},{middle}", f"{target},{middle}", "--duration", "0.9")
+            time.sleep(self.settle)
+
+            def widened(entries):
+                width, gap = pane(entries)
+                require(width >= original_width + 40, f"Widen the list by dragging the grip, got {width} pt")
+                require(abs(gap - composer_gap) <= 1, "The detail must start at the dragged divider")
+                return width
+
+            width = self.wait("handle-widened", widened)
+            self.divider_handle_screenshot("handle-widened", width, shown=True)
+
+            row = self.wait("handle-before-close", lambda entries: self.element(entries, chat, "StaticText"))
+            self.tap(row)
+            self.wait("handle-closed", lambda entries: require(
+                not any(item.get("label") == "Expand Conversation" for item in entries), "Close the conversation"))
+            self.tap(self.wait("handle-before-reopen", lambda entries: self.element(entries, chat, "StaticText")))
+
+            def reopened(entries):
+                require(abs(pane(entries)[0] - width) <= 1, "Keep the dragged list width after reopening")
+                require(abs(pane(entries)[1] - composer_gap) <= 1, "The reopened detail must start at the divider")
+
+            self.wait("handle-reopened", reopened)
+            time.sleep(self.settle)
+            self.divider_handle_screenshot("handle-reopened", width, shown=True)
+
+            self.tap(self.wait("handle-expand", lambda entries: self.element(entries, "Expand Conversation", "Button")))
+            self.wait("handle-expanded", lambda entries: self.element(entries, "Show Conversations", "Button"))
+            time.sleep(self.settle)
+            self.divider_handle_screenshot("handle-expanded", width, shown=False)
+            self.tap(self.wait("handle-restore", lambda entries: self.element(entries, "Show Conversations", "Button")))
+            self.wait("handle-restored", reopened)
+            time.sleep(self.settle)
+            self.divider_handle_screenshot("handle-restored", width, shown=True)
+        finally:
+            self.restore_split_width(split_width, original_width, original_rendered_width)
 
     def verify_portrait_quick_switch(self):
         first_chat, next_chat = conversation_name(6), conversation_name(7)
@@ -2016,6 +2115,8 @@ def main():
     mode.add_argument("--compact-row-margins", action="store_true", help="Check full-width row margins in both orientations and selection mode")
     mode.add_argument("--chat-separators", action="store_true", help="Check Chat separator endpoints with or without the sidebar and in split detail")
     mode.add_argument("--split-minimum-width", action="store_true", help="Compare the dragged split list width with the native sidebar")
+    mode.add_argument("--divider-handle", action="store_true",
+                      help="Drag the divider grip and check the detail, reopening and expansion")
     mode.add_argument("--portrait-quick-switch", action="store_true", help="Open a second conversation while returning to the portrait list")
     mode.add_argument("--conversation-row-menu", action="store_true",
                       help="Delete a conversation from its row's context menu in the portrait Chat list")
@@ -2080,6 +2181,8 @@ def main():
                 journey.verify_chat_separators()
             elif args.split_minimum_width:
                 journey.verify_split_minimum_width()
+            elif args.divider_handle:
+                journey.verify_divider_handle()
             elif args.portrait_quick_switch:
                 journey.verify_portrait_quick_switch()
             elif args.conversation_row_menu:

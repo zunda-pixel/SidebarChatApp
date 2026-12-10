@@ -477,6 +477,32 @@ The `divider-visible-reversing` and `divider-visible-reopening` checks require a
 99% opacity throughout their measured transitions, and the settled reselection requires
 a visible divider. Use `--time-scale 10` when Slow Animations is enabled.
 
+### Divider grip
+
+On the unfolded Duo in landscape-left at default text size, with Home and the tiled sidebar
+visible and the list at its default width, run:
+
+```sh
+python3 tests/verify.py --device "$SIM_USE_DEVICE" --divider-handle --record --output /tmp/divider-grip
+```
+
+The check opens Avery Brooks and requires a grip at least 4 pt wide on at least 90% of the 31 rows
+around the divider's vertical center. It drags the grip 70 pt to the right and requires the list to
+widen by at least 40 pt, with the composer keeping its original distance from the divider. Closing
+and reopening the conversation, and expanding and restoring it, must keep that width. The grip must
+be absent in expanded detail and return after restoring. The check then drags the divider back to
+its original rendered pixel, because UIKit and the app both remember the width across launches.
+Repeat in dark appearance.
+
+Review `transitions.mp4` at normal speed and with Slow Animations: the grip follows the finger with
+the divider, the bubbles reflow as the detail narrows or widens, and the grip disappears as soon as
+the panes start to move and fades back in once they settle. Neither may jump when the drag ends.
+
+UIKit's column separator has no thickness or grip on this runtime, so the app draws the line and the
+grip. Without them, the same check fails on the first screenshot, and widening past 42% was blocked.
+`python3 -m unittest discover -s tests -p 'test_conversation_divider.py'` checks the grip detector
+on synthetic light and dark frames, including a divider without a grip.
+
 ### Search position while deselecting
 
 On the unfolded Duo in landscape-left, with the sidebar hidden, select Jamie Chen.
