@@ -58,9 +58,10 @@ final class SearchBarAligner: NSObject {
         CATransaction.setDisableActions(true)
         let width = min(440, right - left - 40)
         let target = (left + right - width) / 2
-        let local = glass.layer.convert(CGPoint.zero, to: hosting.layer)
-        let renderedHost = hosting.layer.presentation() ?? hosting.layer
-        let actual = renderedHost.convert(local, to: root).x
+        // UIKit also animates the field inside the host toward its new layout. Measure where the
+        // field is drawn, not its layout frame, so the correction follows what is on screen.
+        let drawnField = glass.layer.presentation() ?? glass.layer
+        let actual = drawnField.convert(CGPoint.zero, to: root).x
         let previousOffset = hosting.layer.presentation()?.transform.m41 ?? hosting.layer.transform.m41
         let offset = previousOffset + target - actual
         if abs(hosting.layer.transform.m41 - offset) > 0.1 {

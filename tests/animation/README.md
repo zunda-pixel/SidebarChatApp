@@ -944,6 +944,57 @@ zero failures or skips) against unchanged references
 The app remains installed on Duo 3; its original Slow Animations setting (enabled)
 and light appearance were restored after verification.
 
+### Search field drawn outside the list during deselection (2026-12-10)
+
+A user recording showed the list's search field sliding sideways ahead of and
+behind the rows while a conversation was deselected and reselected. The drift
+also reproduces on 0e1e326, before the 2026-12-10 refactoring.
+`SearchBarAligner` corrected UIKit's floating rendering host by comparing its
+target with the field's layout frame inside that host. UIKit also animates the
+field itself toward its new layout. At the start of deselection the aligner
+therefore saw the field on target while it was drawn up to about 98 pt to the
+left, partly off screen, and it then caught up faster than the list. The aligner
+now measures the field's presentation layer, where it is drawn. The left-edge
+target, the update-link timing and the stopping rule are unchanged. At rest the
+presentation and model layers agree, so settled positions are identical: the
+final drawn field stays at 353.5 pt in both builds.
+
+The `search` probe tracks the native field, found once through UIKitCorePrivate
+and reused while it stays in the window, so a hierarchy search does not add work
+to every measured frame. `search-motion.suite.json` requires the drawn field to
+stay horizontally inside `list` within 1 pt through both `transition.sidebar`
+windows of `close-then-reopen`. The native
+`testLandscapeSelectMotionDuringDeselect()` evaluates the same checks. Existing
+suites, tolerances, sampling limits and snapshot references are unchanged.
+
+Evidence on iPhone Duo 1, iOS 27.3:
+
+- With the previous aligner, `close-then-reopen` fails `search-stays-in-list-0`
+  in 3 of 3 normal-speed runs: the drawn field reaches x −65 pt, about 76 pt
+  outside the list. Reopening passes.
+- With the fix, both checks pass in 5 of 5 normal runs and in a Slow Animations
+  run (`--time-scale 10 --expect-slow-animations enabled`, 300/301 frames).
+  Normal and Slow recordings were reviewed frame by frame: the field moves with
+  the rows in both directions.
+- An earlier version of the probe searched the window on every frame. That left
+  `main-thread-during-selection` in `open-conversation` inconclusive in 2 of 3
+  runs, so the probe now reuses the field it found. After that change,
+  `open-conversation` and `close-then-reopen` pass 5 of 5 runs.
+- All 17 scenarios ×3 compared with the previous build by `characterize.py`.
+  The new `search` element is reported as added. `rotate-during-open` stays
+  inconclusive 3 of 3, as before the change. Two failures of the existing
+  0.8 s settle window in `switch-during-open` and `open-reverse` changed
+  `titleAlignmentActive` 2–35 ms too late. The unmodified previous build fails
+  `switch-during-open` 3 of 3 the same way on this host. `open-reverse` passed
+  3 of 3 when rerun. Remaining differences are sampling artefacts also present
+  in the baseline raw traces: a single mid-commit scrub sample, a reversal
+  minimum after a 137 ms sampling gap, and a settled window the baseline lacked.
+- `ui_snapshots.py` landscape light/dark passed all 22 jobs against unchanged
+  references, including the native `AnimationIntegrationTests`. An earlier
+  matrix run was discarded because another session installed a different build
+  on the same simulator during it. Source verification and 43 Python unit tests
+  passed. Slow Animations (enabled) and light appearance were restored.
+
 ### Completed result publication
 
 The raw trace is saved before display-lifetime checks are resolved. In the

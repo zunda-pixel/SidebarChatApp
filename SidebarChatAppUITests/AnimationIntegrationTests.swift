@@ -152,6 +152,17 @@ struct AnimationIntegrationTests {
                 ).sampling(leadingGap: 0.25)))
             })
             AnimationSwiftTesting.expectPasses(Evaluator.evaluate(divider, on: trace))
+            let search = CheckSuite(id: "search-motion", checks: (0...1).map { occurrence in
+                Check("search-stays-in-list-\(occurrence)", .visibility(Visibility(
+                    elements: "search",
+                    window: TimeWindow(
+                        from: .event("transition.sidebar", .begin, occurrence: occurrence),
+                        to: .event("transition.sidebar", .end, occurrence: occurrence)
+                    ),
+                    container: "list", containerAxes: .horizontal, tolerance: 1
+                ).sampling(leadingGap: 0.25)))
+            })
+            AnimationSwiftTesting.expectPasses(Evaluator.evaluate(search, on: trace))
             let closed = try #require(trace.events.first {
                 $0.name == "transition.sidebar" && $0.kind == .end
             })

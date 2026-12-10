@@ -1,5 +1,6 @@
 import AnimationTesting
 import UIKit
+import UIKitCorePrivate
 
 extension ChatSplitViewController {
     /// Elements and state for Animation Testing scenarios.
@@ -22,6 +23,16 @@ extension ChatSplitViewController {
         probe.track("select") { [weak self] in self?.list.selectBar }
         probe.track("select.label") { [weak self] in
             self.flatMap { label(in: $0.list.selectBar, text: "Select") }
+        }
+        // The list's native search field as drawn, including the glass UIKit hosts outside the list.
+        // Searching the window every frame would add work to the measured transitions, so reuse
+        // the field while it stays in this window.
+        weak var search: UIView?
+        probe.track("search") { [weak self] in
+            guard let window = self?.view.window else { return nil }
+            if let search, search.window === window { return search }
+            search = floatingSearchControl(in: window)
+            return search
         }
         probe.trackGroup("message.") { [weak self] in self?.messages.visibleBubbles() ?? [] }
         probe.trackGroup("text.") { [weak self] in self?.messages.visibleBubbleTexts() ?? [] }
