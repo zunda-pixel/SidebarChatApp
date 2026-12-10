@@ -54,7 +54,20 @@ extension AnimationScenario {
                     stableFor: 0.8
                 ))),
             ]
-            return CheckSuite(id: rawValue, checks: states + windows.flatMap { phase, window in [
+            // In split view the list and its divider leave as the contact opens and return as it
+            // closes. The grip moves with the divider; UIKit detaches the list soon after the
+            // opening slide starts, so that window covers its first 0.4 s.
+            let gripWindows = expanded ? [] : [
+                ("opening", TimeWindow(from: Self.step(opening), to: Self.step(opening, offset: 0.4))),
+                ("closing", TimeWindow(from: Self.step(closing), to: .event("title.hostRestore", .begin, occurrence: 1))),
+            ]
+            let grip = gripWindows.flatMap { phase, window in [
+                Check("grip-visible-contact-\(phase)", .visibility(Visibility(elements: "grip.*", window: window)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Self.gripOnDivider("grip-follows-divider-contact-\(phase)", window),
+                Self.gripOnLine("grip-on-divider-line-contact-\(phase)", window),
+            ] }
+            return CheckSuite(id: rawValue, checks: states + grip + windows.flatMap { phase, window in [
                 Check("latest-message-keeps-composer-gap-\(phase)", .relativePosition(RelativePosition(
                     subject: "message.\(AnimationThresholds.sampleMessageCount - 1)", .maxY,
                     reference: "composer", .minY, expected: .value(-16), tolerance: 1,

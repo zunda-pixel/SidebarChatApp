@@ -100,6 +100,24 @@ final class ConversationDividerHandle {
     }
 }
 
+/// The line between the list and the detail. It reports when it appears or leaves, including when
+/// UIKit moves the list column out of and back into the window around the contact inspector, so
+/// the grip can appear and leave with it.
+final class ConversationDividerLine: UIView {
+    var onVisibilityChange: (() -> Void)?
+
+    override var isHidden: Bool {
+        didSet {
+            if isHidden != oldValue { onVisibilityChange?() }
+        }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        onVisibilityChange?()
+    }
+}
+
 /// The list column. It reports layout so the Chat split can follow the width UIKit gives the
 /// column while the person drags the divider.
 final class ChatListColumnViewController: UIViewController {

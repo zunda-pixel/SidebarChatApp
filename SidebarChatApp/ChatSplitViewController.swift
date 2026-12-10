@@ -10,7 +10,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     var detailTitle: String? {
         detailConversationID.flatMap { messageSession.conversation(withID: $0)?.title }
     }
-    let separator = UIView()
+    let separator = ConversationDividerLine()
     let dividerHandle = ConversationDividerHandle()
     private static let listFractionKey = "ChatListWidthFraction"
     /// The list's share of the window beside a conversation. UIKit also remembers a dragged column
@@ -186,6 +186,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if let detailNavigation {
             dividerHandle.install(list: listColumn.view, detail: detailNavigation.view)
         }
+        // The divider appears and leaves in many places; the grip follows each change in the same
+        // layout, including while the contact slides the list back in.
+        separator.onVisibilityChange = { [weak self] in self?.updateDividerHandle() }
         listColumn.onLayout = { [weak self] in
             self?.followDraggedDivider()
             self?.updateDividerHandle()
@@ -400,13 +403,14 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     /// The grip stays with the visible divider beside a conversation in split view, including
-    /// while the panes slide to open or close it, so it never vanishes from a moving divider. The
-    /// tiled sidebar also changes this view's size; only a size change without moving panes, such
-    /// as a rotation, removes the grip.
+    /// while the panes slide to open or close the conversation or its contact, so it never vanishes
+    /// from a moving divider. Beside the contact, the list and divider leave the screen. The tiled
+    /// sidebar also changes this view's size; only a size change without moving panes, such as a
+    /// rotation, removes the grip.
     private var showsDividerHandle: Bool {
         !separator.isHidden && separator.window != nil && selectionSummary == nil && !detailIsExpanded
-            && hingePosition == nil && !showsContact && contactInspectorOffset == 0
-            && detailSizeTransition == nil && (isMovingPanes || !isTransitioningSize)
+            && hingePosition == nil && detailSizeTransition == nil
+            && (isMovingPanes || !isTransitioningSize)
     }
 
     private func updateDividerHandle() {
