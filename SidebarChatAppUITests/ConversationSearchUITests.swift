@@ -41,4 +41,51 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
         try #require(!(app.staticTexts["No Results"].exists))
     }
 
+    /// Beside an open conversation, UIKit presents focused search as Messages does: centered in
+    /// the window just above the keyboard with a close button, then back in the list toolbar.
+    @Test
+    func testLandscapeFocusedSearchCentersAboveKeyboard() async throws {
+        defer { app.terminate() }
+        let window = app.windows.firstMatch.frame
+        // The compact cover display pushes conversations full-width without the list.
+        guard isLandscape, min(window.width, window.height) >= 600 else { return }
+        try await openConversation("Alex Morgan")
+        let list = app.collectionViews.containing(.staticText, identifier: "Jamie Chen").firstMatch.frame
+        let field = app.searchFields.firstMatch
+        let search = field.exists ? field : app.textFields.firstMatch
+        try #require(search.exists)
+        let resting = search.frame
+        try #require(resting.minX >= list.minX - 1 && resting.maxX <= list.maxX + 1,
+                     "Keep search in the list toolbar while the keyboard is hidden")
+
+        try tap(search)
+        let keyboard = app.keyboards.firstMatch
+        try #require(keyboard.waitForExistence(timeout: timeout), "Show the software keyboard")
+        try await waitForTransition()
+        let close = app.buttons["close"]
+        try #require(close.isHittable, "Offer the close button beside focused search")
+        let focused = search.frame.union(close.frame)
+        try #require(abs(focused.midX - window.midX) <= 12, "Center focused search in the window: \(search.frame) \(close.frame) \(window)")
+        try #require(focused.maxX > list.maxX + 100, "Let focused search leave the list column")
+        try #require(focused.minX >= window.minX && focused.maxX <= window.maxX, "Keep focused search on screen")
+        try #require(search.frame.maxY <= keyboard.frame.minY + 1 && keyboard.frame.minY - search.frame.maxY <= 40,
+                     "Place focused search just above the software keyboard")
+        Attachment.record(try #require(screenshot().pngData()), named: "focused-search-screen.png")
+
+        search.typeText("zzzznotfound")
+        try #require(search.value as? String == "zzzznotfound", "Keep the active search text visible")
+        try #require(app.staticTexts["No Results"].waitForExistence(timeout: timeout))
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "zzzznotfound".count))
+        try #require(conversationRow("Alex Morgan").waitForExistence(timeout: timeout))
+        try #require(!(app.staticTexts["No Results"].exists))
+
+        close.tap()
+        try #require(keyboard.waitForNonExistence(timeout: timeout), "Hide the keyboard when search closes")
+        try await waitForTransition()
+        try #require(abs(search.frame.minX - resting.minX) <= 1 && abs(search.frame.maxX - resting.maxX) <= 1
+                     && abs(search.frame.midY - resting.midY) <= 1,
+                     "Return search to the list toolbar")
+        try #require(app.textViews["Message"].exists, "Keep the conversation open")
+    }
+
 }

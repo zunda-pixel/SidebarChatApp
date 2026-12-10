@@ -104,7 +104,15 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         setSearchText(searchText)
     }
 
+    /// Reports whether the search field is focused, so the split can let UIKit present it.
+    var onSearchPresentationChange: ((Bool) -> Void)?
+
+    func willPresentSearchController(_ searchController: UISearchController) {
+        onSearchPresentationChange?(true)
+    }
+
     func didDismissSearchController(_ searchController: UISearchController) {
+        onSearchPresentationChange?(false)
         let action = afterSearchDismissal
         afterSearchDismissal = nil
         if let action {

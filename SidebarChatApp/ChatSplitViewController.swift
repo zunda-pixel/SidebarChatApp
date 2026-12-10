@@ -115,7 +115,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split._setShowsSeparators(false)
         }
         let primary = UINavigationController(rootViewController: listColumn)
-        // Keep focused search inside the list column, including when the detail is offscreen.
         primary.barContainerBehavior = .local
         split.setViewController(primary, for: .primary)
 
@@ -223,6 +222,19 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         list.onMultipleSelectionChange = { [weak self] count in
             self?.updateSelectionSummary(count)
         }
+        list.onSearchPresentationChange = { [weak self] active in
+            self?.updateListBarContainer(searchIsActive: active)
+        }
+    }
+
+    /// Lets UIKit present focused search in the split's toolbar, centered above the keyboard
+    /// as in Messages. That toolbar spans the split view, which extends past the window while
+    /// the detail waits offscreen, so the list keeps its own toolbar there and otherwise.
+    private func updateListBarContainer(searchIsActive: Bool) {
+        guard let primary = listColumn.navigationController else { return }
+        let behavior: UIBarContainerBehavior = searchIsActive && showsDetailColumn ? .automatic : .local
+        guard primary.barContainerBehavior != behavior else { return }
+        primary.barContainerBehavior = behavior
     }
 
     private func updateSelectionSummary(_ count: Int?) {
