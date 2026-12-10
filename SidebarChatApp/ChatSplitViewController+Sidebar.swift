@@ -53,7 +53,9 @@ extension ChatSplitViewController {
                 }
             }
             view.layoutIfNeeded()
-            searchBarAligner.tick()
+            // Let the update link align the search field after UIKit commits these animations.
+            // Inside this block the list and the field report geometry from different moments,
+            // which moved the field away for one frame when the sidebar reversed.
             detailNavigation?.layoutTitle()
         }
         animator.addCompletion { [weak self] in
@@ -73,6 +75,9 @@ extension ChatSplitViewController {
             searchBarAligner.finish()
             updateNavigationTitles()
             updateScrollIndicator()
+            // Closing the detail narrows the list column and moves UIKit's field without
+            // animation. Correct it in this commit rather than in the next frame.
+            searchBarAligner.tick()
         }
     }
 

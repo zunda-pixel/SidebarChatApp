@@ -515,6 +515,28 @@ the list widens, but must not jump at the start or completion. Capture the raw
 recording and the last pre-tap frame, intermediate frames and final frame.
 Restore the original Slow Animations setting after capturing the evidence.
 
+### Search stays drawn while the sidebar reverses
+
+On the unfolded Duo in landscape-left and light appearance, show the Chat list
+with the tiled sidebar visible, no conversation selected and an empty search.
+Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --quality 100 --output /tmp/search-reversal.mp4`,
+wait two seconds, then tap Alex Morgan at `300,125` sixteen times, 0.3 seconds
+apart, so each tap selects or deselects it while the previous transition is
+still moving:
+
+```sh
+sim-use ios batch --device "$SIM_USE_DEVICE" $(for i in $(seq 16); do printf -- '--step "tap --x 300 --y 125" --step "sleep 0.3" '; done | xargs)
+```
+
+Wait six seconds after the last tap before stopping the recorder, so the final
+transition completes. Run `python3 tests/verify_search_video.py /tmp/search-reversal.mp4`.
+Every frame must draw the search field's magnifier inside the list column, and
+no single frame may move the field more than 30 pt away from both neighbors and
+back. Repeat ten times at normal speed, and with Slow Animations enabled at 0.4,
+0.7 and 1.1 second intervals with fourteen taps, waiting the longer completion.
+Keep the recordings of any failing frames, and restore the original Slow
+Animations setting afterward.
+
 ### Title follows the conversation while opening contacts
 
 On the unfolded Duo in landscape-left, light appearance and default text size,
