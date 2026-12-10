@@ -70,6 +70,7 @@ final class ContactDetailViewController: UIViewController {
         }
         navigationItem.setRightBarButton(editButtonItem, animated: false)
         collectionView.backgroundColor = .clear
+        collectionView.topEdgeEffect.style = .soft
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         collectionView.accessibilityIdentifier = "Contact details"
         view.addSubview(collectionView)

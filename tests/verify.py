@@ -66,6 +66,10 @@ def source_rules(root):
             for pattern, message in file_rules.items():
                 if re.search(pattern, line):
                     failures.append(f"{path}:{number}: {message}")
+    for name in ("HomeViewController.swift", "ChatListViewController.swift", "ContactDetailViewController.swift"):
+        path = root / "SidebarChatApp" / name
+        if not re.search(r"\btopEdgeEffect\.style\s*=\s*\.soft\b", path.read_text()):
+            failures.append(f"{path}: Use the native soft top scroll edge effect.")
     require(not failures, "\n".join(failures))
 
 
