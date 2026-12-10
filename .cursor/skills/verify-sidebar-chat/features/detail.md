@@ -495,8 +495,18 @@ its original rendered pixel, because UIKit and the app both remember the width a
 Repeat in dark appearance.
 
 Review `transitions.mp4` at normal speed and with Slow Animations: the grip follows the finger with
-the divider, the bubbles reflow as the detail narrows or widens, and the grip disappears as soon as
-the panes start to move and fades back in once they settle. Neither may jump when the drag ends.
+the divider, and the bubbles reflow as the detail narrows or widens. Neither may jump when the drag
+ends. While a conversation opens or closes, the grip stays drawn on the moving divider: it appears
+with the divider at the start of the slide, travels with it and leaves with it at the screen edge.
+It is absent while the detail expands or restores and fades back in once the panes settle.
+
+The grip is drawn in two halves, one clipped to each pane, so each half moves with its pane's own
+animation. The `close-then-reopen` and `reselect-during-close` Animation Testing scenarios check
+both halves: `grip-visible-closing`, `grip-visible-reopening` and `grip-visible-reversing`, and
+`grip-follows-divider-*` and `grip-on-divider-line-*`, which keep the halves' capsules and the
+divider line centered on each other within 1 pt. Run them at normal speed and with
+`--time-scale 10 --expect-slow-animations enabled`. On the build without this behavior, the grip
+disappeared on deselection and appeared only after the conversation finished opening.
 
 UIKit's column separator has no thickness or grip on this runtime, so the app draws the line and the
 grip. Without them, the same check fails on the first screenshot, and widening past 42% was blocked.

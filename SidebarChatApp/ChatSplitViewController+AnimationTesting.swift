@@ -7,6 +7,8 @@ extension ChatSplitViewController {
     func installAnimationTestingProbes(_ probe: AnimationProbe) {
         probe.track("list") { [weak self] in self?.list.view }
         probe.track("divider") { [weak self] in self?.separator }
+        probe.track("grip.list") { [weak self] in self?.dividerHandle.listHalf.capsule }
+        probe.track("grip.detail") { [weak self] in self?.dividerHandle.detailHalf.capsule }
         probe.track("title.list") { [weak self] in
             self?.listColumn.navigationController.flatMap { label(in: $0.navigationBar, text: "Conversations") }
         }

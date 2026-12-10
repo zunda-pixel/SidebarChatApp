@@ -182,8 +182,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.topAnchor.constraint(equalTo: listColumn.view.topAnchor),
             separator.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
-        // The grip straddles both panes, which clip their content, so it sits above the split.
-        view.addSubview(dividerHandle)
+        // The grip straddles both panes, which clip their content, so each pane draws its half.
+        if let detailNavigation {
+            dividerHandle.install(list: listColumn.view, detail: detailNavigation.view)
+        }
         listColumn.onLayout = { [weak self] in
             self?.followDraggedDivider()
             self?.updateDividerHandle()
@@ -397,13 +399,20 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         isFollowingDivider = false
     }
 
+    /// The grip stays with the visible divider beside a conversation in split view, including
+    /// while the panes slide to open or close it, so it never vanishes from a moving divider. The
+    /// tiled sidebar also changes this view's size; only a size change without moving panes, such
+    /// as a rotation, removes the grip.
+    private var showsDividerHandle: Bool {
+        !separator.isHidden && separator.window != nil && selectionSummary == nil && !detailIsExpanded
+            && hingePosition == nil && !showsContact && contactInspectorOffset == 0
+            && detailSizeTransition == nil && (isMovingPanes || !isTransitioningSize)
+    }
+
     private func updateDividerHandle() {
-        guard dividerHandle.superview != nil else { return }
-        let shown = appliedListResize && !separator.isHidden && separator.window != nil
-        if shown {
-            dividerHandle.center(on: separator.convert(separator.bounds, to: view))
-        }
-        dividerHandle.setShown(shown)
+        let shown = showsDividerHandle
+        if shown { dividerHandle.bringToFront() }
+        dividerHandle.setShown(shown, animated: !isMovingPanes && !dividerHandle.isShown)
     }
 
     private func updateHingePosition() {

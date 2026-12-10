@@ -225,6 +225,17 @@ extension AnimationScenario {
                     .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
                 Check("divider-visible-reopening", .visibility(Visibility(elements: "divider", window: reopening)
                     .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                // The grip leaves with the divider in the commit that ends the slide at the screen edge.
+                Check("grip-visible-closing", .visibility(Visibility(elements: "grip.*", window: TimeWindow(
+                    from: closing.start, to: .event("transition.sidebar", .end, offset: -0.05)
+                ))
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("grip-visible-reopening", .visibility(Visibility(elements: "grip.*", window: reopening)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Self.gripOnDivider("grip-follows-divider-closing", closing),
+                Self.gripOnLine("grip-on-divider-line-closing", closing),
+                Self.gripOnDivider("grip-follows-divider-reopening", reopening),
+                Self.gripOnLine("grip-on-divider-line-reopening", reopening),
                 Check("bubbles-no-overlap", .noOverlap(NoOverlap(
                     elements: "message.*", window: TimeWindow(from: reopening.start, to: .traceEnd)
                 ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
@@ -250,6 +261,10 @@ extension AnimationScenario {
                 ))),
                 Check("divider-visible-reversing", .visibility(Visibility(elements: "divider", window: reversing)
                     .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("grip-visible-reversing", .visibility(Visibility(elements: "grip.*", window: reversing)
+                    .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Self.gripOnDivider("grip-follows-divider-reversing", reversing),
+                Self.gripOnLine("grip-on-divider-line-reversing", reversing),
                 Self.noVerticalJump("messages-no-vertical-jump", reversing, leadingGap: AnimationThresholds.sidebarLeadingSampleDelay),
                 Check("list-title-visible", .visibility(Visibility(
                     elements: "title.list", window: reversing
@@ -457,6 +472,22 @@ extension AnimationScenario {
         Check(id, required: required, .continuity(Continuity(
             elements: ElementSelector(elements), edge: .minY, maximumSpeed: speed, allowance: allowance, window: window
         ).sampling(leadingGap: leadingGap, interiorGap: interiorGap)))
+    }
+
+    /// The capsules drawn by both halves of the divider grip coincide while the panes move.
+    fileprivate static func gripOnDivider(_ id: String, _ window: TimeWindow) -> Check {
+        Check(id, .relativePosition(RelativePosition(
+            subject: "grip.list", .midX, reference: "grip.detail", .midX,
+            expected: .value(0), tolerance: 1, window: window
+        ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay)))
+    }
+
+    /// The divider grip stays centered on the divider line while the panes move.
+    fileprivate static func gripOnLine(_ id: String, _ window: TimeWindow) -> Check {
+        Check(id, .relativePosition(RelativePosition(
+            subject: "grip.list", .midX, reference: "divider", .midX,
+            expected: .value(0), tolerance: 1, window: window
+        ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay)))
     }
 
     /// The text of the reflowing sample message keeps its distance from its bubble's edge.

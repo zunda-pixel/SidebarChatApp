@@ -5,48 +5,98 @@ import UIKit
 /// UIKit's own column separator receives the drag and resizes the columns. Its line has no
 /// thickness and no grip, so the app draws both. The grip ignores touches, which pass through to
 /// the separator beneath it.
-final class ConversationDividerHandle: UIView {
+///
+/// Each pane clips its content, so the grip is drawn in two halves: one at the list column's
+/// trailing edge and one at the detail pane's leading edge. Each half moves with its own pane, so
+/// the grip stays on the divider through every pane animation without following it frame by frame.
+@MainActor
+final class ConversationDividerHandle {
     static let size = CGSize(width: 6, height: 44)
+    /// The divider line's width. It ends at the list column's trailing edge, so the grip's center
+    /// is half of it inside the list.
+    static let dividerWidth: CGFloat = 1
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isUserInteractionEnabled = false
-        backgroundColor = .systemGray3
-        layer.cornerRadius = Self.size.width / 2
-        layer.cornerCurve = .continuous
-        accessibilityElementsHidden = true
-        alpha = 0
+    let listHalf: Half
+    let detailHalf: Half
+
+    init() {
+        let center = Self.size.width / 2 + Self.dividerWidth / 2
+        listHalf = Half(width: center, capsuleOffset: 0)
+        detailHalf = Half(width: Self.size.width - center, capsuleOffset: -center)
     }
 
-    /// Centers the grip on the divider, given in the grip's superview coordinates.
-    func center(on divider: CGRect) {
-        let frame = CGRect(
-            x: divider.midX - Self.size.width / 2, y: divider.midY - Self.size.height / 2,
-            width: Self.size.width, height: Self.size.height
-        )
-        if self.frame != frame {
-            self.frame = frame
+    /// Pins the halves to the list column's trailing edge and the detail pane's leading edge. The
+    /// detail column reaches under the list, so its pane starts at the column's leading safe area.
+    func install(list: UIView, detail: UIView) {
+        for (half, container) in [(listHalf, list), (detailHalf, detail)] {
+            half.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(half)
+            NSLayoutConstraint.activate([
+                half.widthAnchor.constraint(equalToConstant: half.width),
+                half.heightAnchor.constraint(equalToConstant: Self.size.height),
+                half.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+            ])
+        }
+        listHalf.trailingAnchor.constraint(equalTo: list.trailingAnchor).isActive = true
+        detailHalf.leadingAnchor.constraint(equalTo: detail.safeAreaLayoutGuide.leadingAnchor).isActive = true
+    }
+
+    /// Keeps the detail half above views a navigation transition adds to the detail pane.
+    func bringToFront() {
+        for half in [listHalf, detailHalf] {
+            if half.superview?.subviews.last !== half {
+                half.superview?.bringSubviewToFront(half)
+            }
         }
     }
 
-    /// Fades the grip in once the panes settle and removes it when they start moving, so it never
-    /// trails a pane in flight.
-    func setShown(_ shown: Bool) {
+    var isShown: Bool { listHalf.capsule.alpha > 0 }
+
+    /// Shows the grip with the divider. It appears and leaves at once with a moving divider, and
+    /// fades in when the divider becomes draggable in place, such as after closing the contact.
+    func setShown(_ shown: Bool, animated: Bool) {
         let alpha: CGFloat = shown ? 1 : 0
-        guard self.alpha != alpha else { return }
-        if shown {
+        // Fade the capsules, not their clipping halves: UIKit skips layout animations for a
+        // transparent view, which would leave a half at its destination while the panes move.
+        let halves = [listHalf.capsule, detailHalf.capsule]
+        guard halves.contains(where: { $0.alpha != alpha }) else { return }
+        halves.forEach { $0.layer.removeAllAnimations() }
+        if shown && animated {
             UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
-                self.alpha = alpha
+                halves.forEach { $0.alpha = alpha }
             }
         } else {
-            layer.removeAllAnimations()
-            self.alpha = alpha
+            // Appear and leave with the divider even inside a pane animation.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            halves.forEach { $0.alpha = alpha }
+            CATransaction.commit()
         }
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+    /// One side of the grip: the whole capsule, clipped to the part on its pane's side.
+    final class Half: UIView {
+        let width: CGFloat
+        let capsule: UIView
+
+        init(width: CGFloat, capsuleOffset: CGFloat) {
+            self.width = width
+            capsule = UIView(frame: CGRect(origin: CGPoint(x: capsuleOffset, y: 0), size: ConversationDividerHandle.size))
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            clipsToBounds = true
+            accessibilityElementsHidden = true
+            capsule.alpha = 0
+            capsule.backgroundColor = .systemGray3
+            capsule.layer.cornerRadius = ConversationDividerHandle.size.width / 2
+            capsule.layer.cornerCurve = .continuous
+            addSubview(capsule)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
     }
 }
 
