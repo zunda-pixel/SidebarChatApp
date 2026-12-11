@@ -9,6 +9,7 @@ struct ChatMessage: Identifiable, Sendable {
     let id = UUID()
     let text: String
     let isOutgoing: Bool
+    let sentAt: Date
     var opensMeetingPlace = false
 }
 
@@ -49,7 +50,7 @@ final class ChatMessageSession: NSObject {
 
     func send(_ text: String, in id: Conversation.ID) -> ChatMessage? {
         guard histories[id] != nil else { return nil }
-        let message = ChatMessage(text: text, isOutgoing: true)
+        let message = ChatMessage(text: text, isOutgoing: true, sentAt: .now)
         histories[id]?.append(message)
         NotificationCenter.default.post(name: Self.didSendMessage, object: self, userInfo: ["conversationID": id])
         return message
@@ -62,35 +63,41 @@ final class ChatMessageSession: NSObject {
     }
 
     private func sampleMessages(for title: String) -> [ChatMessage] {
-        [
-            .init(text: "Welcome to \(title).", isOutgoing: false),
-            .init(text: "Hi! What are your plans for the weekend?", isOutgoing: true),
-            .init(text: "I'm free on Saturday. A new cafe opened near the station. Want to try it?", isOutgoing: false),
-            .init(text: "Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
-            .init(text: "Sure. I'll send you the cafe's location.", isOutgoing: false),
-            .init(text: "Thanks! I'm looking forward to it.", isOutgoing: true),
-            .init(text: "Open Meeting Place", isOutgoing: false, opensMeetingPlace: true),
-            .init(text: "Got it. Is that the north entrance?", isOutgoing: true),
-            .init(text: "Yes, by the ticket machines.", isOutgoing: false),
-            .init(text: "Perfect. I'll be coming by train.", isOutgoing: true),
-            .init(text: "Which line are you taking?", isOutgoing: false),
-            .init(text: "The express. It gets in at 1:52.", isOutgoing: true),
-            .init(text: "That's plenty of time. The cafe is a five-minute walk.", isOutgoing: false),
-            .init(text: "Do we need a reservation?", isOutgoing: true),
-            .init(text: "They don't take reservations, but there are usually seats after lunch.", isOutgoing: false),
-            .init(text: "Have you tried anything there yet?", isOutgoing: true),
-            .init(text: "I had the lemon cake last week.", isOutgoing: false),
-            .init(text: "That sounds good. I'll try a slice.", isOutgoing: true),
-            .init(text: "They make their own iced tea, too.", isOutgoing: false),
-            .init(text: "Let's grab a table outside if it's sunny.", isOutgoing: true),
-            .init(text: "Good idea. There's a covered patio if it rains.", isOutgoing: false),
-            .init(text: "Want to stop by the bookstore afterward?", isOutgoing: true),
-            .init(text: "Sure. I have a book to pick up there.", isOutgoing: false),
-            .init(text: "What did you order?", isOutgoing: true),
-            .init(text: "A guide to walking trails around the city.", isOutgoing: false),
-            .init(text: "Bring it along. We can pick a trail for next time.", isOutgoing: true),
-            .init(text: "Will do. See you Saturday!", isOutgoing: false),
-            .init(text: Self.sampleLatestMessage, isOutgoing: true)
+        var date = Date.now.addingTimeInterval(-3600)
+        func message(_ text: String, isOutgoing: Bool, opensMeetingPlace: Bool = false) -> ChatMessage {
+            date = date.addingTimeInterval(60)
+            return ChatMessage(text: text, isOutgoing: isOutgoing, sentAt: date, opensMeetingPlace: opensMeetingPlace)
+        }
+
+        return [
+            message("Welcome to \(title).", isOutgoing: false),
+            message("Hi! What are your plans for the weekend?", isOutgoing: true),
+            message("I'm free on Saturday. A new cafe opened near the station. Want to try it?", isOutgoing: false),
+            message("Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
+            message("Sure. I'll send you the cafe's location.", isOutgoing: false),
+            message("Thanks! I'm looking forward to it.", isOutgoing: true),
+            message("Open Meeting Place", isOutgoing: false, opensMeetingPlace: true),
+            message("Got it. Is that the north entrance?", isOutgoing: true),
+            message("Yes, by the ticket machines.", isOutgoing: false),
+            message("Perfect. I'll be coming by train.", isOutgoing: true),
+            message("Which line are you taking?", isOutgoing: false),
+            message("The express. It gets in at 1:52.", isOutgoing: true),
+            message("That's plenty of time. The cafe is a five-minute walk.", isOutgoing: false),
+            message("Do we need a reservation?", isOutgoing: true),
+            message("They don't take reservations, but there are usually seats after lunch.", isOutgoing: false),
+            message("Have you tried anything there yet?", isOutgoing: true),
+            message("I had the lemon cake last week.", isOutgoing: false),
+            message("That sounds good. I'll try a slice.", isOutgoing: true),
+            message("They make their own iced tea, too.", isOutgoing: false),
+            message("Let's grab a table outside if it's sunny.", isOutgoing: true),
+            message("Good idea. There's a covered patio if it rains.", isOutgoing: false),
+            message("Want to stop by the bookstore afterward?", isOutgoing: true),
+            message("Sure. I have a book to pick up there.", isOutgoing: false),
+            message("What did you order?", isOutgoing: true),
+            message("A guide to walking trails around the city.", isOutgoing: false),
+            message("Bring it along. We can pick a trail for next time.", isOutgoing: true),
+            message("Will do. See you Saturday!", isOutgoing: false),
+            message(Self.sampleLatestMessage, isOutgoing: true)
         ]
     }
 

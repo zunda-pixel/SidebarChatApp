@@ -11,6 +11,9 @@ final class ChatMessageCell: UICollectionViewCell {
     private let bubbleBackground = UIView()
     private let messageLabel = UILabel()
     private let actionButton = UIButton(type: .custom)
+    private var timestamp: Date?
+    private var timestampLabel: UILabel?
+    private var timestampReveal: CGFloat = 0
     private var action: (() -> Void)?
     private lazy var actionHeight = bubble.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
     private lazy var animatedLabel: UILabel = {
@@ -113,6 +116,81 @@ final class ChatMessageCell: UICollectionViewCell {
 
     func setTrailingBubbleInset(_ inset: CGFloat) {
         outgoingAlignment.constant = -inset
+    }
+
+    func setTimestamp(_ date: Date, reveal: CGFloat) {
+        if timestamp != date {
+            timestamp = date
+            timestampLabel?.text = nil
+        }
+        revealTimestamp(reveal)
+    }
+
+    var visibleTimestampReveal: CGFloat {
+        guard let label = timestampLabel else { return 0 }
+        return CGFloat(label.layer.presentation()?.opacity ?? Float(label.alpha))
+    }
+
+    func revealTimestamp(_ progress: CGFloat) {
+        timestampReveal = progress
+        if progress == 0 {
+            timestampLabel?.alpha = 0
+            timestampLabel?.isAccessibilityElement = false
+            bubble.transform = .identity
+            bubbleEdge.transform = .identity
+            return
+        }
+        let label = timestampLabel ?? makeTimestampLabel()
+        if label.text == nil {
+            label.text = timestamp?.formatted(.dateTime.hour().minute())
+        }
+        label.alpha = progress
+        label.isAccessibilityElement = progress >= 0.5
+        layoutTimestamp(label)
+    }
+
+    private func makeTimestampLabel() -> UILabel {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .caption1)
+        label.adjustsFontForContentSizeCategory = true
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.6
+        label.textColor = .secondaryLabel
+        label.isUserInteractionEnabled = false
+        label.accessibilityIdentifier = "message-timestamp"
+        contentView.insertSubview(label, belowSubview: bubbleEdge)
+        timestampLabel = label
+        return label
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let timestampLabel, timestampReveal > 0 {
+            layoutTimestamp(timestampLabel)
+        }
+    }
+
+    private func layoutTimestamp(_ label: UILabel) {
+        let row = contentView.bounds
+        guard row.width > 0 else { return }
+        let bubbleInset = -outgoingAlignment.constant
+        let trailing = max(8, bubbleInset)
+        let gap: CGFloat = 8
+        let outgoing = outgoingAlignment.isActive
+        let isLeftToRight = effectiveUserInterfaceLayoutDirection == .leftToRight
+        let available = row.width - bubble.bounds.width - trailing - gap
+        // Reserve some room for a long incoming bubble without moving it past the pane edge.
+        let incomingAllowance: CGFloat = 12
+        let width = min(label.intrinsicContentSize.width,
+                        max(0, available + (outgoing ? bubbleInset : incomingAllowance)))
+        let height = min(row.height, label.intrinsicContentSize.height)
+        label.frame = CGRect(x: isLeftToRight ? row.maxX - trailing - width : row.minX + trailing,
+                             y: row.midY - height / 2, width: width, height: height)
+        let distance = outgoing ? width + gap + trailing - bubbleInset : max(0, width - available)
+        let offset = distance * timestampReveal * (isLeftToRight ? -1 : 1)
+        let transform = CGAffineTransform(translationX: offset, y: 0)
+        bubble.transform = transform
+        bubbleEdge.transform = transform
     }
 
     func animateTrailingEdge(by delta: CGFloat, following resize: CABasicAnimation, in pane: CALayer) {
