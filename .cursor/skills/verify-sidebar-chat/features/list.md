@@ -158,6 +158,10 @@ On the iPhone Duo inner display in portrait, open Chat at the top of the convers
 
 In the same landscape recording, crop the trailing end of the list navigation bar from the tap on Select until Done settles, for example with `ffmpeg -ss <tap time> -t 1 -i <recording> -vf "fps=30,transpose=1,crop=700:160:540:60,tile=5x6" -frames:v 1 select-button.png` for a raw `sim-use record-video` capture of the Duo inner display. Select must give way to Done alone. A magnifying-glass button must not appear beside Done in any frame.
 
+### Selection summary when no conversation is open
+
+On the open Duo in landscape-left with default text size, open Chat with no conversation selected and the list at the top. Record with `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output selection-summary.mp4`. Tap Select, wait for `0 Conversations Selected` and the list to settle, tap Done, then wait for the full-width list and search field. Keep the settled accessibility outlines from selection mode and after Done. Run `python3 -B tests/verify_selection_summary_video.py selection-summary.mp4`. The check follows the centered count through intermediate positions and checks that the first avatar stays at the leading side while the summary leaves. Review the frames at normal speed and with Slow Animations. Repeat with the tiled sidebar initially visible. During a second exit, tap Alex Morgan while the summary is leaving and verify that the conversation opens and remains visible after the prior exit would have finished.
+
 ### Row motion with Slow Animations
 
 1. On the open iPhone Duo inner display in landscape, open Chat with a conversation selected, the tiled sidebar closed, and the first conversation row visible.
