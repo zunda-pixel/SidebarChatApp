@@ -1,5 +1,25 @@
 import AnimationTesting
 import UIKit
+import UIKitCorePrivate
+
+struct ConversationSearch: Equatable {
+    enum Scope: Int, CaseIterable {
+        case userName
+        case messages
+
+        var title: String {
+            switch self {
+            case .userName: "User Name"
+            case .messages: "Messages"
+            }
+        }
+    }
+
+    var text = ""
+    var scope: Scope = .userName
+
+    var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
 
 final class ChatListViewController: UICollectionViewController, UISearchBarDelegate, UISearchControllerDelegate {
     var separatorsExtendToTrailingEdge = false {
@@ -78,6 +98,36 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private var afterSearchDismissal: (() -> Void)?
 
+    private lazy var searchScopeControl: UISegmentedControl = {
+        let control = UISegmentedControl(items: ConversationSearch.Scope.allCases.map(\.title))
+        control.accessibilityIdentifier = "Conversation Search Scope"
+        control.selectedSegmentIndex = search.scope.rawValue
+        control.addAction(UIAction { [weak self, weak control] _ in
+            guard let self, let index = control?.selectedSegmentIndex,
+                  let scope = ConversationSearch.Scope(rawValue: index) else { return }
+            setSearch(ConversationSearch(text: search.text, scope: scope))
+        }, for: .valueChanged)
+        return control
+    }()
+
+    private lazy var searchScopePalette: (UIView & NavigationBarPalette)? = {
+        let content = UIView()
+        let control = searchScopeControl
+        control.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(control)
+        NSLayoutConstraint.activate([
+            control.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            control.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            control.topAnchor.constraint(equalTo: content.topAnchor, constant: 4),
+            control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -4)
+        ])
+        let palette = makeNavigationBarPalette(contentView: content)
+        palette?.preferredHeight = 52
+        palette?.minimumHeight = 52
+        palette?._displaysWhenSearchActive = true
+        return palette
+    }()
+
     private lazy var searchController: UISearchController = {
         let controller = UISearchController(searchResultsController: nil)
         controller.obscuresBackgroundDuringPresentation = false
@@ -90,18 +140,22 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         return controller
     }()
 
-    private(set) var searchText = ""
+    private(set) var search = ConversationSearch()
+    private var matchingMessagePreviews: [Conversation.ID: String] = [:]
 
-    func setSearchText(_ text: String) {
-        guard searchText != text else { return }
-        searchText = text
-        searchController.searchBar.text = text
+    func setSearch(_ search: ConversationSearch) {
+        guard self.search != search else { return }
+        self.search = search
+        if searchController.searchBar.text != search.text {
+            searchController.searchBar.text = search.text
+        }
+        searchScopeControl.selectedSegmentIndex = search.scope.rawValue
         filterConversations()
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         guard afterSearchDismissal == nil, !selectingConversations else { return }
-        setSearchText(searchText)
+        setSearch(ConversationSearch(text: searchText, scope: search.scope))
     }
 
     /// Reports whether the search field is focused, so the split can let UIKit present it.
@@ -109,6 +163,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     func willPresentSearchController(_ searchController: UISearchController) {
         onSearchPresentationChange?(true)
+        selectionHost?.navigationItem._bottomPalette = searchScopePalette
+    }
+
+    func willDismissSearchController(_ searchController: UISearchController) {
+        selectionHost?.navigationItem._bottomPalette = nil
     }
 
     func didDismissSearchController(_ searchController: UISearchController) {
@@ -118,7 +177,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         if let action {
             action()
         } else {
-            setSearchText(searchController.searchBar.text ?? "")
+            setSearch(ConversationSearch(text: searchController.searchBar.text ?? "", scope: search.scope))
         }
     }
 
@@ -129,11 +188,22 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     @discardableResult
     private func reloadConversations() -> Bool {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let chats = messageSession.conversations
-        let matches = query.isEmpty ? chats : chats.filter { $0.title.localizedStandardContains(query) }
-        let ids = matches.map(\.id)
-        if !query.isEmpty, matches.isEmpty {
+        let query = search.query
+        var previews: [Conversation.ID: String] = [:]
+        let ids = messageSession.conversations.compactMap { conversation -> Conversation.ID? in
+            guard !query.isEmpty else { return conversation.id }
+            switch search.scope {
+            case .userName:
+                return conversation.title.localizedStandardContains(query) ? conversation.id : nil
+            case .messages:
+                guard let match = messageSession.history(for: conversation).last(where: {
+                    $0.text.localizedStandardContains(query)
+                }) else { return nil }
+                previews[conversation.id] = match.text
+                return conversation.id
+            }
+        }
+        if !query.isEmpty, ids.isEmpty {
             var empty = UIContentUnavailableConfiguration.search()
             empty.text = "No Results"
             empty.secondaryText = "Check the spelling or try a new search."
@@ -141,12 +211,16 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         } else {
             contentUnavailableConfiguration = nil
         }
-        guard dataSource.snapshot().itemIdentifiers != ids else { return false }
+        let currentIDs = dataSource.snapshot().itemIdentifiers
+        let changedPreviews = ids.filter { matchingMessagePreviews[$0] != previews[$0] }
+        matchingMessagePreviews = previews
+        guard currentIDs != ids || !changedPreviews.isEmpty else { return false }
         var snapshot = NSDiffableDataSourceSnapshot<Int, Conversation.ID>()
         snapshot.appendSections([0])
         snapshot.appendItems(ids)
+        snapshot.reconfigureItems(changedPreviews.filter(Set(currentIDs).contains))
         dataSource.apply(snapshot, animatingDifferences: false)
-        return true
+        return currentIDs != ids
     }
 
     func installSelectionControls(in host: UIViewController, usesSeparateSelectBar: Bool = false) {
@@ -167,7 +241,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         if !selectingConversations {
             item.searchBarPlacementAllowsToolbarIntegration = !searchAtTop
             item.searchController = searchController
-            searchController.searchBar.text = searchText
+            searchController.searchBar.text = search.text
         }
         let selectItems = usesSeparateSelectBar ? [selectBarSpace] : [selectItem]
         // Compact Chat puts trash beside Done; split Chat uses the list toolbar.
@@ -187,6 +261,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         if selectingConversations {
             // Remove the controller first. Without toolbar integration, UIKit would move
             // its search button into the navigation bar beside Done.
+            item._bottomPalette = nil
             item.searchController = nil
             item.searchBarPlacementAllowsToolbarIntegration = false
         }
@@ -332,7 +407,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         if searchController.isActive {
             afterSearchDismissal = { [weak self] in
                 guard let self else { return }
-                searchController.searchBar.text = searchText
+                searchController.searchBar.text = search.text
                 onSelectionChange?(selectedConversationID)
             }
             searchController.isActive = false
@@ -366,7 +441,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         guard let self else { return }
         let title = messageSession.conversation(withID: id)?.title ?? ""
         AppInstrumentation.shared.event("list.row.configure", input: ["conversation": title])
-        cell.configure(name: title, preview: messageSession.latestMessage(for: id))
+        cell.configure(name: title, preview: matchingMessagePreviews[id] ?? messageSession.latestMessage(for: id))
     }
 
     private lazy var dataSource = UICollectionViewDiffableDataSource<Int, Conversation.ID>(
@@ -443,6 +518,10 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     @objc private func latestMessageChanged(_ notification: Notification) {
+        if search.scope == .messages, !search.query.isEmpty {
+            reloadConversations()
+            return
+        }
         guard let id = notification.userInfo?["conversationID"] as? Conversation.ID,
               let indexPath = dataSource.indexPath(for: id),
               let cell = collectionView.cellForItem(at: indexPath) as? ConversationTitleCell else { return }

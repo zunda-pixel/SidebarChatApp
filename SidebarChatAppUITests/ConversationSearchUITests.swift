@@ -17,13 +17,15 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
             try await waitForTransition()
         }
         if !search.exists { search = app.textFields.firstMatch }
+        try #require(!app.buttons["Messages"].exists, "Show search scopes only during search")
         try tap(search)
         try #require(search.wait(for: \.isHittable, toEqual: true, timeout: timeout), "Keep the focused search field visible")
         try #require(search.frame.minX >= listBounds.minX - 1 && search.frame.maxX <= listBounds.maxX + 1,
                      "Keep focused search inside the conversation list")
         let keyboard = app.keyboards.firstMatch
         if keyboard.exists {
-            try #require(search.frame.maxY <= keyboard.frame.minY + 1, "Keep focused search above the software keyboard")
+            try #require(search.frame.maxY <= topOfSoftwareKeyboard(keyboard) + 1,
+                         "Keep focused search above the software keyboard")
         }
         search.typeText("zzzznotfound")
         try #require(search.value as? String == "zzzznotfound", "Keep the active search text visible")
@@ -39,6 +41,8 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
         try #require(conversationRow("Alex Morgan").exists)
         try #require(!(conversationRow("Jamie Chen").exists))
         try #require(!(app.staticTexts["No Results"].exists))
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Alex".count))
+        try checkSearchScopes(in: search)
     }
 
     /// Beside an open conversation, UIKit presents focused search as Messages does: centered in
@@ -68,7 +72,8 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
         try #require(abs(focused.midX - window.midX) <= 12, "Center focused search in the window: \(search.frame) \(close.frame) \(window)")
         try #require(focused.maxX > list.maxX + 100, "Let focused search leave the list column")
         try #require(focused.minX >= window.minX && focused.maxX <= window.maxX, "Keep focused search on screen")
-        try #require(search.frame.maxY <= keyboard.frame.minY + 1 && keyboard.frame.minY - search.frame.maxY <= 40,
+        let keyboardTop = topOfSoftwareKeyboard(keyboard)
+        try #require(search.frame.maxY <= keyboardTop + 1 && keyboardTop - search.frame.maxY <= 40,
                      "Place focused search just above the software keyboard")
         Attachment.record(try #require(screenshot().pngData()), named: "focused-search-screen.png")
 
@@ -78,6 +83,7 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
         search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "zzzznotfound".count))
         try #require(conversationRow("Alex Morgan").waitForExistence(timeout: timeout))
         try #require(!(app.staticTexts["No Results"].exists))
+        try checkSearchScopes(in: search)
 
         close.tap()
         try #require(keyboard.waitForNonExistence(timeout: timeout), "Hide the keyboard when search closes")
@@ -85,7 +91,36 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
         try #require(abs(search.frame.minX - resting.minX) <= 1 && abs(search.frame.maxX - resting.maxX) <= 1
                      && abs(search.frame.midY - resting.midY) <= 1,
                      "Return search to the list toolbar")
+        try #require(!app.buttons["Messages"].exists, "Remove search scopes when search closes")
         try #require(app.textViews["Message"].exists, "Keep the conversation open")
     }
 
+    private func topOfSoftwareKeyboard(_ keyboard: XCUIElement) -> CGFloat {
+        // XCTest exposes the prediction row separately from the key grid.
+        let predictions = app.otherElements["Typing Predictions"].firstMatch
+        return predictions.exists ? min(predictions.frame.minY, keyboard.frame.minY) : keyboard.frame.minY
+    }
+
+    private func checkSearchScopes(in search: XCUIElement) throws {
+        let userName = app.buttons["User Name"]
+        let messages = app.buttons["Messages"]
+        try #require(userName.isHittable && messages.isHittable)
+        try #require(userName.isSelected)
+        search.typeText("LEMON CAKE")
+        try #require(app.staticTexts["No Results"].waitForExistence(timeout: timeout))
+
+        messages.tap()
+        let row = conversationRow("Alex Morgan")
+        try #require(row.waitForExistence(timeout: timeout))
+        try #require(row.value as? String == "I had the lemon cake last week.", "Show a matching older message in the preview")
+        try #require(messages.isSelected && search.value as? String == "LEMON CAKE")
+        Attachment.record(try #require(screenshot().pngData()), named: "matching-message-screen.png")
+
+        userName.tap()
+        try #require(app.staticTexts["No Results"].waitForExistence(timeout: timeout))
+        try #require(userName.isSelected && search.value as? String == "LEMON CAKE")
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "LEMON CAKE".count))
+        try #require(row.waitForExistence(timeout: timeout))
+        try #require(row.value as? String == "See you at two!")
+    }
 }

@@ -208,7 +208,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         usesCompactStack = compact
         (navigationBar as? ChatNavigationBar)?.passesThroughBackground = !compact
         if compact {
-            compactList.setSearchText(chat.searchText)
+            compactList.setSearch(chat.search)
             if destinationSize == nil { chat.restoreConversation(nil) }
             if let conversation {
                 configureCompactConversation(conversation)
@@ -220,7 +220,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             }
             updateCompactTabBar(animated: false)
         } else {
-            chat.setSearchText(compactList.searchText)
+            chat.setSearch(compactList.search)
             compactList.clearSelection()
             if destinationSize == nil { compactMessages.showConversation(nil) }
             chat.restoreConversation(conversation, scrollPosition: scrollPosition)

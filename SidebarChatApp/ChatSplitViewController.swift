@@ -78,10 +78,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var transitionControl = ConversationTransitionControl(chat: self)
 
     var messageSession: ChatMessageSession { messages.messageSession }
-    var searchText: String { list.searchText }
+    var search: ConversationSearch { list.search }
 
-    func setSearchText(_ text: String) {
-        list.setSearchText(text)
+    func setSearch(_ search: ConversationSearch) {
+        list.setSearch(search)
     }
 
     override func viewDidLoad() {
