@@ -8,11 +8,33 @@ final class ChatDetailViewController: UIViewController {
         }
     }
     var onShowContact: ((String) -> Void)?
+    private lazy var titleButton = ConversationTitleButton(name: "", primaryAction: UIAction { [weak self] _ in
+        guard let self, let conversationTitle else { return }
+        onShowContact?(conversationTitle)
+    })
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        navigationItem.configureConversationTitleAppearance()
+        // Construct the native glass control while setting up the offscreen pane.
+        _ = titleButton
+    }
 
     override func updateProperties() {
         super.updateProperties()
-        navigationItem.setConversationTitle(conversationTitle) { [weak self] name in
-            self?.onShowContact?(name)
+        if navigationItem.title != conversationTitle {
+            navigationItem.title = conversationTitle
+        }
+        guard let conversationTitle else {
+            if navigationItem.titleView != nil { navigationItem.titleView = nil }
+            return
+        }
+        if titleButton.name != conversationTitle {
+            titleButton.name = conversationTitle
+            titleButton.sizeToFit()
+        }
+        if navigationItem.titleView !== titleButton {
+            navigationItem.titleView = titleButton
         }
     }
 

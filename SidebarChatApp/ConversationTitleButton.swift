@@ -86,6 +86,15 @@ final class ConversationTitleButton: UIButton {
 }
 
 extension UINavigationItem {
+    func configureConversationTitleAppearance() {
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        standardAppearance = appearance
+        scrollEdgeAppearance = appearance
+        compactAppearance = appearance
+        compactScrollEdgeAppearance = appearance
+    }
+
     /// Shows the conversation title as a glass capsule. The plain title stays set for the back
     /// button menu, state restoration and accessibility.
     func setConversationTitle(_ title: String?, showContact: @escaping (String) -> Void) {
@@ -102,12 +111,7 @@ extension UINavigationItem {
             button.sizeToFit()
             return
         }
-        let appearance = UINavigationBarAppearance()
-        appearance.configureWithTransparentBackground()
-        standardAppearance = appearance
-        scrollEdgeAppearance = appearance
-        compactAppearance = appearance
-        compactScrollEdgeAppearance = appearance
+        configureConversationTitleAppearance()
         let button = ConversationTitleButton(
             name: title,
             primaryAction: UIAction { [weak self] _ in

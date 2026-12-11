@@ -20,6 +20,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// on the way to the new width, and each pass can move the row being read.
     private var resizingScrollPosition: ScrollPosition?
     private(set) var conversationID: Conversation.ID?
+    private let keepsComposerInOffscreenPane: Bool
     private var messages: [ChatMessage] = []
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
     private var maximumBubbleWidth: CGFloat = 0
@@ -108,12 +109,15 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private(set) lazy var composer: ChatComposerView = {
         let composer = ChatComposerView()
         composer.onTextChanged = { [weak self] in self?.updateDraft() }
-        composer.onLayout = { [weak self] in
+        composer.onLayout = { [weak self, weak composer] in
             guard let self, isViewLoaded else { return }
+            if keepsComposerInOffscreenPane, conversationID == nil, let composer {
+                updateComposerVisibility(composer)
+            }
             updateMessageInsets()
         }
         composer.onSend = { [weak self] in self?.sendMessage() }
-        composer.isHidden = conversationID == nil
+        updateComposerVisibility(composer)
         return composer
     }()
 
@@ -191,7 +195,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         cell.setTrailingBubbleInset(trailingBubbleInset)
     }
 
-    init() {
+    init(keepsComposerInOffscreenPane: Bool = false) {
+        self.keepsComposerInOffscreenPane = keepsComposerInOffscreenPane
         let layout = ChatMessageLayout()
         layout.minimumLineSpacing = 8
         layout.sectionInset = .init(top: 16, left: Self.horizontalInset, bottom: 16, right: 0)
@@ -432,7 +437,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
         let titleInset = max(0, max(titleBottom, safeFrame.minY) - viewport.minY)
         let composerFrame = host.convert(composer.bounds, from: composer)
-        let composerOverlap = !composer.isHidden && viewport.intersects(composerFrame)
+        let composerOverlap = conversationID != nil && viewport.intersects(composerFrame)
             ? viewport.maxY - composerFrame.minY : 0
         let insets = UIEdgeInsets(
             top: max(0, viewport.maxY - safeFrame.maxY, composerOverlap),
@@ -471,7 +476,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             layout.keepsOldestVisible = false
             layout.resizeStartAttributes.removeAll()
         }
-        composer.isHidden = conversation == nil
+        updateComposerVisibility(composer)
         if conversation == nil { composer.endEditing(false) }
         composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
         messages = conversation.map { messageSession.history(for: $0) } ?? []
@@ -485,6 +490,27 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     var messageCount: Int { messages.count }
+
+    private func updateComposerVisibility(_ composer: ChatComposerView) {
+        let hasConversation = conversationID != nil
+        if keepsComposerInOffscreenPane {
+            // Lay out the glass below the window until a conversation is selected.
+            // Translating the live view preserves the effect's rendering and avoids
+            // UIKit's synchronous visibility update on the selection path.
+            let height = max(composer.window?.bounds.height ?? 0, composer.superview?.bounds.height ?? 0)
+            let transform: CGAffineTransform = hasConversation ? .identity : .init(translationX: 0, y: height)
+            if composer.transform != transform {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                composer.transform = transform
+                CATransaction.commit()
+            }
+            composer.isUserInteractionEnabled = hasConversation
+            composer.accessibilityElementsHidden = !hasConversation
+        } else {
+            composer.isHidden = !hasConversation
+        }
+    }
 
     /// Scrolls so the message at `index`, counted from the oldest, sits just above the composer.
     func scrollForTesting(toMessageAt index: Int) {

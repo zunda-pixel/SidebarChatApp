@@ -74,7 +74,9 @@ struct ChatColumnLayout {
     }
 
     var minimumPrimaryWidth: CGFloat {
-        showsDetailColumn ? min(Self.minimumListWidth, listWidth) : preferredPrimaryWidth
+        // The preferred width fills the unselected window. Keep the smaller limit
+        // in place so UIKit does not lay out the split twice when a conversation opens.
+        min(Self.minimumListWidth, preferredPrimaryWidth)
     }
 
     /// The list's trailing constraint inside its column.

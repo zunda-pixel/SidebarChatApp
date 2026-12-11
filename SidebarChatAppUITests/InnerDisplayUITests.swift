@@ -33,7 +33,27 @@ final class InnerDisplayUITests: SnapshotUITestSupport {
         defer { app.terminate() }
         let window = app.windows.firstMatch.frame
         try #require(isLandscape && min(window.width, window.height) >= 600, "Open the inner display in landscape")
-        try await openConversation("Alex Morgan")
+        try tap(chatTab)
+        let hideSidebar = app.buttons["Hide Sidebar"]
+        if hideSidebar.exists {
+            try tap(hideSidebar)
+            try await waitForTransition()
+        }
+        let alex = conversationRow("Alex Morgan")
+        try #require(alex.waitForExistence(timeout: timeout))
+        #expect(alex.frame.width > window.width * 0.9, "Fill the list column before opening the conversation")
+        #expect(!app.textViews["Message"].exists, "Hide the offscreen composer from accessibility")
+        // The detail extends behind the vertical toolbar. Sample both the top
+        // rim and the placeholder where they would otherwise enter the window.
+        let toolbarX = window.maxX - 35
+        let toolbarBackground = color(at: CGPoint(x: toolbarX, y: window.maxY - 110))
+        for offset in [69.0, 49.0] {
+            let sample = color(at: CGPoint(x: toolbarX, y: window.maxY - offset))
+            #expect(sample.isClose(to: toolbarBackground, tolerance: 4), "Keep the unselected composer offscreen")
+        }
+        try tap(alex)
+        try #require(app.textViews["Message"].waitForExistence(timeout: timeout))
+        try await waitForTransition()
         let list = app.collectionViews.containing(.staticText, identifier: "Jamie Chen").firstMatch
         try #require(abs((list.frame.maxY) - (window.maxY)) <= (1), "Extend the list behind the home indicator")
         let composer = app.textViews["Message"]

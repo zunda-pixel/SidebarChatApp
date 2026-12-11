@@ -26,7 +26,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var appliedListResize = false
     lazy var list = ChatListViewController(messageSession: messageSession)
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
-    let messages = ChatMessagesViewController()
+    let messages = ChatMessagesViewController(keepsComposerInOffscreenPane: true)
     let detail = ChatDetailViewController()
     var detailNavigation: ChatDetailNavigationController?
     lazy var titleAligner = DetailTitleAligner(
