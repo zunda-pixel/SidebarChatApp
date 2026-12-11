@@ -46,7 +46,7 @@ extension ChatSplitViewController {
             guard let self, sidebarTransition == transition else { return }
             if sidebar.isHidden {
                 showPendingConversation()
-            } else if sidebar.preferredLayout == .tile {
+            } else if sidebar.preferredLayout == .tile, !hasSelectionSummary || conversationIsSelected {
                 clearConversation()
                 if detailConversationID != nil {
                     startTitleAlignment(outgoing: true)

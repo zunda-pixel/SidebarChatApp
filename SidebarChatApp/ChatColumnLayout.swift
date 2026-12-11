@@ -15,8 +15,10 @@ struct ChatColumnLayout {
     var boundsWidth: CGFloat
     /// Whether the detail column is on screen: a conversation or the multiple selection summary.
     var showsDetailColumn: Bool
-    /// Whether the detail still holds a conversation, including while it leaves the screen.
-    var hasDetailConversation: Bool
+    /// Whether the detail has content moving to or from the edge behind the toolbar.
+    var keepsDetailOffscreen: Bool
+    /// A tiled sidebar and the selection summary share the window with the list.
+    var fitsSummaryBesideSidebar: Bool
     /// How far the split extends past the trailing edge for a sliding contact inspector.
     var contactInspectorOffset: CGFloat
     /// The list column's share of the window beside a conversation, which dragging the divider changes.
@@ -35,7 +37,11 @@ struct ChatColumnLayout {
 
     /// The list column's width beside a conversation. On the folded Duo, the list ends at the hinge.
     var listWidth: CGFloat {
-        hingePosition ?? min(max(fullWidth * listFraction, Self.minimumListWidth), maximumListWidth)
+        let preferredWidth = min(max(fullWidth * listFraction, Self.minimumListWidth), maximumListWidth)
+        if fitsSummaryBesideSidebar {
+            return min(preferredWidth, max(Self.minimumListWidth, (boundsWidth - toolbarInset) / 2))
+        }
+        return hingePosition ?? preferredWidth
     }
 
     var splitDetailWidth: CGFloat { max(0, fullWidth - listWidth - toolbarInset) }
@@ -47,6 +53,7 @@ struct ChatColumnLayout {
     /// only has to keep the width that the widest list leaves.
     var minimumSecondaryWidth: CGFloat {
         if allowsListResize { return max(0, fullWidth - maximumListWidth - toolbarInset) }
+        if fitsSummaryBesideSidebar { return 0 }
         return hingePosition == nil || !showsDetailColumn ? splitDetailWidth : 0
     }
 
@@ -56,7 +63,7 @@ struct ChatColumnLayout {
 
     /// While the full-width list hides a leaving conversation, the list reaches past the vertical
     /// toolbar by this much so the detail exits behind it.
-    var outgoingInset: CGFloat { !showsDetailColumn && hasDetailConversation ? toolbarInset : 0 }
+    var outgoingInset: CGFloat { !showsDetailColumn && keepsDetailOffscreen ? toolbarInset : 0 }
 
     var splitTrailing: CGFloat { showsDetailColumn ? contactInspectorOffset : splitDetailWidth + outgoingInset }
 

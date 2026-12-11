@@ -28,20 +28,62 @@ def first_avatar_x(frame):
     return columns[0] if len(columns) > 8 else None
 
 
+def divider_x(frame):
+    # Sample down the full-height line, outside the top and bottom controls.
+    rows = range(108, 440, 19)
+    for x in range(WIDTH - 3, WIDTH // 3, -1):
+        hits = 0
+        for y in rows:
+            pixel = (y * WIDTH + x) * 3
+            value = frame[pixel]
+            hits += frame[pixel - 6] - value >= 5 and frame[pixel + 6] - value >= 5
+        if hits >= len(rows) * 0.75:
+            return x
+    return None
+
+
+def done_x(frame):
+    y = round(48 * HEIGHT / 669)
+    blue = [x for x in range(150, WIDTH - 60)
+            if frame[(y * WIDTH + x) * 3 + 2] - frame[(y * WIDTH + x) * 3] >= 20]
+    return (blue[0] + blue[-1]) / 2 if len(blue) > 12 else None
+
+
+def verify_controls(controls, first_settled, last_settled):
+    entering = controls[:first_settled]
+    leaving = controls[last_settled:]
+    for phase, samples in (("Select", entering), ("Done", leaving)):
+        require(any(edge is not None and edge >= WIDTH - 12 for edge, _ in samples),
+                f"The divider must travel all the way to the window edge during {phase}")
+    done_positions = {x for edge, x in entering if x is not None and edge is not None}
+    require(len(done_positions) >= 4 and max(done_positions) - min(done_positions) >= 200,
+            "Done must move with the list as it enters selection mode")
+    for index, (edge, button) in enumerate(leaving, last_settled):
+        require(edge is None or button is None or edge - button <= 100,
+                f"A detached Done capsule remains at {index / 60:.2f} s (x={button}, divider x={edge})")
+
+
 def require_slide(positions, settled_x, action):
     offsets = {x - settled_x for x in positions if x is not None and x > settled_x + 8}
     require(len(offsets) >= 4 and max(offsets) >= 70,
             f"The selection summary must travel horizontally during {action}: observed offsets {sorted(offsets)}")
 
 
-def verify(video, opening, closing):
-    observations = [(summary_x(frame), first_avatar_x(frame)) for frame in frames(video, fps=60)]
+def verify(video, opening, closing, controls):
+    observations = []
+    control_positions = []
+    for frame in frames(video, fps=60):
+        observations.append((summary_x(frame), first_avatar_x(frame)))
+        if controls:
+            control_positions.append((divider_x(frame), done_x(frame)))
     counts = Counter(x for x, _ in observations if x is not None)
     require(counts, "Record the settled selection summary")
     settled_x, _ = counts.most_common(1)[0]
     settled = [i for i, (x, _) in enumerate(observations) if x is not None and abs(x - settled_x) <= 3]
     require(len(settled) >= 8, "Keep the settled summary on screen between taps")
 
+    if controls:
+        verify_controls(control_positions, settled[0], settled[-1])
     if opening:
         require_slide([x for x, _ in observations[:settled[0]]], settled_x, "Select")
     if closing:
@@ -61,5 +103,7 @@ if __name__ == "__main__":
     phase = parser.add_mutually_exclusive_group()
     phase.add_argument("--opening-only", action="store_true")
     phase.add_argument("--closing-only", action="store_true")
+    parser.add_argument("--controls", action="store_true",
+                        help="Also verify the divider and Done in a light Slow Animations recording with the sidebar closed")
     args = parser.parse_args()
-    verify(args.video, not args.closing_only, not args.opening_only)
+    verify(args.video, not args.closing_only, not args.opening_only, args.controls)

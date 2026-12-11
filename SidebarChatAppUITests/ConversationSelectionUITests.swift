@@ -58,6 +58,38 @@ final class ConversationSelectionUITests: SnapshotUITestSupport {
     }
 
     @Test
+    func testLandscapeOpeningSidebarKeepsTheSelectionListVisible() async throws {
+        defer { app.terminate() }
+        try #require(isLandscape, "Selection detail uses split Chat")
+        try tap(chatTab)
+        try await waitForTransition()
+        let hideSidebar = app.buttons["Hide Sidebar"]
+        if hideSidebar.isHittable {
+            try tap(hideSidebar)
+            try await waitForTransition()
+        }
+        try tap(app.buttons["Select"])
+        let jamie = conversationRow("Jamie Chen")
+        try tap(jamie)
+        let summary = app.staticTexts["1 Conversation Selected"]
+        try #require(summary.exists)
+        try tap(app.buttons["Toggle sidebar"])
+        try await waitForTransition()
+        let sidebar = app.cells["Home"]
+        let done = app.buttons["Done"]
+        let trash = app.buttons["Delete Selected Conversations"]
+        try #require(sidebar.isHittable && jamie.isHittable && done.isHittable && trash.isHittable && summary.exists)
+        #expect(jamie.frame.minX >= sidebar.frame.maxX)
+        #expect(done.frame.minX >= jamie.frame.minX && done.frame.maxX <= jamie.frame.maxX)
+        #expect(summary.frame.minX >= jamie.frame.maxX)
+        try tap(jamie)
+        try #require(app.staticTexts["0 Conversations Selected"].exists)
+        try tap(done)
+        try #require(app.buttons["Select"].waitForExistence(timeout: timeout))
+        #expect(sidebar.isHittable && jamie.isHittable)
+    }
+
+    @Test
     func testLandscapeDeletingTheOpenConversationClosesTheSummaryAndDetail() async throws {
         defer { app.terminate() }
         try #require(isLandscape, "Selection detail uses split Chat")

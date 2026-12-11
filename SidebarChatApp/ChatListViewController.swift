@@ -65,12 +65,13 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         item.hidesSharedBackground = true
         return item
     }()
-    private lazy var selectItem = UIBarButtonItem(
-        title: "Select",
-        primaryAction: UIAction { [weak self] _ in
+    private lazy var selectItem = {
+        let item = UIBarButtonItem(title: "Select", primaryAction: UIAction { [weak self] _ in
             self?.setSelectingConversations(true)
-        }
-    )
+        })
+        item.identifier = "chat.selectionAction"
+        return item
+    }()
     private lazy var doneItem: UIBarButtonItem = {
         let item = UIBarButtonItem(
             systemItem: .done,
@@ -79,6 +80,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             }
         )
         item.isSpringLoaded = true
+        item.identifier = "chat.selectionAction"
         return item
     }()
     private lazy var trashItem: UIBarButtonItem = {
@@ -245,7 +247,26 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         updateNavigationItems(animated: false)
     }
 
-    private func updateNavigationItems(animated: Bool) {
+    private func updateNavigationItems(animated: Bool, updatesToolbar: Bool = true) {
+        guard let host = selectionHost else { return }
+        let item = host.navigationItem
+        if updatesToolbar { updateSelectionToolbar(animated: animated) }
+        if usesSeparateSelectBar {
+            item.setRightBarButtonItems([selectBarSpace], animated: false)
+            selectBar.topItem?.setRightBarButton(selectingConversations ? doneItem : selectItem, animated: animated)
+        } else {
+            let doneItems = searchAtTop ? [trashItem, doneItem] : [doneItem]
+            item.setRightBarButtonItems(selectingConversations ? doneItems : [selectItem], animated: animated)
+        }
+    }
+
+    func suspendSelectionToolbar() {
+        guard let host = selectionHost else { return }
+        host.setToolbarItems([], animated: false)
+        removeSearch(from: host.navigationItem)
+    }
+
+    func updateSelectionToolbar(animated: Bool) {
         guard let host = selectionHost else { return }
         let item = host.navigationItem
         let toolbarTransitionIdentifier = "chat.bottomControl"
@@ -256,13 +277,6 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             item.searchController = searchController
             searchController.searchBar.text = search.text
         }
-        let selectItems = usesSeparateSelectBar ? [selectBarSpace] : [selectItem]
-        // Compact Chat puts trash beside Done; split Chat uses the list toolbar.
-        let doneItems = searchAtTop ? [trashItem, doneItem] : [doneItem]
-        item.setRightBarButtonItems(selectingConversations ? doneItems : selectItems, animated: animated)
-        if usesSeparateSelectBar {
-            selectBar.isHidden = selectingConversations
-        }
         var toolbarItems: [UIBarButtonItem] = []
         if !searchAtTop {
             toolbarItems = selectingConversations
@@ -271,14 +285,15 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
         // Keep the outgoing search view attached until UIKit matches the toolbar items.
         host.setToolbarItems(toolbarItems, animated: animated)
-        if selectingConversations {
-            // Remove the controller first. Without toolbar integration, UIKit would move
-            // its search button into the navigation bar beside Done.
-            item._bottomPalette = nil
-            item.searchController = nil
-            item.searchBarPlacementAllowsToolbarIntegration = false
-        }
+        if selectingConversations { removeSearch(from: item) }
         host.navigationController?.setToolbarHidden(toolbarItems.isEmpty, animated: animated)
+    }
+
+    private func removeSearch(from item: UINavigationItem) {
+        // Removing the controller before changing integration keeps search out of the header.
+        item._bottomPalette = nil
+        item.searchController = nil
+        item.searchBarPlacementAllowsToolbarIntegration = false
     }
 
     private func setSelectingConversations(_ selecting: Bool) {
@@ -290,10 +305,10 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             }
         }
         if selecting { searchController.isActive = false }
-        updateNavigationItems(animated: true)
         updateTrashItem()
         collectionView.layoutIfNeeded()
-        UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+        let update = { (updatesToolbar: Bool) in
+            self.updateNavigationItems(animated: !UIAccessibility.isReduceMotionEnabled, updatesToolbar: updatesToolbar)
             self.collectionView.isEditing = selecting
             for row in self.collectionView.indexPathsForVisibleItems {
                 if let cell = self.collectionView.cellForItem(at: row) as? ConversationTitleCell {
@@ -304,14 +319,19 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             self.collectionView.collectionViewLayout.invalidateLayout()
             self.collectionView.layoutIfNeeded()
         }
+        if let onSelectionModeChange {
+            onSelectionModeChange(selecting ? checkedConversationIDs.count : nil, update)
+        } else {
+            UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                update(true)
+            }
+        }
         view.setNeedsLayout()
     }
 
     private func updateTrashItem() {
-        let count = checkedConversationIDs.count
         setNeedsUpdateProperties()
         updatePropertiesIfNeeded()
-        onMultipleSelectionChange?(selectingConversations ? count : nil)
     }
 
     override func updateProperties() {
@@ -390,7 +410,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     var onSelectionChange: ((Conversation.ID?) -> Void)?
-    var onMultipleSelectionChange: ((Int?) -> Void)?
+    var onSelectionModeChange: ((Int?, @escaping (Bool) -> Void) -> Void)?
+    var onMultipleSelectionChange: ((Int) -> Void)?
     var onScrollBeginDragging: (() -> Void)?
     var onScroll: (() -> Void)?
 
@@ -627,6 +648,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             }
         }
         updateTrashItem()
+        onMultipleSelectionChange?(checkedConversationIDs.count)
     }
 
     override func collectionView(

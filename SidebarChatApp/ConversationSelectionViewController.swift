@@ -2,7 +2,7 @@ import UIKit
 
 final class ConversationSelectionViewController: UIViewController {
     private let label = UILabel()
-    private var count = 0
+    private(set) var count = 0
 
     override func viewDidLoad() {
         super.viewDidLoad()
