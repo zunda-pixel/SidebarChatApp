@@ -180,6 +180,19 @@ def verify_chat_separator_screenshot(path, row, trailing_inset, leading_inset=10
             f"Expected separator endpoints near ({expected_start}, {expected_end}), got ({line[0]}, {line[-1]})")
 
 
+def verify_no_top_chat_separator(path, row):
+    width, pixels = screenshot_pixels(path)
+    # Sample inside the split list's text inset and the tightest trailing inset.
+    left = round(row["x"]) + 104
+    right = min(width, round(row["x"] + row["width"]) - 38)
+    require(right > left, "Expected a visible first conversation row")
+    top = round(row["y"])
+    for y in range(top - 3, top + 3):
+        dark = sum(min(pixels[(y - 2) * width + x], pixels[(y + 2) * width + x])
+                   - pixels[y * width + x] >= 5 for x in range(left, right))
+        require(dark < (right - left) * 0.8, f"Unexpected separator above the first conversation in {path.name}")
+
+
 def verify_full_width_row_margins(path, row, screen, *, editing=False, trailing_inset=20):
     width, height = round(screen["width"]), round(screen["height"])
     pixels = subprocess.check_output([
@@ -1113,26 +1126,32 @@ class Journey:
             self.wait(f"margins-restored-{tag}", lambda entries: self.element(entries, "Select", "Button"))
 
     def verify_chat_separators(self):
+        def first_two_rows(entries):
+            return (self.element(entries, CHAT, "StaticText"),
+                    self.element(entries, conversation_name(2), "StaticText"))
+
         def tiled_row(entries):
             self.element(entries, "Hide Sidebar", "Button")
-            return self.element(entries, conversation_name(2), "StaticText")
+            return first_two_rows(entries)
 
-        row = self.wait("tiled-separator-row", tiled_row)
+        first, row = self.wait("tiled-separator-row", tiled_row)
         screenshot = self.output / "tiled-chat-separators.png"
         self.run("screenshot", "--output", str(screenshot))
+        verify_no_top_chat_separator(screenshot, first)
         verify_chat_separator_screenshot(screenshot, row, trailing_inset=0)
 
         self.tap(self.wait("hide-sidebar-for-separator-test", lambda e: self.element(e, "Hide Sidebar", "Button")))
 
         def list_only_row(entries):
             self.element(entries, "Toggle sidebar", "Button")
-            row = self.element(entries, conversation_name(2), "StaticText")
+            first, row = first_two_rows(entries)
             require(abs(row["x"]) <= 1, "The conversation list must occupy the space left by the sidebar")
-            return row
+            return first, row
 
-        row = self.wait("list-only-separator-row", list_only_row)
+        first, row = self.wait("list-only-separator-row", list_only_row)
         screenshot = self.output / "list-only-chat-separators.png"
         self.run("screenshot", "--output", str(screenshot))
+        verify_no_top_chat_separator(screenshot, first)
         verify_chat_separator_screenshot(screenshot, row, trailing_inset=0)
 
         first = self.wait("first-row-before-separator-test", lambda e: self.element(e, CHAT, "StaticText"))
@@ -1149,7 +1168,7 @@ class Journey:
 
         self.tap(self.wait("select-for-separator-test", lambda entries: self.element(entries, "Select", "Button")))
         done = self.wait("done-for-separator-test", lambda entries: self.element(entries, "Done", "Button"))
-        row = self.wait("editing-separator-row", split_row)
+        row = self.wait("editing-separator-row", lambda entries: self.element(entries, conversation_name(2), "StaticText"))
         screenshot = self.output / "editing-chat-separators.png"
         self.run("screenshot", "--output", str(screenshot))
         verify_chat_separator_screenshot(screenshot, row, trailing_inset=36, leading_inset=134)

@@ -487,14 +487,17 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             actions.performsFirstActionWithFullSwipe = false
             return actions
         }
-        if searchAtTop {
-            configuration.itemSeparatorHandler = { [weak self] _, separator in
-                var separator = separator
-                let trailing = self?.fullWidthTrailingInset ?? 20
+        configuration.itemSeparatorHandler = { [weak self] indexPath, separator in
+            var separator = separator
+            if indexPath.item == 0 {
+                separator.topSeparatorVisibility = .hidden
+            }
+            if let self, searchAtTop {
+                let trailing = fullWidthTrailingInset
                 separator.topSeparatorInsets.trailing = trailing
                 separator.bottomSeparatorInsets.trailing = trailing
-                return separator
             }
+            return separator
         }
         collectionView.setCollectionViewLayout(
             UICollectionViewCompositionalLayout.list(using: configuration), animated: false

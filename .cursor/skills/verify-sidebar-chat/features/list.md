@@ -60,7 +60,7 @@ With bottom tabs, show the unselected Chat list in portrait. Start `sim-use reco
 
 ### Row separators in portrait
 
-On the open iPhone Duo in portrait, capture Home and the unselected Chat list at the top with `sim-use screenshot`. Both lists should have a line above the first row and a line after each visible row, with the same thickness and horizontal insets. Run the portrait tab bar journey to assert that both lists use the same available width.
+On the open iPhone Duo in portrait, capture Home and the unselected Chat list at the top with `sim-use screenshot`. Home should have a line above its first row. The Chat list should start without a line above its first conversation, and should keep the lines between rows. Pull down, focus Search, and enter `ar` in User Name scope. Jordan Park should be the first visible result with no line above it, and the separator below that row should remain visible. Run the portrait tab bar journey to assert that both lists use the same available width.
 
 ### Select button during tiled sidebar opening
 
