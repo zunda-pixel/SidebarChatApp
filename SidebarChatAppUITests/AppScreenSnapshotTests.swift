@@ -81,6 +81,7 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
     func testLandscapeHome() async throws {
         defer { app.terminate() }
         try requireLandscape()
+        try await showHomeSidebar()
         try await assertScreen(named: "home")
     }
 
@@ -88,6 +89,7 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
     func testLandscapeHomeDetail() async throws {
         defer { app.terminate() }
         try requireLandscape()
+        try await showHomeSidebar()
         try tap(app.staticTexts["Item 3"])
         try #require(app.navigationBars["Item 3"].waitForExistence(timeout: timeout), "Push Item 3")
         try await assertScreen(named: "home-detail")
@@ -235,6 +237,16 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         }
         try tap(button)
         try #require(app.navigationBars["Meeting Place"].waitForExistence(timeout: timeout), "Open Meeting Place")
+    }
+
+    private func showHomeSidebar() async throws {
+        // UIKit remembers whether the sidebar was visible before the last launch.
+        let hide = app.buttons["Hide Sidebar"]
+        if !hide.exists {
+            try tap(app.buttons["Toggle sidebar"])
+            try #require(hide.waitForExistence(timeout: timeout))
+            try await waitForTransition()
+        }
     }
 
     /// Opens the contact from the conversation title capsule.
