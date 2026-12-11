@@ -12,8 +12,16 @@ final class ChatMessageCell: UICollectionViewCell {
     private let messageLabel = UILabel()
     private let actionButton = UIButton(type: .custom)
     private var timestamp: Date?
+    private lazy var timestampViewport: UIView = {
+        let viewport = UIView()
+        viewport.clipsToBounds = true
+        viewport.isUserInteractionEnabled = false
+        contentView.insertSubview(viewport, belowSubview: bubbleEdge)
+        return viewport
+    }()
     private var timestampLabel: UILabel?
     private var timestampReveal: CGFloat = 0
+    private var timestampTravel: CGFloat = 0
     private var action: (() -> Void)?
     private lazy var actionHeight = bubble.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
     private lazy var animatedLabel: UILabel = {
@@ -135,6 +143,7 @@ final class ChatMessageCell: UICollectionViewCell {
         timestampReveal = progress
         if progress == 0 {
             timestampLabel?.alpha = 0
+            timestampLabel?.transform = CGAffineTransform(translationX: timestampTravel, y: 0)
             timestampLabel?.isAccessibilityElement = false
             bubble.transform = .identity
             bubbleEdge.transform = .identity
@@ -158,7 +167,7 @@ final class ChatMessageCell: UICollectionViewCell {
         label.textColor = .secondaryLabel
         label.isUserInteractionEnabled = false
         label.accessibilityIdentifier = "message-timestamp"
-        contentView.insertSubview(label, belowSubview: bubbleEdge)
+        timestampViewport.addSubview(label)
         timestampLabel = label
         return label
     }
@@ -184,10 +193,17 @@ final class ChatMessageCell: UICollectionViewCell {
         let width = min(label.intrinsicContentSize.width,
                         max(0, available + (outgoing ? bubbleInset : incomingAllowance)))
         let height = min(row.height, label.intrinsicContentSize.height)
-        label.frame = CGRect(x: isLeftToRight ? row.maxX - trailing - width : row.minX + trailing,
-                             y: row.midY - height / 2, width: width, height: height)
-        let distance = outgoing ? width + gap + trailing - bubbleInset : max(0, width - available)
-        let offset = distance * timestampReveal * (isLeftToRight ? -1 : 1)
+        timestampViewport.frame = row
+        label.bounds.size = CGSize(width: width, height: height)
+        label.center = CGPoint(x: isLeftToRight ? row.width - trailing - width / 2 : trailing + width / 2,
+                               y: row.height / 2)
+        let distance = width + gap + trailing - bubbleInset
+        let trailingDirection: CGFloat = isLeftToRight ? 1 : -1
+        timestampTravel = distance * trailingDirection
+        label.transform = CGAffineTransform(translationX: timestampTravel * (1 - timestampReveal), y: 0)
+
+        let bubbleTravel = outgoing ? distance : max(0, width - available)
+        let offset = -trailingDirection * bubbleTravel * timestampReveal
         let transform = CGAffineTransform(translationX: offset, y: 0)
         bubble.transform = transform
         bubbleEdge.transform = transform
