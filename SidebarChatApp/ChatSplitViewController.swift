@@ -446,7 +446,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             boundsWidth: view.bounds.width,
             showsDetailColumn: showsDetailColumn,
             keepsDetailOffscreen: detailConversationID != nil || selectionSummaryTransition != nil,
-            fitsSummaryBesideSidebar: selectionSummary != nil && splitSidebar?.preferredLayout == .tile
+            // The summary has no fixed message layout. Keeping its old secondary minimum
+            // can briefly collapse the primary column as UIKit replaces the conversation.
+            hasSelectionSummary: hasSelectionSummary,
+            fitsSummaryBesideSidebar: hasSelectionSummary && splitSidebar?.preferredLayout == .tile
                 && splitSidebar?.isHidden == false,
             contactInspectorOffset: contactInspectorOffset,
             listFraction: listFraction,

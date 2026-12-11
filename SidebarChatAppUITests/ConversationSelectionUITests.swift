@@ -6,6 +6,27 @@ import XCUIAutomation
 @MainActor
 final class ConversationSelectionUITests: SnapshotUITestSupport {
     @Test
+    func testLandscapeSelectionWorksAtMinimumListWidth() async throws {
+        defer { app.terminate() }
+        try #require(isLandscape, "Selection detail uses split Chat")
+        app.terminate()
+        app.launchArguments = UITestAppConfiguration.launchArguments(listFraction: 0.29)
+        app.launch()
+
+        try await openConversation("Taylor Reed")
+        let alex = conversationRow("Alex Morgan")
+        try #require(abs(alex.frame.width - 280) <= 1, "Use the minimum list width")
+        try tap(app.buttons["Select"])
+        let done = app.buttons["Done"]
+        try #require(done.waitForExistence(timeout: timeout))
+        try tap(conversationRow("Jamie Chen"))
+        try #require(app.staticTexts["1 Conversation Selected"].exists)
+        try tap(done)
+        try #require(app.textViews["Message"].waitForExistence(timeout: timeout))
+        #expect(abs(alex.frame.width - 280) <= 1, "Keep the chosen list width after Done")
+    }
+
+    @Test
     func testLandscapeSelectionCountReplacesAndRestoresTheConversation() async throws {
         defer { app.terminate() }
         try #require(isLandscape, "Selection detail uses split Chat")

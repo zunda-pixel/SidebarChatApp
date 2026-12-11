@@ -17,6 +17,8 @@ struct ChatColumnLayout {
     var showsDetailColumn: Bool
     /// Whether the detail has content moving to or from the edge behind the toolbar.
     var keepsDetailOffscreen: Bool
+    /// The selection count adapts to the width UIKit gives the secondary column.
+    var hasSelectionSummary: Bool
     /// A tiled sidebar and the selection summary share the window with the list.
     var fitsSummaryBesideSidebar: Bool
     /// How far the split extends past the trailing edge for a sliding contact inspector.
@@ -53,7 +55,7 @@ struct ChatColumnLayout {
     /// only has to keep the width that the widest list leaves.
     var minimumSecondaryWidth: CGFloat {
         if allowsListResize { return max(0, fullWidth - maximumListWidth - toolbarInset) }
-        if fitsSummaryBesideSidebar { return 0 }
+        if hasSelectionSummary { return 0 }
         return hingePosition == nil || !showsDetailColumn ? splitDetailWidth : 0
     }
 

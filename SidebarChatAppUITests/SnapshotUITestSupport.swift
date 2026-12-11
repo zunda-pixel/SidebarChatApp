@@ -11,13 +11,11 @@ import XCUIAutomation
 /// device, each screenshot is attached to the test result instead.
 @MainActor
 class SnapshotUITestSupport {
-    let app = XCUIApplication()
+    let app = UITestAppConfiguration.application()
     let timeout: TimeInterval = 10
 
     init() throws {
         try #require(UITestDeviceContext.ownsDevice, "Acquire the UI test device before launching the app")
-        // Line breaks depend on the preferred language, so pin it for every simulator.
-        app.launchArguments += ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch()
     }
 

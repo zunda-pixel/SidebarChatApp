@@ -11,6 +11,8 @@ class MessageMenuSourceRulesTests(unittest.TestCase):
             root = Path(folder)
             app = root / 'SidebarChatApp'
             app.mkdir()
+            for name in ('HomeViewController.swift', 'ChatListViewController.swift', 'ContactDetailViewController.swift'):
+                (app / name).write_text('scrollView.topEdgeEffect.style = .soft\n')
             (app / filename).write_text(source)
             source_rules(root)
 

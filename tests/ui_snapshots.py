@@ -8,7 +8,7 @@ so screenshots do not depend on the clock or battery, runs the tests and restore
 Pass several simulators to run in parallel. The app is built once. Each test class in each
 combination is one job, and every simulator takes the next job when it is free. Tests named
 testPortrait… or testLandscape… are left out of the other orientation instead of launching the app
-to skip.
+to skip. Animation timing captures run on one simulator after the other jobs finish.
 
     python3 tests/ui_snapshots.py --device "$DUO_1" "$DUO_2" "$DUO_3"
     python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE"
@@ -94,6 +94,12 @@ def make_jobs(orientations, appearances, only):
 
 def is_animation_capture(suite):
     return suite.split("/", 1)[0] == ANIMATION_SUITE and suite != f"{ANIMATION_SUITE}/{HINGE_TEST}"
+
+
+def job_stages(planned, devices):
+    ordinary = [job for job in planned if not is_animation_capture(job[2])]
+    captures = [job for job in planned if is_animation_capture(job[2])]
+    return [(ordinary, devices), (captures, devices[:1])]
 
 
 def test_run_for_suite(source, suite, output):
@@ -218,10 +224,7 @@ def main():
     orientations = list(ORIENTATIONS) if args.orientation == "both" else [args.orientation]
     appearances = ["light", "dark"] if args.appearance == "both" else [args.appearance]
     args.output.mkdir(parents=True, exist_ok=True)
-    jobs = queue.Queue()
     planned = make_jobs(orientations, appearances, args.only)
-    for job in planned:
-        jobs.put(job)
     started = time.monotonic()
     results = {}
     original = {}
@@ -243,20 +246,29 @@ def main():
         capture_xctestrun = (test_run_for_suite(xctestrun, ANIMATION_SUITE, args.output)
                             if any(is_animation_capture(job[2]) for job in planned) else xctestrun)
         lock = threading.Lock()
-        workers = [threading.Thread(target=work, args=(device, jobs, xctestrun, args.output, results, lock, capture_xctestrun))
-                   for device in args.device]
-        for worker in workers:
-            worker.start()
-        for worker in workers:
-            worker.join()
+        for stage, devices in job_stages(planned, args.device):
+            if not stage:
+                continue
+            jobs = queue.Queue()
+            for job in stage:
+                jobs.put(job)
+            workers = [threading.Thread(
+                target=work, args=(device, jobs, xctestrun, args.output, results, lock, capture_xctestrun)
+            ) for device in devices]
+            for worker in workers:
+                worker.start()
+            for worker in workers:
+                worker.join()
     finally:
         for device in args.device:
             run("xcrun", "simctl", "status_bar", device, "clear", check=False)
             if device in original:
                 run("xcrun", "simctl", "ui", device, "appearance", original[device], check=False)
             run("sim-use", "ios", "rotate", "landscape-left", "--device", device, check=False)
-    print(f"{sum(results.values())} of {len(results)} jobs passed in {time.monotonic() - started:.0f} s", flush=True)
-    sys.exit(0 if results and all(results.values()) else 1)
+    print(f"{sum(results.values())} of {len(planned)} jobs passed in {time.monotonic() - started:.0f} s", flush=True)
+    if len(results) != len(planned):
+        print(f"{len(planned) - len(results)} jobs did not finish.", flush=True)
+    sys.exit(0 if planned and sum(results.values()) == len(planned) else 1)
 
 
 if __name__ == "__main__":

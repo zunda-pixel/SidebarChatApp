@@ -13,12 +13,6 @@ struct AnimationIntegrationTests {
     private let timeout: TimeInterval = 20
     static let measurementLoggingMode = "disable"
 
-    private func application() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
-        return app
-    }
-
     @Test(arguments: ["open-conversation", "contact-title", "contact-title-expanded", "reselect-during-close"])
     func testLandscapeRecordedAnimations(_ scenario: String) async throws {
         try await checkRecordedAnimation(scenario)
@@ -47,7 +41,7 @@ struct AnimationIntegrationTests {
     private enum CaptureFailure: Error { case failed(String) }
 
     func captureRecordedAnimation(_ scenario: String, cadence: Bool = false, defect: String? = nil) async throws -> (AnimationTrace, CheckSuite) {
-        let app = application()
+        let app = UITestAppConfiguration.application()
         // XCTest's mirrored UIKit accessibility logs synchronously block animation callbacks.
         // Measure the in-process trace without that logging cost; keep every suite check active.
         app.launchEnvironment["OS_ACTIVITY_MODE"] = Self.measurementLoggingMode
@@ -181,7 +175,7 @@ struct AnimationIntegrationTests {
     func testLandscapeHingePreservesConversation(_ angle: HingeAngle) async throws {
         let hinge = try #require(XCUIDevice.shared.hinge, "Use an iPhone Duo")
         let original = hinge.angle
-        let app = application()
+        let app = UITestAppConfiguration.application()
         app.launch()
         defer { app.terminate() }
         let window = app.windows.firstMatch.frame

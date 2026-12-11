@@ -89,9 +89,9 @@ python3 tests/ui_snapshots.py --device "$SIM_USE_DEVICE" --only AppScreenSnapsho
 ```
 
 Pass several iPhone Duo simulators to share the work. The app is built once, each test class in
-each combination is one job, and every simulator takes the next job when it is free. Simulators
-that were shut down are booted and stay booted. A full run takes about 7 minutes on three
-simulators and about 20 minutes on one.
+each combination is one job, and every simulator takes the next job when it is free. Animation
+timing captures run on one simulator after the other UI jobs finish. Simulators that were shut
+down are booted and stay booted.
 
 Tests named `testPortrait…` or `testLandscape…` are left out of the other orientation, so name a
 test that needs one layout that way. Swift Testing selectors include argument labels, and the
@@ -124,6 +124,9 @@ xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
 
 Every test gets a fresh suite instance. `SnapshotUITestSupport` launches the app in
 English, and each test terminates it with `defer`, including after a failed requirement.
+`UITestAppConfiguration` supplies the 42% split-list width used by the reference screenshots
+and animation checks as a launch argument. The minimum-width selection test launches with
+a smaller fraction and verifies the 280 pt limit.
 `UITestDeviceTrait` owns the device before suite initialization and holds it through
 teardown. It serializes cases across different suites as well as within a suite, so
 running multiple suites directly in Xcode cannot interleave app or hinge operations.

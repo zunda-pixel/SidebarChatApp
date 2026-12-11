@@ -57,6 +57,17 @@ class UITestDiscoveryTests(unittest.TestCase):
 
 
 class MeasurementEnvironmentTests(unittest.TestCase):
+    def test_timing_captures_get_an_exclusive_stage(self):
+        planned = ui_snapshots.make_jobs(['portrait', 'landscape'], ['light', 'dark'], None)
+        ((ordinary, ordinary_devices), (captures, capture_devices)) = ui_snapshots.job_stages(
+            planned, ['first', 'second', 'third'])
+        self.assertEqual(len(ordinary) + len(captures), len(planned))
+        self.assertEqual(ordinary_devices, ['first', 'second', 'third'])
+        self.assertEqual(capture_devices, ['first'])
+        self.assertEqual([job[2] for job in captures], ['AnimationIntegrationTests'] * 2)
+        self.assertIn(('light', 'landscape', 'AnimationIntegrationTests/' + ui_snapshots.HINGE_TEST, []), ordinary)
+        self.assertFalse(any(ui_snapshots.is_animation_capture(job[2]) for job in ordinary))
+
     def test_capture_disables_injected_checkers_and_preserves_other_libraries(self):
         import plistlib
         import tempfile
