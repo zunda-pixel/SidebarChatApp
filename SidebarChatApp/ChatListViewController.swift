@@ -113,17 +113,20 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     private lazy var searchScopePalette: (UIView & NavigationBarPalette)? = {
         let content = UIView()
         let control = searchScopeControl
+        let topInset: CGFloat = 4
+        let bottomInset: CGFloat = 12
+        let height = Double(topInset + 44 + bottomInset)
         control.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(control)
         NSLayoutConstraint.activate([
             control.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
             control.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
-            control.topAnchor.constraint(equalTo: content.topAnchor, constant: 4),
-            control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -4)
+            control.topAnchor.constraint(equalTo: content.topAnchor, constant: topInset),
+            control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -bottomInset)
         ])
         let palette = makeNavigationBarPalette(contentView: content)
-        palette?.preferredHeight = 52
-        palette?.minimumHeight = 52
+        palette?.preferredHeight = height
+        palette?.minimumHeight = height
         palette?._displaysWhenSearchActive = true
         return palette
     }()
