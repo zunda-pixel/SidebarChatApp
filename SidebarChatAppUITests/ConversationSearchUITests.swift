@@ -114,7 +114,11 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
         try #require(row.waitForExistence(timeout: timeout))
         try #require(row.value as? String == "I had the lemon cake last week.", "Show a matching older message in the preview")
         try #require(messages.isSelected && search.value as? String == "LEMON CAKE")
-        let gap = row.frame.minY - messages.frame.maxY
+        let scope = userName.frame.union(messages.frame)
+        let rowFrame = row.frame
+        try #require(scope.minX >= rowFrame.minX - 1 && scope.maxX <= rowFrame.maxX + 1,
+                     "Keep search scopes within the visible list beside the vertical toolbar: \(scope) vs \(rowFrame)")
+        let gap = rowFrame.minY - scope.maxY
         try #require((10...14).contains(gap), "Leave space below the search scopes, got \(gap) pt")
         try #require(messages.frame.height >= 44, "Keep the search scope touch target at least 44 pt tall")
         Attachment.record(try #require(screenshot().pngData()), named: "matching-message-screen.png")

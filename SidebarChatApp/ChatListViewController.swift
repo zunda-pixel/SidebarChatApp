@@ -116,11 +116,21 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let topInset: CGFloat = 4
         let bottomInset: CGFloat = 12
         let height = Double(topInset + 44 + bottomInset)
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+        content.insetsLayoutMarginsFromSafeArea = false
+        let margins = content.layoutMarginsGuide
+        let safeArea = content.safeAreaLayoutGuide
         control.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(control)
+        let leading = control.leadingAnchor.constraint(equalTo: margins.leadingAnchor)
+        let trailing = control.trailingAnchor.constraint(equalTo: margins.trailingAnchor)
+        leading.priority = .defaultHigh
+        trailing.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            control.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
-            control.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            leading,
+            trailing,
+            control.leadingAnchor.constraint(greaterThanOrEqualTo: safeArea.leadingAnchor),
+            control.trailingAnchor.constraint(lessThanOrEqualTo: safeArea.trailingAnchor),
             control.topAnchor.constraint(equalTo: content.topAnchor, constant: topInset),
             control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -bottomInset)
         ])
