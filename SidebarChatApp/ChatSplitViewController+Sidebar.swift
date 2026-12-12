@@ -37,7 +37,7 @@ extension ChatSplitViewController {
         // detail. Keep the messages at their settled width so the flipped list is not resized
         // inside the animation, which would shift its scroll position and edge effect.
         messagesMinimumWidth.isActive = false
-        if sidebar.isHidden, detailConversationID != nil {
+        if sidebar.isHidden, selection.detailID != nil {
             messages.view.layoutIfNeeded()
             messagesMinimumWidth.constant = messages.view.bounds.width
             messagesMinimumWidth.isActive = true
@@ -55,7 +55,7 @@ extension ChatSplitViewController {
                 clearConversation()
                 if hasSelectionSummary {
                     list.setSelectingConversations(false)
-                } else if detailConversationID != nil {
+                } else if selection.detailID != nil {
                     startTitleAlignment(outgoing: true)
                 }
             }
@@ -63,7 +63,7 @@ extension ChatSplitViewController {
             // Let the update link align the search field after UIKit commits these animations.
             // Inside this block the list and the field report geometry from different moments,
             // which moved the field away for one frame when the sidebar reversed.
-            detailNavigation?.layoutTitle()
+            detailNavigation.layoutTitle()
         }
         animator.addCompletion { [weak self] in
             AppInstrumentation.shared.end(interval)
@@ -72,9 +72,9 @@ extension ChatSplitViewController {
             messagesMinimumWidth.isActive = false
             if sidebar.isHidden {
                 showPendingConversation()
-                sidebar.preferredLayout = conversationIsSelected ? .overlap : .tile
+                sidebar.preferredLayout = selection.isSelected ? .overlap : .tile
             }
-            if !conversationIsSelected {
+            if !selection.isSelected {
                 hideDetail()
             }
             view.layoutIfNeeded()
@@ -89,8 +89,8 @@ extension ChatSplitViewController {
     }
 
     func showPendingConversation() {
-        guard let id = pendingConversation else { return }
-        pendingConversation = nil
+        guard let id = selection.pendingID else { return }
+        selection.pendingID = nil
         showConversation(id)
     }
 
@@ -102,7 +102,7 @@ extension ChatSplitViewController {
 
     func closeConversation() {
         titleAligner.stop()
-        pendingConversation = nil
+        selection.pendingID = nil
         // The opening sidebar clears the conversation as it moves.
         if !openTiledSidebar() {
             dismissConversation()

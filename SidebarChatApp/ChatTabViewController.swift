@@ -28,7 +28,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     var hasSelectedSplitConversation: Bool {
-        !usesCompactStack && chat.selectedConversation != nil
+        !usesCompactStack && chat.selection.selectedID != nil
     }
 
     var hasConversationContent: Bool { currentConversation != nil || chat.hasSelectionSummary }
@@ -152,7 +152,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private var currentConversation: Conversation.ID? {
         usesCompactStack
             ? (viewControllers.contains(compactDetailDestination) ? compactMessages.conversationID : nil)
-            : chat.selectedConversation
+            : chat.selection.selectedID
     }
 
     private var currentScrollPosition: ChatMessagesViewController.ScrollPosition? {

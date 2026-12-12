@@ -88,8 +88,8 @@ extension ChatSplitViewController {
     /// from it, so the conversation does not widen as the contact starts or finishes sliding.
     func setContactToolbarMargin(_ visible: Bool) {
         let inset = visible ? view.safeAreaInsets.right : 0
-        if detailNavigation?.additionalSafeAreaInsets.right != inset {
-            detailNavigation?.additionalSafeAreaInsets.right = inset
+        if detailNavigation.additionalSafeAreaInsets.right != inset {
+            detailNavigation.additionalSafeAreaInsets.right = inset
         }
         updateMessagesTrailingInset()
     }
@@ -101,7 +101,7 @@ extension ChatSplitViewController {
         // The manual expanded transition swaps columns itself and needs their actual state.
         let inspectorShown = detailSizeTransition == nil ? showsContact : split.isShowing(.inspector)
         let contactBesideMessages = inspectorShown
-            && (detailNavigation?.additionalSafeAreaInsets.right ?? 0) == 0
+            && detailNavigation.additionalSafeAreaInsets.right == 0
         messages.setVerticalToolbarVisible(
             view.safeAreaInsets.right > 0 && tabBarController?.sidebar.isAvailable == true && !contactBesideMessages
         )
@@ -130,7 +130,7 @@ extension ChatSplitViewController {
     func hideContact() {
         searchBarAligner.start(contact: true)
         showsContact = false
-        let restoresExpansion = contactEndedExpansion && conversationIsSelected
+        let restoresExpansion = contactEndedExpansion && selection.isSelected
         contactEndedExpansion = false
         if restoresExpansion && hingePosition == nil {
             // The reverse: push the split's trailing edge out until the inspector is off screen so the contact
@@ -170,7 +170,7 @@ extension ChatSplitViewController {
             view.layoutIfNeeded()
             messages.animateTrailingEdge(from: previousTrailingEdge)
         }
-        if conversationIsSelected, detailNavigation?.topViewController === detail {
+        if selection.isSelected, detailNavigation.topViewController === detail {
             showDetailSizeControl()
         }
     }

@@ -6,9 +6,19 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     let searchBarAligner = SearchBarAligner()
     let split = UISplitViewController(style: .doubleColumn)
     let listColumn = ChatListColumnViewController()
-    var detailConversationID: Conversation.ID?
+    /// A deselected conversation stays in the detail pane until it slides out.
+    /// During reversal the next selection can already be waiting for the sidebar.
+    struct ConversationSelection {
+        var detailID: Conversation.ID?
+        var pendingID: Conversation.ID?
+        var isSelected = false
+
+        var selectedID: Conversation.ID? { isSelected ? detailID : pendingID }
+    }
+
+    var selection = ConversationSelection()
     var detailTitle: String? {
-        detailConversationID.flatMap { messageSession.conversation(withID: $0)?.title }
+        selection.detailID.flatMap { messageSession.conversation(withID: $0)?.title }
     }
     let separator = ConversationDividerLine()
     let dividerHandle = ConversationDividerHandle()
@@ -33,11 +43,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     let messages: ChatMessagesViewController
     let detail = ChatDetailViewController()
-    var detailNavigation: ChatDetailNavigationController?
+    private(set) lazy var detailNavigation: ChatDetailNavigationController = {
+        let navigation = ChatDetailNavigationController(rootViewController: detail)
+        navigation.barContainerBehavior = .local
+        navigation.delegate = self
+        return navigation
+    }()
     lazy var titleAligner = DetailTitleAligner(
         geometry: { [weak self] in
-            guard let self, let navigation = detailNavigation, let window = view.window else { return nil }
-            return .init(navigationBar: navigation.navigationBar, listColumn: listColumn.view, list: list.view, pane: messages.view, window: window)
+            guard let self, let window = view.window else { return nil }
+            return .init(navigationBar: detailNavigation.navigationBar, listColumn: listColumn.view, list: list.view, pane: messages.view, window: window)
         },
         onSettle: { [weak self] in self?.updateScrollIndicator() }
     )
@@ -57,14 +72,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         image: nil,
         primaryAction: UIAction { [weak self] _ in self?.toggleDetailSize() }
     )
-    var conversationIsSelected = false
     private var selectionSummary: ConversationSelectionViewController?
     private var selectionSummaryTransition: UUID?
     private var searchCenterOffset: CGFloat = 0
     private var selectionToolbarTransition: SelectionToolbarTransition?
     var hasSelectionSummary: Bool { selectionSummary != nil }
     private var showsDetailColumn: Bool {
-        conversationIsSelected || selectionSummary != nil
+        selection.isSelected || hasSelectionSummary
     }
     var showsContact = false {
         didSet { (detail.navigationItem.titleView as? ConversationTitleButton)?.showsContact = showsContact }
@@ -75,8 +89,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// beside an expanded conversation.
     var contactInspectorOffset: CGFloat = 0
     /// The detail size control, hidden while the contact inspector narrows the conversation.
-    private var detailSizeItem: UIBarButtonItem? { showsContact || selectionSummary != nil ? nil : detailSizeButton }
-    var pendingConversation: Conversation.ID?
+    private var detailSizeItem: UIBarButtonItem? { showsContact || hasSelectionSummary ? nil : detailSizeButton }
     var sidebarTransition: UUID?
     private var allowsSidebarButtonOverride = false
     private var nativeSidebarAction: (item: UIBarButtonItem, action: UIAction?)?
@@ -137,11 +150,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         split.setViewController(primary, for: .primary)
 
         configureDetail()
-        let secondary = ChatDetailNavigationController(rootViewController: detail)
-        secondary.barContainerBehavior = .local
-        secondary.delegate = self
-        detailNavigation = secondary
-        split.setViewController(secondary, for: .secondary)
+        split.setViewController(detailNavigation, for: .secondary)
 
         addChild(split)
         split.view.translatesAutoresizingMaskIntoConstraints = false
@@ -200,9 +209,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.bottomAnchor.constraint(equalTo: listColumn.view.bottomAnchor)
         ])
         // The grip straddles both panes, which clip their content, so each pane draws its half.
-        if let detailNavigation {
-            dividerHandle.install(list: listColumn.view, detail: detailNavigation.view)
-        }
+        dividerHandle.install(list: listColumn.view, detail: detailNavigation.view)
         // The divider appears and leaves in many places; the grip follows each change in the same
         // layout, including while the contact slides the list back in.
         separator.onVisibilityChange = { [weak self] in self?.updateDividerHandle() }
@@ -222,15 +229,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func observeList() {
         list.onScrollBeginDragging = { [weak self] in
-            guard let self, conversationIsSelected, !isMovingPanes else { return }
+            guard let self, selection.isSelected, !isMovingPanes else { return }
             list.collectionView.showsVerticalScrollIndicator = true
         }
         list.onScroll = { [weak self] in
-            guard let self, !conversationIsSelected else { return }
+            guard let self, !selection.isSelected else { return }
             updateScrollIndicator(show: true)
         }
         messages.onScroll = { [weak self] in
-            guard let self, conversationIsSelected, detailNavigation?.topViewController === detail else { return }
+            guard let self, selection.isSelected, detailNavigation.topViewController === detail else { return }
             updateScrollIndicator(show: true)
         }
 
@@ -242,7 +249,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             }
         }
         list.onDeleteConversations = { [weak self] ids in
-            guard let self, let selectedConversation, ids.contains(selectedConversation) else { return }
+            guard let self, let selected = selection.selectedID, ids.contains(selected) else { return }
             dismissConversation()
         }
         list.onSelectionModeChange = { [weak self] count, updateList in
@@ -272,7 +279,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if let count {
             titleAligner.stop()
             if showsContact { hideContact() }
-            detailNavigation?.popToRootViewController(animated: false)
+            detailNavigation.popToRootViewController(animated: false)
             let secondary = split.viewController(for: .secondary)
             let installed = (secondary as? UINavigationController)?.topViewController ?? secondary
             let summary = installed as? ConversationSelectionViewController ?? ConversationSelectionViewController()
@@ -280,7 +287,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             if installed !== summary {
                 // Size the live summary in the offscreen column before bringing it into view.
                 split.setViewController(summary, for: .secondary)
-                if !conversationIsSelected { view.layoutIfNeeded() }
+                if !selection.isSelected { view.layoutIfNeeded() }
             }
             setSelectionSummary(summary, updateList: updateList)
         } else {
@@ -292,19 +299,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         _ summary: ConversationSelectionViewController?, updateList: @escaping (Bool) -> Void
     ) {
         let animateList = view.window != nil && !UIAccessibility.isReduceMotionEnabled
-        let animate = !conversationIsSelected && animateList
+        let animate = !selection.isSelected && animateList
         let update = {
             self.selectionSummary = summary
-            if let pane = summary?.view ?? self.detailNavigation?.view {
-                self.dividerHandle.attachDetailHalf(to: pane)
-            }
+            self.dividerHandle.attachDetailHalf(to: summary?.view ?? self.detailNavigation.view)
             if summary != nil {
                 self.navigationItem.setRightBarButton(nil, animated: false)
                 self.splitSidebar?.isHidden = true
                 self.separator.isHidden = false
             } else {
                 if !animate { self.split.setViewController(self.detailNavigation, for: .secondary) }
-                self.navigationItem.setRightBarButton(self.conversationIsSelected ? self.detailSizeItem : nil, animated: false)
+                self.navigationItem.setRightBarButton(self.selection.isSelected ? self.detailSizeItem : nil, animated: false)
             }
             if !animate { self.separator.isHidden = !self.showsDetailColumn }
             self.updateColumnGeometry()
@@ -354,7 +359,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             selectionSummaryTransition = nil
             // Leave the summary mounted while it moves away. Replacing it earlier makes UIKit
             // rebuild the split while the list is changing width.
-            if selectionSummary == nil { split.setViewController(detailNavigation, for: .secondary) }
+            if !hasSelectionSummary { split.setViewController(detailNavigation, for: .secondary) }
             separator.isHidden = !showsDetailColumn
             updateColumnGeometry()
             view.layoutIfNeeded()
@@ -420,13 +425,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     func updateScrollIndicator(show: Bool = false) {
         // Transitions start and end here, which is also when the divider stops or starts resizing.
         updateListResizing()
-        if isMovingPanes || selectionSummary != nil {
+        if isMovingPanes || hasSelectionSummary {
             edgeScrollIndicator.detach()
             list.collectionView.showsVerticalScrollIndicator = false
             messages.collectionView.showsVerticalScrollIndicator = false
             return
         }
-        let visible = conversationIsSelected ? messages.collectionView : list.collectionView
+        let visible = selection.isSelected ? messages.collectionView : list.collectionView
         if let visible {
             edgeScrollIndicator.update(visible, show: show)
         }
@@ -488,7 +493,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             boundsWidth: view.bounds.width,
             showsDetailColumn: showsDetailColumn,
             offscreenDividerWidth: selectionSummaryTransition != nil ? separator.bounds.width
-                : (detailConversationID != nil ? 0 : nil),
+                : (selection.detailID != nil ? 0 : nil),
             // The summary has no fixed message layout. Keeping its old secondary minimum
             // can briefly collapse the primary column as UIKit replaces the conversation.
             hasSelectionSummary: hasSelectionSummary,
@@ -572,7 +577,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             .midX
         guard hingePosition != position else { return }
         hingePosition = position
-        guard conversationIsSelected else { return }
+        guard selection.isSelected else { return }
         detailSizeTransition = nil
         messages.finishBubbleResize()
         updateColumnGeometry()
@@ -650,7 +655,20 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func selectConversation(_ id: Conversation.ID) {
         guard let conversation = messageSession.conversation(withID: id) else { return }
-        if selectionSummary == nil, selectionSummaryTransition != nil {
+        prepareConversation(conversation)
+        if let sidebar = splitSidebar, sidebarTransition != nil || !sidebar.isHidden {
+            selection.pendingID = id
+            if !sidebar.isHidden { sidebar.isHidden = true }
+        } else if selection.isSelected {
+            showConversation(id)
+        } else {
+            animateOpening(conversation)
+        }
+    }
+
+    private func prepareConversation(_ conversation: Conversation) {
+        let id = conversation.id
+        if !hasSelectionSummary, selectionSummaryTransition != nil {
             selectionSummaryTransition = nil
             finishSelectionToolbarTransition()
             split.setViewController(detailNavigation, for: .secondary)
@@ -660,41 +678,34 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             // Resolve the list-only geometry before UIKit reverses the sidebar. Dropping the
             // outgoing inset narrows the column but not the list. Animate it with UIKit's
             // sidebar spring so the list stays inside its column instead of being clipped.
-            detailConversationID = nil
+            selection.detailID = nil
             UIView.animate(springDuration: sidebarSpringDuration, bounce: 0) {
                 self.updateColumnGeometry()
                 self.view.layoutIfNeeded()
             }
         }
-        let isNewConversation = detailConversationID != id
-        detailConversationID = id
+        let isNewConversation = selection.detailID != id
+        selection.detailID = id
         AppInstrumentation.shared.measure("selection.title") { setDetailTitle(conversation.title) }
         AppInstrumentation.shared.measure("selection.messages") { messages.showConversation(id) }
         if isNewConversation {
-            detailNavigation?.popToRootViewController(animated: conversationIsSelected && sidebarTransition == nil)
+            detailNavigation.popToRootViewController(animated: selection.isSelected && sidebarTransition == nil)
         }
         // The expansion control belongs to the stationary vertical toolbar.
-        if detailNavigation?.transitionCoordinator == nil {
+        if detailNavigation.transitionCoordinator == nil {
             AppInstrumentation.shared.measure("open.toolbar") { navigationItem.setRightBarButton(detailSizeItem, animated: false) }
         }
-        if !conversationIsSelected {
+        if !selection.isSelected {
             // Lay out the native title while the already-sized detail column is still offscreen.
             searchBarAligner.tick()
-            AppInstrumentation.shared.measure("selection.titleLayout") { detailNavigation?.layoutTitle() }
+            AppInstrumentation.shared.measure("selection.titleLayout") { detailNavigation.layoutTitle() }
             AppInstrumentation.shared.measure("selection.messageLayout") { messages.prepareForPresentation() }
             startTitleAlignment(followingPane: sidebarTransition != nil || splitSidebar?.isHidden != false, handoff: .conversation)
         }
-        if let sidebar = splitSidebar, sidebarTransition != nil || !sidebar.isHidden {
-            pendingConversation = id
-            if !sidebar.isHidden {
-                sidebar.isHidden = true
-            }
-            return
-        }
-        guard !conversationIsSelected else {
-            showConversation(id)
-            return
-        }
+    }
+
+    private func animateOpening(_ conversation: Conversation) {
+        let id = conversation.id
         let interval = AppInstrumentation.shared.begin(
             "transition.open", animation: true, input: ["conversation": conversation.title]
         )
@@ -706,7 +717,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         ) {
             AppInstrumentation.shared.measure("open.columns") { self.showConversation(id) }
             AppInstrumentation.shared.measure("open.layout") { self.view.layoutIfNeeded() }
-            AppInstrumentation.shared.measure("open.titleLayout") { self.detailNavigation?.layoutTitle() }
+            AppInstrumentation.shared.measure("open.titleLayout") { self.detailNavigation.layoutTitle() }
         }
         animator.addCompletion { [weak self] _ in
             AppInstrumentation.shared.end(interval)
@@ -734,9 +745,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     func showConversation(_ id: Conversation.ID) {
-        detailConversationID = id
+        selection.detailID = id
         messages.showConversation(id)
-        conversationIsSelected = true
+        selection.isSelected = true
         if sidebarTransition == nil {
             AppInstrumentation.shared.measure("open.sidebarMode") { tabBarController?.sidebar.preferredLayout = .overlap }
         }
@@ -746,7 +757,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     func toggleDetailSize() {
-        guard conversationIsSelected else { return }
+        guard selection.isSelected else { return }
         titleAligner.stop()
         let expanded = !detailIsExpanded
         if hingePosition != nil {
@@ -771,7 +782,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             guard let self, detailSizeTransition == transition else { return }
             finishDetailResize()
             searchBarAligner.finish()
-            if finished && conversationIsSelected {
+            if finished && selection.isSelected {
                 separator.isHidden = expanded
             }
         }
@@ -844,7 +855,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     func dismissConversation() {
-        pendingConversation = nil
+        selection.pendingID = nil
         clearConversation()
         hideDetail()
     }
@@ -852,7 +863,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     func clearConversation() {
         titleAligner.stop()
         list.clearSelection()
-        conversationIsSelected = false
+        selection.isSelected = false
         detailSizeTransition = nil
         messages.finishBubbleResize()
         updateScrollIndicator()
@@ -862,10 +873,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     var messageScrollPosition: ChatMessagesViewController.ScrollPosition? { messages.scrollPosition() }
-
-    var selectedConversation: Conversation.ID? {
-        conversationIsSelected ? detailConversationID : pendingConversation
-    }
 
     func restoreConversation(_ id: Conversation.ID?, scrollPosition: ChatMessagesViewController.ScrollPosition? = nil) {
         loadViewIfNeeded()
@@ -883,15 +890,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     func refreshRestoredDetailToolbar() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, conversationIsSelected, detailNavigation?.topViewController === detail else { return }
+            guard let self, selection.isSelected, detailNavigation.topViewController === detail else { return }
             navigationItem.setRightBarButton(nil, animated: false)
             showDetailSizeControl()
         }
     }
 
     func hideDetail() {
-        detailNavigation?.popToRootViewController(animated: false)
-        detailConversationID = nil
+        detailNavigation.popToRootViewController(animated: false)
+        selection.detailID = nil
         setDetailTitle(nil)
         messages.showConversation(nil)
         // Keep the divider opaque with the moving list edge until dismissal finishes,
@@ -901,7 +908,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func openMeetingPlace() {
-        guard conversationIsSelected, let detailNavigation,
+        guard selection.isSelected,
               detailNavigation.topViewController === detail,
               detailNavigation.transitionCoordinator == nil else { return }
 
@@ -918,7 +925,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func updateDetailBarContainer(for viewController: UIViewController) {
-        guard let detailNavigation else { return }
         // Only the detail's title bar changes ownership on push and pop. The outer
         // controller must keep forwarding size controls to the vertical toolbar.
         let behavior: UIBarContainerBehavior = viewController === detail ? .local : .automatic
@@ -934,7 +940,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         guard navigationController === detailNavigation else { return }
         // Reapply the actual destination after an interactive transition is cancelled.
         updateDetailBarContainer(for: viewController)
-        guard viewController === detail, conversationIsSelected else { return }
+        guard viewController === detail, selection.isSelected else { return }
         showDetailSizeControl()
     }
 
@@ -1066,7 +1072,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             updateColumnGeometry()
             return
         }
-        if !hasSelectionSummary, detailNavigation?.topViewController === detail {
+        if !hasSelectionSummary, detailNavigation.topViewController === detail {
             startTitleAlignment(followingPane: true, handoff: .divider)
         }
         let resizingMessages = hasSelectionSummary ? nil : messages

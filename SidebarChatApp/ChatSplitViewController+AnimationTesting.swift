@@ -46,9 +46,9 @@ extension ChatSplitViewController {
         }
         return [
             "listSelection": title(list.selectedConversationID),
-            "detailConversation": title(detailConversationID),
-            "pendingConversation": title(pendingConversation),
-            "conversationSelected": "\(conversationIsSelected)",
+            "detailConversation": title(selection.detailID),
+            "pendingConversation": title(selection.pendingID),
+            "conversationSelected": "\(selection.isSelected)",
             "detailTitle": detail.navigationItem.title ?? "none",
             "detailExpanded": "\(detailIsExpanded)",
             "messages": "\(messages.messageCount)",
