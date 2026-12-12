@@ -23,14 +23,12 @@ final class ConversationTitleButton: UIButton {
         didSet { accessibilityHint = showsContact ? "Hides contact details" : "Shows contact details" }
     }
 
-    init(name: String, primaryAction: UIAction?) {
+    init(name: String, primaryAction: UIAction) {
         super.init(frame: .zero)
         var configuration = UIButton.Configuration.glass()
         configuration.cornerStyle = .capsule
         self.configuration = configuration
-        if let primaryAction {
-            addAction(primaryAction, for: .primaryActionTriggered)
-        }
+        addAction(primaryAction, for: .primaryActionTriggered)
         nameLabel.font = .preferredFont(forTextStyle: .headline)
         nameLabel.adjustsFontForContentSizeCategory = true
         nameLabel.textColor = .label

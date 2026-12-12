@@ -28,7 +28,7 @@ final class ContactDetailViewController: UIViewController {
         case showInContacts
     }
 
-    enum Toggle: String, CaseIterable {
+    enum Toggle: String {
         case hideAlerts = "Hide Alerts"
         case readReceipts = "Send Read Receipts"
         case sharedWithYou = "Show in Shared with You"
@@ -39,14 +39,14 @@ final class ContactDetailViewController: UIViewController {
     let name: String
     let phoneNumber: String
     let email: String
-    private let onClose: (() -> Void)?
+    private let onClose: () -> Void
     private var toggles: [Toggle: Bool] = [
         .hideAlerts: false, .readReceipts: true, .sharedWithYou: true, .focusStatus: true, .autoTranslate: false
     ]
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
-    init(name: String, onClose: (() -> Void)? = nil) {
+    init(name: String, onClose: @escaping () -> Void) {
         self.name = name
         self.onClose = onClose
         let number = name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 100 }
@@ -63,11 +63,9 @@ final class ContactDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Self.backgroundColor
-        if let onClose {
-            let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { _ in onClose() })
-            close.accessibilityLabel = "Close"
-            navigationItem.setLeftBarButton(close, animated: false)
-        }
+        let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [onClose] _ in onClose() })
+        close.accessibilityLabel = "Close"
+        navigationItem.setLeftBarButton(close, animated: false)
         collectionView.backgroundColor = .clear
         collectionView.topEdgeEffect.style = .soft
         collectionView.translatesAutoresizingMaskIntoConstraints = false
@@ -178,9 +176,8 @@ final class ContactDetailViewController: UIViewController {
 
     private func applySnapshot() {
         var snapshot = NSDiffableDataSourceSnapshot<Section, Item>()
-        snapshot.appendSections([.header])
-        snapshot.appendItems([.header])
-        snapshot.appendSections([.phone, .email, .options, .translation, .contacts])
+        snapshot.appendSections(Section.allCases)
+        snapshot.appendItems([.header], toSection: .header)
         snapshot.appendItems([.phone], toSection: .phone)
         snapshot.appendItems([.email], toSection: .email)
         snapshot.appendItems(
