@@ -28,16 +28,23 @@ final class ConversationDividerHandle {
     /// Pins the halves to the list column's trailing edge and the detail pane's leading edge. The
     /// detail column reaches under the list, so its pane starts at the column's leading safe area.
     func install(list: UIView, detail: UIView) {
-        for (half, container) in [(listHalf, list), (detailHalf, detail)] {
+        for half in [listHalf, detailHalf] {
             half.translatesAutoresizingMaskIntoConstraints = false
-            container.addSubview(half)
             NSLayoutConstraint.activate([
                 half.widthAnchor.constraint(equalToConstant: half.width),
-                half.heightAnchor.constraint(equalToConstant: Self.size.height),
-                half.centerYAnchor.constraint(equalTo: container.centerYAnchor)
+                half.heightAnchor.constraint(equalToConstant: Self.size.height)
             ])
         }
+        list.addSubview(listHalf)
+        listHalf.centerYAnchor.constraint(equalTo: list.centerYAnchor).isActive = true
         listHalf.trailingAnchor.constraint(equalTo: list.trailingAnchor).isActive = true
+        attachDetailHalf(to: detail)
+    }
+
+    func attachDetailHalf(to detail: UIView) {
+        guard detailHalf.superview !== detail else { return }
+        detail.addSubview(detailHalf)
+        detailHalf.centerYAnchor.constraint(equalTo: detail.centerYAnchor).isActive = true
         detailHalf.leadingAnchor.constraint(equalTo: detail.safeAreaLayoutGuide.leadingAnchor).isActive = true
     }
 

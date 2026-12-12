@@ -1373,6 +1373,7 @@ class Journey:
                 self.divider_handle_screenshot(f"handle-from-{side}", new_width, shown=True)
                 width = new_width
             self.verify_divider_selection(chat, width)
+            self.verify_selection_resize(chat)
         finally:
             self.restore_split_width(split_width, original_width, original_rendered_width)
 
@@ -1401,6 +1402,40 @@ class Journey:
         restored = self.wait("handle-after-done", row_width)
         for stage, actual in [("Select", selecting), ("selecting a row", selected), ("Done", restored)]:
             require(abs(actual - settled) <= 1, f"Keep the {settled} pt list after {stage}, got {actual} pt")
+
+    def verify_selection_resize(self, chat):
+        self.tap(self.wait("resize-select", lambda entries: self.element(entries, "Select", "Button")))
+        self.tap(self.wait("resize-check", lambda entries: self.element(entries, chat, "StaticText")))
+
+        def summary(entries):
+            width = self.element(entries, chat, "StaticText")["width"]
+            label = self.element(entries, "1 Conversation Selected", "StaticText")
+            require(abs(label["x"] - width - 20) <= 1, "Keep the count inset beside the dragged divider")
+            return width, self.element(entries, "Done", "Button")
+
+        width, done = self.wait("resize-count", summary)
+        middle = self.screen["height"] / 2
+        try:
+            self.divider_handle_screenshot("resize-count-grip", width, shown=True)
+            for name, offset, distance in [("grip", 0, -300), ("list", -20, 300), ("count", 20, -90)]:
+                start = width + offset
+                self.run("swipe", f"{start},{middle}", f"{start + distance},{middle}", "--duration", "0.8", "--delta", "5")
+                time.sleep(max(self.settle, 0.8))
+                previous = width
+                width, done = self.wait(f"resize-from-{name}", summary)
+                if name == "grip":
+                    require(abs(width - 280) <= 1, "Drag the selection grip to the minimum")
+                elif name == "list":
+                    require(abs(width - self.screen["width"] / 2) <= 1, "Drag from the list to half the window")
+                else:
+                    require(280 < width < previous - 50, "Drag from the count to an intermediate width")
+                self.divider_handle_screenshot(f"resize-from-{name}", width, shown=True)
+        finally:
+            self.tap(done)
+        self.wait("resize-detail", lambda entries: self.element(entries, chat, TITLE_ROLES))
+        restored = self.wait("resize-done", lambda entries: self.element(entries, chat, "StaticText")["width"])
+        require(abs(restored - width) <= 1, "Restore the conversation at the width chosen during selection")
+        self.divider_handle_screenshot("resize-restored-grip", restored, shown=True)
 
     def verify_portrait_quick_switch(self):
         first_chat, next_chat = conversation_name(6), conversation_name(7)

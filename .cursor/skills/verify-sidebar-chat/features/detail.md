@@ -603,9 +603,20 @@ The check opens Avery Brooks and requires a grip at least 4 pt wide on at least 
 around the divider's vertical center. It drags the grip 70 pt to the right and requires the list to
 widen by at least 40 pt, with the composer keeping its original distance from the divider. Closing
 and reopening the conversation, and expanding and restoring it, must keep that width. The grip must
-be absent in expanded detail and return after restoring. The check then drags the divider back to
-its original rendered pixel, because UIKit and the app both remember the width across launches.
+be absent in expanded detail and return after restoring. In selection mode, the check drags the
+grip and both sides of its hit area, verifies the count stays beside the divider and checks
+the restored conversation uses the new width. The check then drags the divider back to its
+original rendered pixel, because UIKit and the app both remember the width across launches.
 Repeat in dark appearance.
+
+Also start with the list alone, the sidebar closed and the saved width at 399 pt. Record with
+`sim-use record-video --fps 60 --output /tmp/selection-divider.mp4`. Tap Select, check Alex
+Morgan and Jamie Chen, then run `sim-use swipe 399,335 140,335 --duration 0.8 --delta 5`.
+Wait for the grip to return to 280 pt. Drag from `300,335` to `430,335` and note the new
+row width in `sim-use ui`. The count must stay at two, centered beside the moving divider.
+Tap Done and open Alex Morgan. The list must first fill the available width, then return
+to the measured width within 1 pt. Keep the recording and outlines, repeat with Slow Animations
+waiting for each transition to finish, and restore the starting width and animation speed.
 
 Review `transitions.mp4` at normal speed and with Slow Animations: the grip follows the finger with
 the divider, and the bubbles reflow as the detail narrows or widens. Neither may jump when the drag

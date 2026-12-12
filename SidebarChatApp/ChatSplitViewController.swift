@@ -285,6 +285,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let animate = !conversationIsSelected && animateList
         let update = {
             self.selectionSummary = summary
+            if let pane = summary?.view ?? self.detailNavigation?.view {
+                self.dividerHandle.attachDetailHalf(to: pane)
+            }
             if summary != nil {
                 self.navigationItem.setRightBarButton(nil, animated: false)
                 self.splitSidebar?.isHidden = true
@@ -483,14 +486,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             listFraction: listFraction,
             allowsListResize: allowsListResize,
             draggedWidth: allowsListResize ? draggedWidth : nil,
-            keepsDividerWidth: showsDetailColumn && hingePosition == nil
-                && (keepsDividerWidth || (conversationIsSelected && hasSelectionSummary))
+            keepsDividerWidth: showsDetailColumn && hingePosition == nil && (keepsDividerWidth || hasSelectionSummary)
         )
     }
 
-    /// The divider can be dragged only beside a settled conversation in split view.
+    /// Both a conversation and the selection count support resizing once the split settles.
     private var allowsListResize: Bool {
-        conversationIsSelected && selectionSummary == nil && !detailIsExpanded && hingePosition == nil
+        showsDetailColumn && !detailIsExpanded && hingePosition == nil
             && !showsContact && contactInspectorOffset == 0 && !isMovingPanes && !isTransitioningSize
             && view.window != nil
     }
@@ -517,8 +519,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// Adopts the list width UIKit sets while the person drags the divider, so the detail and its
     /// bubbles take the remaining width. Also adopts a width UIKit restored from an earlier launch.
     private func followDraggedDivider() {
-        guard !isFollowingDivider, appliedListResize, allowsListResize, draggedWidth == nil, !keepsDividerWidth else { return }
+        guard !isFollowingDivider, appliedListResize, allowsListResize, draggedWidth == nil else { return }
         let layout = columnLayout
+        guard !layout.keepsDividerWidth else { return }
         let width = split.primaryColumnWidth
         guard abs(width - layout.listWidth) >= 0.5,
               width >= ChatColumnLayout.minimumListWidth - 0.5, width <= layout.maximumListWidth + 0.5,
@@ -541,7 +544,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// sidebar also changes this view's size; only a size change without moving panes, such as a
     /// rotation, removes the grip.
     private var showsDividerHandle: Bool {
-        !separator.isHidden && separator.window != nil && selectionSummary == nil && !detailIsExpanded
+        !separator.isHidden && separator.window != nil && !detailIsExpanded
             && hingePosition == nil && detailSizeTransition == nil && selectionSummaryTransition == nil
             && (isMovingPanes || !isTransitioningSize)
     }
@@ -586,7 +589,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         list.separatorsExtendToTrailingEdge = !showsDetailColumn
         updateMessagesTrailingInset()
         let layout = columnLayout
-        if detailSizeTransition == nil {
+        if detailSizeTransition == nil && !hasSelectionSummary {
             messages.updatePaneWidth(detailIsExpanded ? layout.expandedDetailWidth : layout.splitDetailWidth)
         }
         if split.minimumSecondaryColumnWidth != layout.minimumSecondaryWidth {
@@ -975,7 +978,8 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard allowsListResize, let target = touch.view,
               abs(touch.location(in: split.view).x - visibleDividerWidth) <= 22 else { return false }
-        let startsInPane = target.isDescendant(of: listColumn.view) || target.isDescendant(of: detail.view)
+        let startsInPane = target.isDescendant(of: listColumn.view)
+            || target.isDescendant(of: selectionSummary?.view ?? detail.view)
         return (gestureRecognizer is UIPanGestureRecognizer) == (startsInPane && dividerReturn == nil)
     }
 
@@ -1026,7 +1030,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             guard let dividerDrag else { return }
             let width = dividerDrag.width + location - dividerDrag.location
             let limited = layout.limitedListWidth(width)
-            guard width != limited || draggedWidth != nil || keepsDividerWidth else { return }
+            guard width != limited || draggedWidth != nil || layout.keepsDividerWidth else { return }
             draggedWidth = layout.resistedListWidth(width, startingAt: dividerDrag.width)
             rememberListWidth(limited, fullWidth: layout.fullWidth)
             updateColumnGeometry()
@@ -1042,7 +1046,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
         guard let draggedWidth else { return }
         self.draggedWidth = nil
         let beyondLimit = abs(draggedWidth - columnLayout.listWidth) >= 0.5
-        let pinWidth = dividerDrag?.usesNativeDivider == false || !beyondLimit
+        let pinWidth = hasSelectionSummary || dividerDrag?.usesNativeDivider == false || !beyondLimit
         if keepsDividerWidth != pinWidth {
             keepsDividerWidth = pinWidth
             UserDefaults.standard.set(pinWidth, forKey: Self.interruptedDragKey)
@@ -1052,10 +1056,11 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             updateColumnGeometry()
             return
         }
-        if detailNavigation?.topViewController === detail {
+        if !hasSelectionSummary, detailNavigation?.topViewController === detail {
             startTitleAlignment(followingPane: true, handoff: .divider)
         }
-        messages.beginBubbleResize()
+        let resizingMessages = hasSelectionSummary ? nil : messages
+        resizingMessages?.beginBubbleResize()
         let animator = UIViewPropertyAnimator(
             duration: 0.25,
             controlPoint1: CGPoint(x: 1.0 / 3.0, y: 1),
@@ -1064,13 +1069,13 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
         dividerReturn = animator
         animator.addAnimations { [weak self] in
             guard let self else { return }
-            messages.resizeBubbles(toPaneWidth: columnLayout.splitDetailWidth)
+            resizingMessages?.resizeBubbles(toPaneWidth: columnLayout.splitDetailWidth)
             updateColumnGeometry()
             view.layoutIfNeeded()
         }
         animator.addCompletion { [weak self] _ in
             self?.dividerReturn = nil
-            self?.messages.finishBubbleResize()
+            resizingMessages?.finishBubbleResize()
         }
         animator.startAnimation()
     }
