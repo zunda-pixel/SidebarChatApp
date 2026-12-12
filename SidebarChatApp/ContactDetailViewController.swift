@@ -68,7 +68,6 @@ final class ContactDetailViewController: UIViewController {
             close.accessibilityLabel = "Close"
             navigationItem.setLeftBarButton(close, animated: false)
         }
-        navigationItem.setRightBarButton(editButtonItem, animated: false)
         collectionView.backgroundColor = .clear
         collectionView.topEdgeEffect.style = .soft
         collectionView.translatesAutoresizingMaskIntoConstraints = false

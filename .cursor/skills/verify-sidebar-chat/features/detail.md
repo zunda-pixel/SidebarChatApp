@@ -415,8 +415,8 @@ python3 tests/verify.py --device "$SIM_USE_DEVICE" --contact-details --output /t
 The check opens Alex Morgan and requires the detail title to be one button, not a heading, tall
 enough for the glass capsule and wide enough for the avatar beside the name. It taps the capsule and
 requires the contact card in a column to the right of the conversation: the name as a heading,
-Call, FaceTime and Mail in one row, Close, Edit, the mobile number and the first switches. While
-the contact is shown, Expand Conversation and Show Conversations must be absent and every message
+Call, FaceTime and Mail in one row, Close, the mobile number and the first switches. While the
+contact is shown, Edit, Expand Conversation and Show Conversations must be absent and every message
 must lie between the screen's leading edge and the card, and the gap between the outgoing text and the card must match the received text's distance from the leading edge within 2 pt, so the bubbles keep Messages' 20 pt margin beside the contact. Close must restore the conversation list,
 the capsule and Expand Conversation. The check reopens the contact from the capsule and taps the
 capsule again, which must close it the same way. The check then taps Expand Conversation, opens the contact from

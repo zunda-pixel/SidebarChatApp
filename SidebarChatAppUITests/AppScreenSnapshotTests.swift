@@ -253,6 +253,7 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
     private func openContact(_ name: String) throws {
         try tap(app.navigationBars.buttons[name])
         try #require(app.buttons["Call"].waitForExistence(timeout: timeout), "Open \(name)'s contact")
+        #expect(!app.buttons["Edit"].exists)
     }
 
     /// Waits for transitions and scroll indicators to settle, then compares the whole screen.

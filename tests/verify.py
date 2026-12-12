@@ -2063,7 +2063,8 @@ class Journey:
             require(len({round(button["y"]) for button in buttons}) == 1,
                     "Lay out call, video and mail in one row")
             self.element(entries, "Close", "Button")
-            self.element(entries, "Edit", "Button")
+            require(not any(item.get("label") == "Edit" and item["role"] == "Button" for item in entries),
+                    "Keep the Edit button out of contact details")
             self.element(entries, f"mobile, {CONTACT_PHONE}")
             for label in ("Hide Alerts", "Send Read Receipts"):
                 self.element(entries, label, "CheckBox")
