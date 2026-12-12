@@ -1,6 +1,6 @@
 import UIKit
 
-final class ConversationTransitionControl: UIControl {
+final class SidebarTransitionRowTapControl: UIControl {
     private weak var chat: ChatSplitViewController?
     private var trackedRow: IndexPath?
     private var touchOrigin = CGPoint.zero
@@ -40,6 +40,6 @@ final class ConversationTransitionControl: UIControl {
 
     private func conversationRow(at point: CGPoint) -> IndexPath? {
         guard let window else { return nil }
-        return chat?.conversationRowDuringTransition(at: convert(point, to: window), in: window)
+        return chat?.conversationRowDuringSidebarTransition(at: convert(point, to: window), in: window)
     }
 }

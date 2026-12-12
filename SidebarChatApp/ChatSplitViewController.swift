@@ -81,7 +81,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private lazy var openTiledSidebarAction = UIAction { [weak self] _ in
         self?.openTiledSidebar()
     }
-    private lazy var transitionControl = ConversationTransitionControl(chat: self)
+    private lazy var sidebarRowTapControl = SidebarTransitionRowTapControl(chat: self)
 
     let messageSession: ChatMessageSession
 
@@ -99,7 +99,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         view.clipsToBounds = true
         installSplit()
         installList()
-        installSeparator()
+        installDivider()
         observeList()
     }
 
@@ -172,7 +172,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private func observeList() {
-        list.onScrollBeginDragging = { [weak self] in
+        list.onListDragBegan = { [weak self] in
             guard let self, selection.isSelected, !isMovingPanes else { return }
             list.collectionView.showsVerticalScrollIndicator = true
         }
@@ -229,9 +229,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if let window = view.window {
-            transitionControl.frame = window.bounds
-            transitionControl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            window.addSubview(transitionControl)
+            sidebarRowTapControl.frame = window.bounds
+            sidebarRowTapControl.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            window.addSubview(sidebarRowTapControl)
         }
         updateScrollIndicator()
     }
@@ -241,7 +241,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         finishSelectionToolbarTransition()
         titleAligner.stop()
         searchBarAligner.stop()
-        transitionControl.removeFromSuperview()
+        sidebarRowTapControl.removeFromSuperview()
         edgeScrollIndicator.detach()
     }
 

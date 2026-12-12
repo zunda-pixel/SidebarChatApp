@@ -13,7 +13,7 @@ final class ChatMessageMenuLift {
     var targetedPreview: UITargetedPreview? { preview?.targetedPreview }
 
     /// Returns a previously lifted bubble to the conversation and discards its preview.
-    func reset() {
+    func restoreSource() {
         sourceCell?.setMenuSourceHidden(false)
         sourceCell?.setMenuSourceAlpha(1)
         sourceCell = nil
@@ -37,7 +37,7 @@ final class ChatMessageMenuLift {
     }
 
     /// Returns the bubble as the menu closes.
-    func end(animator: (any UIContextMenuInteractionAnimating)?) {
+    func returnBubble(animator: (any UIContextMenuInteractionAnimating)?) {
         let preview = preview
         sourceCell?.setMenuSourceHidden(false)
         // Crossfade only when a hinge change rewrapped the bubble while the menu was open. Otherwise
@@ -54,7 +54,7 @@ final class ChatMessageMenuLift {
         }
         let completion = { [weak self] in
             guard let self, self.preview === preview else { return }
-            reset()
+            restoreSource()
         }
         if let animator {
             animator.addAnimations(animations)

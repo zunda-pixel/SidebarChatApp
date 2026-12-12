@@ -2,21 +2,21 @@ import UIKit
 import UIKitCorePrivate
 
 final class ConversationTabBarController: UITabBarController {
-    private var dragHighWaterMark: CGFloat?
+    private var maximumDragOffsetY: CGFloat?
     private var rotatingPlacement: UITabBarController.Sidebar.Placement?
 
-    func beginListDrag(_ scrollView: UIScrollView) {
-        dragHighWaterMark = scrollView.contentOffset.y
+    func beginTrackingListDrag(_ scrollView: UIScrollView) {
+        maximumDragOffsetY = scrollView.contentOffset.y
     }
 
-    func updateListDrag(_ scrollView: UIScrollView) {
+    func updateTabBarForListDrag(_ scrollView: UIScrollView) {
         guard sidebar.preferredPlacement == .tabBar, scrollView.isDragging,
-              let dragHighWaterMark else { return }
+              let maximumDragOffsetY else { return }
         let offset = scrollView.contentOffset.y
-        if offset > dragHighWaterMark {
-            self.dragHighWaterMark = offset
-        } else if dragHighWaterMark - offset >= 16 {
-            self.dragHighWaterMark = nil
+        if offset > maximumDragOffsetY {
+            self.maximumDragOffsetY = offset
+        } else if maximumDragOffsetY - offset >= 16 {
+            self.maximumDragOffsetY = nil
             let selector = #selector(NSObject._observeScrollViewWillScroll(toTop:))
             let interaction = tabBar.interactions
                 .compactMap { $0 as? NSObject }

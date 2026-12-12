@@ -586,7 +586,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         configuration: UIContextMenuConfiguration,
         highlightPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
-        menuLift.reset()
+        menuLift.restoreSource()
         return menuCell(for: configuration).flatMap { menuLift.lift($0) }
     }
 
@@ -611,7 +611,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         willEndFor configuration: UIContextMenuConfiguration,
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
-        menuLift.end(animator: animator)
+        menuLift.returnBubble(animator: animator)
     }
 
     private func menuCell(for configuration: UIContextMenuConfiguration) -> ChatMessageCell? {

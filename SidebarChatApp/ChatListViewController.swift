@@ -311,16 +311,16 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     var onConversationSelectionChange: ((Conversation.ID?) -> Void)?
     var onSelectionModeChange: ((Int?, @escaping (Bool) -> Void) -> Void)?
     var onSelectionCountChange: ((Int) -> Void)?
-    var onScrollBeginDragging: (() -> Void)?
+    var onListDragBegan: (() -> Void)?
     var onScroll: (() -> Void)?
 
     override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        (tabBarController as? ConversationTabBarController)?.beginListDrag(scrollView)
-        onScrollBeginDragging?()
+        (tabBarController as? ConversationTabBarController)?.beginTrackingListDrag(scrollView)
+        onListDragBegan?()
     }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        (tabBarController as? ConversationTabBarController)?.updateListDrag(scrollView)
+        (tabBarController as? ConversationTabBarController)?.updateTabBarForListDrag(scrollView)
         onScroll?()
     }
 

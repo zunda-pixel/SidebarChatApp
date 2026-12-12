@@ -4,7 +4,7 @@ import UIKit
 /// The tiled sidebar: opening it clears the conversation, and selecting a row while it moves
 /// reverses it toward the newly selected conversation.
 extension ChatSplitViewController {
-    func conversationRowDuringTransition(at point: CGPoint, in window: UIWindow) -> IndexPath? {
+    func conversationRowDuringSidebarTransition(at point: CGPoint, in window: UIWindow) -> IndexPath? {
         guard sidebarTransition != nil, let sidebar = tabBarController?.sidebar,
               sidebar.preferredLayout == .tile else { return nil }
 

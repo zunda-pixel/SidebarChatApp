@@ -39,11 +39,11 @@ final class HomeViewController: UICollectionViewController {
     }
 
     override func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        (tabBarController as? ConversationTabBarController)?.beginListDrag(scrollView)
+        (tabBarController as? ConversationTabBarController)?.beginTrackingListDrag(scrollView)
     }
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        (tabBarController as? ConversationTabBarController)?.updateListDrag(scrollView)
+        (tabBarController as? ConversationTabBarController)?.updateTabBarForListDrag(scrollView)
     }
 
     private func addItem() {

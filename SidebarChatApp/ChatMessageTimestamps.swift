@@ -8,7 +8,7 @@ final class ChatMessageTimestamps: NSObject, UIGestureRecognizerDelegate {
     // Measure drags in the pane's coordinates even when the collection is flipped.
     private weak var coordinateView: UIView?
     private lazy var pan: UIPanGestureRecognizer = {
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(handleTimestampPan(_:)))
         pan.maximumNumberOfTouches = 1
         pan.delegate = self
         return pan
@@ -48,11 +48,11 @@ final class ChatMessageTimestamps: NSObject, UIGestureRecognizerDelegate {
         return velocity.x * dragDirection > abs(velocity.y)
     }
 
-    @objc private func drag(_ pan: UIPanGestureRecognizer) {
+    @objc private func handleTimestampPan(_ pan: UIPanGestureRecognizer) {
         switch pan.state {
         case .began:
             let start = visibleCells().first?.visibleTimestampReveal ?? progress
-            stopReturn()
+            interruptReturnAnimation()
             interaction = .dragging(from: start)
             fallthrough
         case .changed:
@@ -76,7 +76,7 @@ final class ChatMessageTimestamps: NSObject, UIGestureRecognizerDelegate {
         }
     }
 
-    private func stopReturn() {
+    private func interruptReturnAnimation() {
         if case let .returning(animator) = interaction {
             animator.stopAnimation(true)
         }
@@ -88,7 +88,7 @@ final class ChatMessageTimestamps: NSObject, UIGestureRecognizerDelegate {
             pan.isEnabled = false
             pan.isEnabled = true
         }
-        stopReturn()
+        interruptReturnAnimation()
         interaction = .idle
         progress = 0
     }
