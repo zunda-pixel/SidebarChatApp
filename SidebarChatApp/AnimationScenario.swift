@@ -26,6 +26,11 @@ enum AnimationScenario: String, CaseIterable {
     /// The interruption arrives 120 ms into the 300 ms open animation.
     static let interruption: TimeInterval = 0.12
 
+    /// Optional measured delay from the host request to the simulator's orientation change.
+    private static let rotationLatency =
+        ProcessInfo.processInfo.environment["ANIMATION_TESTING_ROTATION_LATENCY"]
+            .flatMap(TimeInterval.init) ?? 0
+
     @MainActor
     func steps(
         chat: ChatSplitViewController,
@@ -84,13 +89,17 @@ enum AnimationScenario: String, CaseIterable {
         case .rotateDuringOpen:
             // `requestGeometryUpdate` does not rotate this simulator, so the host rotates it
             // with sim-use when this request file appears. See tests/animation/run.py.
-            return [
-                open,
-                .init("request host rotation to portrait", at: Self.interruption) {
-                    try? Data("rotate portrait".utf8)
-                        .write(to: folder.appending(path: "host-request"))
-                }
-            ]
+            let delay = Self.interruption - Self.rotationLatency
+            let rotate = ScenarioRunner.Step("request host rotation to portrait", at: max(0, delay)) {
+                try? Data("rotate portrait".utf8)
+                    .write(to: folder.appending(path: "host-request"))
+            }
+            // On a slow host the rotate command can take longer than the entire slide.
+            // Start the command first. The trace must still prove that the rotation overlapped.
+            if delay < 0 {
+                return [rotate, .init(open.action, at: -delay, perform: open.perform)]
+            }
+            return [open, rotate]
         case .closeThenReopen:
             return [
                 open,
@@ -164,7 +173,7 @@ enum AnimationScenario: String, CaseIterable {
                 timeout: 5
             )
         case .switchDuringOpen: .after(1.6)
-        case .rotateDuringOpen: .after(3.0)
+        case .rotateDuringOpen: .after(3.0 + max(0, Self.rotationLatency - Self.interruption))
         case .typeDraft: .after(2.5)
         case .closeThenReopen: .after(2 * Self.settled + 1.6)
         case .reselectDuringClose, .expandReverse, .sendMessage: .after(Self.settled + 1.8)

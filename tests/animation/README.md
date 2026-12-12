@@ -87,6 +87,22 @@ Checks with fixed offsets after an event still use real time: `open-duration` re
 and `send-message` judges its settled windows too early. Geometry checks of the other scenarios
 apply unchanged.
 
+### Rotation during a normal-speed open
+
+If the host rotation lands after the open, the run is inconclusive. Measure the time
+between the `request host rotation to portrait` step and the first portrait state
+in that simulator's trace. Pass the measured seconds to the next run, for example
+
+```sh
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario rotate-during-open \
+  --rotation-latency 1.05 --expect-slow-animations disabled --record --output /tmp/rotate-normal
+```
+
+The simulator can start its command before selection, targeting the same interruption
+120 ms into the opening. Both executed steps remain in the trace. The required event
+order is unchanged. A portrait state must occur between the two open events.
+Omit the option for the original schedule and for Slow Animations.
+
 ### Recording synchronization across rotation
 
 `run.py --record` uses `video_sync.py` to align the video. A failed alignment makes

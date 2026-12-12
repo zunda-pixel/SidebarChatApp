@@ -116,6 +116,8 @@ def run_once(args, scenario, index, out):
         environment["SIMCTL_CHILD_ANIMATION_TESTING_RUN"] = "performance" if args.performance else "cadence"
     if args.time_scale != 1:
         environment["SIMCTL_CHILD_ANIMATION_TESTING_TIME_SCALE"] = str(args.time_scale)
+    if scenario == "rotate-during-open" and args.rotation_latency:
+        environment["SIMCTL_CHILD_ANIMATION_TESTING_ROTATION_LATENCY"] = str(args.rotation_latency)
     recorder = None
     video = out / "recording.mp4"
     if args.record:
@@ -250,6 +252,8 @@ def main():
     parser.add_argument("--xctrace", action="store_true",
                         help="Launch under Instruments (Time Profiler and os_signpost) and keep run.trace as evidence")
     parser.add_argument("--rotate-back", action="store_true", help="Terminate the app after each run")
+    parser.add_argument("--rotation-latency", type=float, default=0,
+                        help="Measured host rotation delay in seconds for normal-speed rotate-during-open")
     parser.add_argument("--output", type=Path, default=Path("/tmp/animation-testing"))
     parser.add_argument("--cli", type=Path, default=default_cli())
     parser.add_argument("--timeout", type=float, default=20)
@@ -259,6 +263,11 @@ def main():
                         help="Stretch step times, e.g. 10 with Simulator Slow Animations enabled (simulator only)")
     parser.set_defaults(cadence_only=False)
     args = parser.parse_args()
+    if args.rotation_latency:
+        if args.physical or args.scenario != "rotate-during-open" or args.time_scale != 1:
+            parser.error("--rotation-latency requires normal-speed rotate-during-open on a simulator")
+        if not 0 < args.rotation_latency < args.timeout:
+            parser.error("--rotation-latency must be positive and shorter than the timeout")
     if not 0.1 <= args.video_scale <= 1:
         parser.error("--video-scale must be between 0.1 and 1")
     args.timeout *= args.time_scale
