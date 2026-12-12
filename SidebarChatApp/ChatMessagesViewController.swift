@@ -131,7 +131,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             isOutgoing: message.isOutgoing,
             action: message.opensMeetingPlace ? onOpenMeetingPlace : nil
         )
-        cell.setMaximumBubbleWidth(maximumBubbleWidth)
+        cell.resizeBubble(toMaximumWidth: maximumBubbleWidth)
         cell.setTrailingBubbleInset(trailingBubbleInset)
     }
 
@@ -185,7 +185,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard isViewLoaded else { return }
         if menuLift.isPresenting {
             for cell in visibleMessageCells {
-                cell.setMaximumBubbleWidth(limit)
+                cell.finishAnimatedText()
+                cell.resizeBubble(toMaximumWidth: limit)
             }
         } else {
             collectionView.reloadData()
@@ -589,9 +590,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         highlightPreviewForItemWithIdentifier identifier: any NSCopying
     ) -> UITargetedPreview? {
         menuLift.reset()
-        guard let id = configuration.identifier as? UUID, let row = indexPath(forMessageWithID: id),
-              let cell = collectionView.cellForItem(at: row) as? ChatMessageCell else { return nil }
-        return menuLift.lift(cell, backgroundColor: liftedConversationBackground)
+        return menuCell(for: configuration).flatMap { menuLift.lift($0) }
     }
 
     func contextMenuInteraction(
@@ -618,10 +617,14 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         menuLift.end(animator: animator)
     }
 
-    private func bubblePreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+    private func menuCell(for configuration: UIContextMenuConfiguration) -> ChatMessageCell? {
         // A deleted message has no bubble to return to.
-        guard let id = configuration.identifier as? UUID, let row = indexPath(forMessageWithID: id),
-              let cell = collectionView.cellForItem(at: row) as? ChatMessageCell else { return nil }
+        guard let id = configuration.identifier as? UUID, let row = indexPath(forMessageWithID: id) else { return nil }
+        return collectionView.cellForItem(at: row) as? ChatMessageCell
+    }
+
+    private func bubblePreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+        guard let cell = menuCell(for: configuration) else { return nil }
         let parameters = UIPreviewParameters()
         // The incoming fill is translucent. Back it so the lifted bubble does not pick up the dimmed
         // conversation. As in Messages, the elevated background lightens the bubble in dark appearance.

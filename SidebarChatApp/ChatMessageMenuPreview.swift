@@ -2,23 +2,22 @@ import UIKit
 
 @MainActor
 final class ChatMessageMenuPreview {
-    private let view: UIView
     private let content: UIView
     let targetedPreview: UITargetedPreview
 
-    init?(from cell: ChatMessageCell, backgroundColor: UIColor) {
+    init?(from cell: ChatMessageCell) {
         guard let snapshot = cell.contentView.resizableSnapshotView(
             from: cell.bubbleFrame, afterScreenUpdates: false, withCapInsets: .zero
         ) else { return nil }
         let view = UIView(frame: snapshot.bounds)
         let content = UIView(frame: view.bounds)
-        content.backgroundColor = backgroundColor
+        content.backgroundColor = liftedConversationBackground
         snapshot.frame = content.bounds
         content.addSubview(snapshot)
         view.addSubview(content)
         let text = cell.textView
         let accessibleText = UIAccessibilityElement(accessibilityContainer: view)
-        accessibleText.accessibilityLabel = (text as? UILabel)?.text
+        accessibleText.accessibilityLabel = text.text
         accessibleText.accessibilityValue = text.accessibilityValue
         accessibleText.accessibilityTraits = .staticText
         accessibleText.accessibilityFrameInContainerSpace = text.convert(text.bounds, to: cell.contentView)
@@ -31,13 +30,13 @@ final class ChatMessageMenuPreview {
         )
         // Keep the source in a window so accessibility uses screen coordinates.
         cell.attachMenuPreview(view)
-        self.view = view
         self.content = content
         targetedPreview = UITargetedPreview(view: view, parameters: parameters)
     }
 
     func matches(_ size: CGSize) -> Bool {
-        abs(view.bounds.width - size.width) < 0.5 && abs(view.bounds.height - size.height) < 0.5
+        let bounds = targetedPreview.view.bounds
+        return abs(bounds.width - size.width) < 0.5 && abs(bounds.height - size.height) < 0.5
     }
 
     func fadeOut() {
@@ -45,6 +44,6 @@ final class ChatMessageMenuPreview {
     }
 
     func remove() {
-        view.removeFromSuperview()
+        targetedPreview.view.removeFromSuperview()
     }
 }

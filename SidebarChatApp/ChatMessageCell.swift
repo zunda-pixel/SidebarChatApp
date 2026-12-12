@@ -111,7 +111,7 @@ final class ChatMessageCell: UICollectionViewCell {
     }
 
     /// The label that currently draws the text.
-    var textView: UIView { isResizing ? animatedLabel : messageLabel }
+    var textView: UILabel { isResizing ? animatedLabel : messageLabel }
 
     func setTrailingBubbleInset(_ inset: CGFloat) {
         outgoingAlignment.constant = -inset
@@ -216,11 +216,6 @@ final class ChatMessageCell: UICollectionViewCell {
 
     func updateSizingFont(compatibleWith traits: UITraitCollection) {
         messageLabel.font = .preferredFont(forTextStyle: .body, compatibleWith: traits)
-    }
-
-    func setMaximumBubbleWidth(_ width: CGFloat) {
-        finishAnimatedText()
-        resizeBubble(toMaximumWidth: width)
     }
 
     /// Changes the width limit while the resizing text stays in place.
@@ -345,7 +340,7 @@ final class ChatMessageCell: UICollectionViewCell {
 
 #Preview("Outgoing Message Bubble", traits: .fixedLayout(width: 320, height: 56)) {
     let cell = ChatMessageCell(frame: CGRect(x: 0, y: 0, width: 320, height: 56))
-    cell.setMaximumBubbleWidth(260)
+    cell.resizeBubble(toMaximumWidth: 260)
     cell.setTrailingBubbleInset(20)
     cell.configure(text: "I'll be in touch.", isOutgoing: true, action: nil)
     return cell

@@ -23,11 +23,10 @@ final class ChatMessageMenuLift {
 
     /// Lifts `cell`'s bubble. The preview lies under the live text, so the bubble is hidden while
     /// UIKit scales the preview.
-    func lift(_ cell: ChatMessageCell, backgroundColor: UIColor) -> UITargetedPreview? {
-        guard let preview = ChatMessageMenuPreview(from: cell, backgroundColor: backgroundColor) else { return nil }
-        cell.setMenuSourceHidden(true)
-        cell.setMenuSourceAlpha(0)
+    func lift(_ cell: ChatMessageCell) -> UITargetedPreview? {
+        guard let preview = ChatMessageMenuPreview(from: cell) else { return nil }
         sourceCell = cell
+        hideSource()
         self.preview = preview
         return preview.targetedPreview
     }
@@ -53,13 +52,9 @@ final class ChatMessageMenuLift {
             cell?.setMenuSourceAlpha(1)
             preview?.fadeOut()
         }
-        let completion = { [weak self, weak cell = sourceCell] in
+        let completion = { [weak self] in
             guard let self, self.preview === preview else { return }
-            cell?.setMenuSourceHidden(false)
-            cell?.setMenuSourceAlpha(1)
-            preview?.remove()
-            self.preview = nil
-            sourceCell = nil
+            reset()
         }
         if let animator {
             animator.addAnimations(animations)
