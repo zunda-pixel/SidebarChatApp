@@ -19,6 +19,7 @@ final class ConversationSelectionUITests: SnapshotUITestSupport {
         try tap(app.buttons["Select"])
         let done = app.buttons["Done"]
         try #require(done.waitForExistence(timeout: timeout))
+        #expect(abs(alex.frame.width - 280) <= 1, "Keep the minimum width while selecting")
         try tap(conversationRow("Jamie Chen"))
         try #require(app.staticTexts["1 Conversation Selected"].exists)
         try tap(done)

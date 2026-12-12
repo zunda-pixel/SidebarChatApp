@@ -483,7 +483,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             listFraction: listFraction,
             allowsListResize: allowsListResize,
             draggedWidth: allowsListResize ? draggedWidth : nil,
-            keepsDividerWidth: showsDetailColumn && hingePosition == nil && keepsDividerWidth
+            keepsDividerWidth: showsDetailColumn && hingePosition == nil
+                && (keepsDividerWidth || (conversationIsSelected && hasSelectionSummary))
         )
     }
 

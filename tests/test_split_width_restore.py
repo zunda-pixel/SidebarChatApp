@@ -5,6 +5,7 @@ from verify import Journey, conversation_name
 
 class ResizablePane(Journey):
     def __init__(self, fail_after_resize=False, stuck_after_close=False):
+        self.screen = {"width": 951}
         self.width = 399
         self.open = False
         self.stuck_after_close = stuck_after_close
@@ -29,7 +30,7 @@ class ResizablePane(Journey):
 
     def run(self, command, start, end, *options):
         assert command == 'swipe'
-        delta = float(end.split(',')[0]) - self.width
+        delta = float(end.split(',')[0]) - float(start.split(',')[0])
         travel = max(0, abs(delta) - 10)
         self.width = max(280, self.width + (travel if delta > 0 else -travel))
         if self.width == 280:
@@ -40,6 +41,15 @@ class ResizablePane(Journey):
 
 
 class SplitWidthRestorationTests(unittest.TestCase):
+    def test_restores_a_single_pixel_despite_the_drag_threshold(self):
+        for target in (399, 475):
+            for offset in (-1 / 3, 1 / 3):
+                with self.subTest(target=target, offset=offset):
+                    pane = ResizablePane()
+                    pane.width = target + offset
+                    pane.restore_split_width(lambda entries: math.ceil(pane.width), target, target)
+                    self.assertAlmostEqual(pane.width, target)
+
     def test_restores_the_layout_after_checking_the_minimum(self):
         for width in (399, 347 + 1 / 3, 280):
             with self.subTest(width=width):

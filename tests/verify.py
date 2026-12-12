@@ -1271,7 +1271,18 @@ class Journey:
         for attempt in range(5):
             if abs(rendered_width - original_rendered_width) < 0.001:
                 break
-            self.run("swipe", f"{rendered_width},320", f"{original_rendered_width + correction},320", "--duration", "0.9")
+            if abs(rendered_width - original_rendered_width) < 1:
+                # Two opposing drags cancel the pan threshold so a subpoint correction can register.
+                direction = -1 if rendered_width > self.screen["width"] / 2 - 65 else 1
+                start = round(rendered_width) + direction * 20
+                end = start + direction * 71
+                back = end - direction * 10
+                target = start - direction * 10 + original_rendered_width - rendered_width
+                self.run("swipe", f"{start},320", f"{end},320", "--duration", "0.8", "--delta", "5")
+                time.sleep(self.settle)
+                self.run("swipe", f"{back},320", f"{target},320", "--duration", "0.8", "--delta", "5")
+            else:
+                self.run("swipe", f"{rendered_width},320", f"{original_rendered_width + correction},320", "--duration", "0.9")
             time.sleep(self.settle)
             width = self.wait(f"split-width-restoration-{attempt}", split_width)
             rendered_width = self.rendered_split_width(f"split-width-restoration-{attempt}", width)
@@ -1361,8 +1372,35 @@ class Journey:
                 require(abs(gap - composer_gap) <= 1, "Keep the composer aligned after an off-center drag")
                 self.divider_handle_screenshot(f"handle-from-{side}", new_width, shown=True)
                 width = new_width
+            self.verify_divider_selection(chat, width)
         finally:
             self.restore_split_width(split_width, original_width, original_rendered_width)
+
+    def verify_divider_selection(self, chat, width):
+        """Leave UIKit with a dragged width beyond the limit before replacing the detail."""
+        middle = self.screen["height"] / 2
+        maximum = self.screen["width"] / 2
+        self.run("swipe", f"{width},{middle}", f"{maximum * 1.75},{middle}", "--duration", "0.8", "--delta", "5")
+        time.sleep(max(self.settle, 0.8))
+
+        def row_width(entries):
+            return self.element(entries, chat, "StaticText")["width"]
+
+        settled = self.wait("handle-maximum", row_width)
+        require(abs(settled - maximum) <= 1, "Settle at half the window after dragging past the maximum")
+        self.tap(self.wait("handle-select", lambda entries: self.element(entries, "Select", "Button")))
+        done = self.wait("handle-done", lambda entries: self.element(entries, "Done", "Button"))
+        try:
+            selecting = self.wait("handle-selection", row_width)
+            self.tap(self.wait("handle-select-row", lambda entries: self.element(entries, chat, "StaticText")))
+            self.wait("handle-count", lambda entries: self.element(entries, "1 Conversation Selected", "StaticText"))
+            selected = self.wait("handle-selected", row_width)
+        finally:
+            self.tap(done)
+        self.wait("handle-conversation", lambda entries: self.element(entries, chat, TITLE_ROLES))
+        restored = self.wait("handle-after-done", row_width)
+        for stage, actual in [("Select", selecting), ("selecting a row", selected), ("Done", restored)]:
+            require(abs(actual - settled) <= 1, f"Keep the {settled} pt list after {stage}, got {actual} pt")
 
     def verify_portrait_quick_switch(self):
         first_chat, next_chat = conversation_name(6), conversation_name(7)
