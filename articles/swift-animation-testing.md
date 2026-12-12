@@ -43,9 +43,9 @@ AIと一緒に[SidebarChatApp](https://github.com/zunda-pixel/SidebarChatApp)と
 
 ```text
 FAIL title-follows-pane (relativePosition) [0.457 s…0.819 s, 19 frames]
-    title.detail.minX − divider.midX deviated by up to 43.89 pt in 1 of 19 frames.
+  title.detail.minX − divider.midX deviated by up to 43.89 pt in 1 of 19 frames.
 PASS title-still-after-open (quiescence) [0.869 s…2.167 s, 75 frames]
-    Nothing ran or moved after 0.869 s.
+  Nothing ran or moved after 0.869 s.
 ```
 
 間隔は一瞬だけ63.89ptになり、期待値の20ptから43.89ptズレました。開ききったあとの静止チェックは通っています。元の記録では両方とも通り、移動中のズレは最大0.5ptでした。
@@ -72,14 +72,14 @@ PASS title-still-after-open (quiescence) [0.869 s…2.167 s, 75 frames]
 let interval = AppInstrumentation.shared.begin("transition.open", animation: true)
 
 let animator = UIViewPropertyAnimator.runningPropertyAnimator(
-	withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]
+  withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]
 ) {
-	self.showConversation(id)
-	self.view.layoutIfNeeded()
-	self.detailNavigation?.layoutTitle()
+  self.showConversation(id)
+  self.view.layoutIfNeeded()
+  self.detailNavigation?.layoutTitle()
 }
 animator.addCompletion { _ in
-	AppInstrumentation.shared.end(interval)
+  AppInstrumentation.shared.end(interval)
 }
 ```
 
@@ -91,25 +91,25 @@ import UIKit
 
 @MainActor
 func recordOpening(chat: ChatSplitViewController, window: UIWindow) {
-	let probe = AnimationProbe(
-		scenario: ScenarioRecord(id: "open-conversation", driver: "in-process"),
-		configuration: .init(buildConfiguration: "Debug")
-	)
-	probe.track("divider") { chat.separator }
-	probe.track("title.detail") { chat.detail.navigationItem.titleView }
+  let probe = AnimationProbe(
+    scenario: ScenarioRecord(id: "open-conversation", driver: "in-process"),
+    configuration: .init(buildConfiguration: "Debug")
+  )
+  probe.track("divider") { chat.separator }
+  probe.track("title.detail") { chat.detail.navigationItem.titleView }
 
-	let runner = ScenarioRunner(
-		probe: probe,
-		instrumentation: AppInstrumentation.shared,
-		steps: [.init("select Alex Morgan", at: 0) {
-			chat.toggleRowForTesting(0)
-		}],
-		end: .quietAfter(event: "transition.open", kind: .end, quiet: 1, timeout: 5),
-		output: FileManager.default.temporaryDirectory.appending(path: "trace.json")
-	)
-	runner.run(in: window) { result in
-		print(result)
-	}
+  let runner = ScenarioRunner(
+    probe: probe,
+    instrumentation: AppInstrumentation.shared,
+    steps: [.init("select Alex Morgan", at: 0) {
+      chat.toggleRowForTesting(0)
+    }],
+    end: .quietAfter(event: "transition.open", kind: .end, quiet: 1, timeout: 5),
+    output: FileManager.default.temporaryDirectory.appending(path: "trace.json")
+  )
+  runner.run(in: window) { result in
+    print(result)
+  }
 }
 ```
 
@@ -130,30 +130,30 @@ import Foundation
 import Testing
 
 @Test func titleFollowsDivider() throws {
-	let opening = TimeWindow(
-		from: .event("transition.open", .begin),
-		to: .event("transition.open", .end)
-	)
-	let afterOpening = TimeWindow(
-		from: .event("transition.open", .end, offset: 0.05),
-		to: .traceEnd
-	)
+  let opening = TimeWindow(
+    from: .event("transition.open", .begin),
+    to: .event("transition.open", .end)
+  )
+  let afterOpening = TimeWindow(
+    from: .event("transition.open", .end, offset: 0.05),
+    to: .traceEnd
+  )
 
-	let suite = CheckSuite(id: "open-conversation", checks: [
-		Check("title-follows-pane", .relativePosition(RelativePosition(
-			subject: "title.detail", .minX,
-			reference: "divider", .midX,
-			expected: .value(20), tolerance: 3, window: opening
-		).sampling(leadingGap: 0.1))),
-		Check("title-still-after-open", .quiescence(Quiescence(
-			stillElements: "title.detail", tolerance: 0.5, window: afterOpening
-		))),
-	])
+  let suite = CheckSuite(id: "open-conversation", checks: [
+    Check("title-follows-pane", .relativePosition(RelativePosition(
+      subject: "title.detail", .minX,
+      reference: "divider", .midX,
+      expected: .value(20), tolerance: 3, window: opening
+    ).sampling(leadingGap: 0.1))),
+    Check("title-still-after-open", .quiescence(Quiescence(
+      stillElements: "title.detail", tolerance: 0.5, window: afterOpening
+    ))),
+  ])
 
-	let traceURL = URL(fileURLWithPath: #filePath)
-		.deletingLastPathComponent()
-		.appending(path: "trace.json")
-	try AnimationSwiftTesting.expectTrace(at: traceURL, satisfies: suite)
+  let traceURL = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .appending(path: "trace.json")
+  try AnimationSwiftTesting.expectTrace(at: traceURL, satisfies: suite)
 }
 ```
 
@@ -179,9 +179,9 @@ import Testing
 
 ```swift
 let steps: [ScenarioRunner.Step] = [
-	.init("select Alex Morgan", at: 0) { chat.toggleRowForTesting(0) },
-	.init("deselect Alex Morgan", at: 1.5) { chat.toggleRowForTesting(0) },
-	.init("select Jamie Chen", at: 1.62) { chat.toggleRowForTesting(1) },
+  .init("select Alex Morgan", at: 0) { chat.toggleRowForTesting(0) },
+  .init("deselect Alex Morgan", at: 1.5) { chat.toggleRowForTesting(0) },
+  .init("select Jamie Chen", at: 1.62) { chat.toggleRowForTesting(1) },
 ]
 ```
 
@@ -218,9 +218,9 @@ let steps: [ScenarioRunner.Step] = [
 
 ```swift
 let size = AppInstrumentation.shared.measure(
-	"message.size", input: ["message": "\(id)", "width": "\(width)"]
+  "message.size", input: ["message": "\(id)", "width": "\(width)"]
 ) {
-	cell.systemLayoutSizeFitting(target)
+  cell.systemLayoutSizeFitting(target)
 }
 ```
 
@@ -228,8 +228,8 @@ let size = AppInstrumentation.shared.measure(
 
 ```swift
 let sizing = Check("sizing-no-repeats", .eventBudget(EventBudget(
-	name: "message.size", window: .wholeTrace,
-	maximumDuplicates: 0, minimumCount: 1
+  name: "message.size", window: .wholeTrace,
+  maximumDuplicates: 0, minimumCount: 1
 )))
 ```
 
