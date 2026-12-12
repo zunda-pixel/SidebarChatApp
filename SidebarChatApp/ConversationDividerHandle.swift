@@ -87,7 +87,7 @@ final class ConversationDividerHandle {
             clipsToBounds = true
             accessibilityElementsHidden = true
             capsule.alpha = 0
-            capsule.backgroundColor = .systemGray3
+            capsule.backgroundColor = UIColor.label.withAlphaComponent(0.1)
             capsule.layer.cornerRadius = ConversationDividerHandle.size.width / 2
             capsule.layer.cornerCurve = .continuous
             addSubview(capsule)

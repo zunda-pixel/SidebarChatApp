@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 import signal
+from statistics import median
 import struct
 import subprocess
 import time
@@ -130,6 +131,14 @@ def verify_divider_handle_pixels(width, pixels, edge, *, shown, label="frame"):
     coverage = divider_handle_coverage(width, pixels, edge)
     if shown:
         require(coverage >= 0.9, f"Expected the divider grip centered on the divider near {edge} pt: {label}")
+        center = len(pixels) // width // 2
+        contrast = median(
+            abs(pixels[row * width + edge + offset] - pixels[row * width + edge + background])
+            for row in range(center - 15, center + 16)
+            for background, offsets in [(-12, range(-3, 0)), (12, range(3))]
+            for offset in offsets
+        )
+        require(20 <= contrast <= 32, f"Expected a translucent divider grip, got contrast {contrast}: {label}")
     else:
         require(coverage <= 0.5, f"Expected no divider grip near {edge} pt: {label}")
 
