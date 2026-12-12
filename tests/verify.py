@@ -1350,6 +1350,17 @@ class Journey:
             self.wait("handle-restored", reopened)
             time.sleep(self.settle)
             self.divider_handle_screenshot("handle-restored", width, shown=True)
+
+            for side, direction in [("list", -1), ("detail", 1)]:
+                start = width + direction * 20
+                self.run("swipe", f"{start},{middle}", f"{start + direction * 70},{middle}",
+                         "--duration", "0.9", "--delta", "5")
+                time.sleep(self.settle)
+                new_width, gap = self.wait(f"handle-from-{side}", pane)
+                require((new_width - width) * direction >= 40, f"Resize from 20 pt inside the {side} pane")
+                require(abs(gap - composer_gap) <= 1, "Keep the composer aligned after an off-center drag")
+                self.divider_handle_screenshot(f"handle-from-{side}", new_width, shown=True)
+                width = new_width
         finally:
             self.restore_split_width(split_width, original_width, original_rendered_width)
 
