@@ -276,6 +276,22 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         return max(-inset.top, collectionView.contentSize.height - collectionView.bounds.height + inset.bottom)
     }
 
+    func preserveReadingPosition(during resize: () -> Void) {
+        let position = scrollPosition()
+        let previousEdge = trailingEdge
+        // UIKit chooses a visible row as its scroll target when the text wraps.
+        // Pin the flipped list before it creates the inspector's offset animation.
+        let layout = collectionView.collectionViewLayout as! ChatMessageLayout
+        let previousPin = layout.pinnedEdge
+        if case .latest? = position { layout.pinnedEdge = .latest }
+        defer { layout.pinnedEdge = previousPin }
+
+        resize()
+        restoreScrollPosition(position)
+        view.layoutIfNeeded()
+        animateTrailingEdge(from: previousEdge)
+    }
+
     func restoreScrollPosition(_ position: ScrollPosition?) {
         pendingScrollPosition = position
         if isViewLoaded { view.setNeedsLayout() }
@@ -311,7 +327,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let layout = collectionView.collectionViewLayout as! ChatMessageLayout
         layout.resizeStartAttributes.removeAll()
         if case .oldest? = resizingScrollPosition {
-            layout.keepsOldestVisible = true
+            layout.pinnedEdge = .oldest
             layout.resizeStartAttributes = Dictionary(uniqueKeysWithValues: (0..<messages.count).compactMap { item in
                 let row = IndexPath(item: item, section: 0)
                 guard let attributes = layout.layoutAttributesForItem(at: row)?.copy() as? UICollectionViewLayoutAttributes else { return nil }
@@ -321,7 +337,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
                 return (row, attributes)
             })
         } else {
-            layout.keepsOldestVisible = false
+            layout.pinnedEdge = nil
         }
         resizingPaneWidths = (visiblePaneWidth, visiblePaneWidth)
         for cell in visibleMessageCells {
@@ -367,7 +383,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         bubbleDisplayLink?.invalidate()
         bubbleDisplayLink = nil
         guard isViewLoaded else { return }
-        (collectionView.collectionViewLayout as? ChatMessageLayout)?.keepsOldestVisible = false
+        (collectionView.collectionViewLayout as? ChatMessageLayout)?.pinnedEdge = nil
         (collectionView.collectionViewLayout as? ChatMessageLayout)?.resizeStartAttributes.removeAll()
         if let position = resizingScrollPosition {
             resizingScrollPosition = nil
@@ -473,7 +489,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         pendingScrollPosition = nil
         resizingScrollPosition = nil
         if isViewLoaded, let layout = collectionView.collectionViewLayout as? ChatMessageLayout {
-            layout.keepsOldestVisible = false
+            layout.pinnedEdge = nil
             layout.resizeStartAttributes.removeAll()
         }
         updateComposerVisibility(composer)

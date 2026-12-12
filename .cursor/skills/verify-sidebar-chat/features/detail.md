@@ -857,7 +857,9 @@ back swipe. It requires a visible contact avatar when open, none when closed,
 Chat tab tint absent midway through the swipe and restored after completion.
 For both openings it checks at least three intermediate contact avatar positions
 spanning 40 pt and checks that the title capsule clears Back throughout both round
-trips. Keep `contact-motion.json` and the recording. Repeat after relaunching
+trips. The bottom of “See you at two!” must stay within 1 pt of its initial
+height on every frame, including when the inspector settles. Keep
+`contact-motion.json` and the recording. Repeat after relaunching
 with the contact left open. The conversation must initially fill the screen.
 
 For Slow Animations, start with Alex's conversation open at full width. Record
@@ -868,6 +870,11 @@ with 1.1 s and 1.2 s between taps. Wait six seconds before stopping. Run
 on the recording. Review the first two slides and the interrupted third opening.
 Back must stay fixed, the title must follow the conversation width without
 overlapping Back, and the contact must reverse smoothly and finish open.
+Check that the newest bubble stays above the composer during the reversal.
+At normal speed, close the contact, swipe from (150,350) to (150,550) over
+one second, then repeat the first open and close. Capture the message above
+the composer before and after the round trip. The same message must return
+to its original position without scrolling to the latest message.
 
 The rotation script rotates an already open contact through both landscapes and portrait;
 the original all-frame avatar classifier must find no missing interval. Review

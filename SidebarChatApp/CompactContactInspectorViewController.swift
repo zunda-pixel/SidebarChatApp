@@ -76,7 +76,10 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
             (conversationNavigation.viewControllers.first?.navigationItem.titleView as? ConversationTitleButton)?.showsContact = true
             isClosingContact = false
             isContactVisible = true
-            preserveReadingPosition { split.show(.inspector) }
+            messages.preserveReadingPosition {
+                split.show(.inspector)
+                view.layoutIfNeeded()
+            }
         }
     }
 
@@ -85,17 +88,10 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
         isContactVisible = false
         isClosingContact = true
         (conversationNavigation.viewControllers.first?.navigationItem.titleView as? ConversationTitleButton)?.showsContact = false
-        preserveReadingPosition { split.hide(.inspector) }
-    }
-
-    private func preserveReadingPosition(_ change: () -> Void) {
-        let position = messages.scrollPosition()
-        let trailingEdge = messages.trailingEdge
-        change()
-        view.layoutIfNeeded()
-        messages.restoreScrollPosition(position)
-        messages.view.layoutIfNeeded()
-        messages.animateTrailingEdge(from: trailingEdge)
+        messages.preserveReadingPosition {
+            split.hide(.inspector)
+            view.layoutIfNeeded()
+        }
     }
 
     func navigationController(

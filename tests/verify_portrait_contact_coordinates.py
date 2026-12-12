@@ -13,11 +13,12 @@ import signal
 import subprocess
 import time
 
+from verify_contact_gap_video import bubble_bottom
 from verify_contact_rotation_video import largest_avatar
 
 
 def verify_contact_motion(video):
-    """Track both teal avatars through two complete round trips before the back swipe."""
+    """Track both avatars and the newest bubble for two round trips before the back swipe."""
     def leading_edge(frame, y, left, right):
         row = frame[(669 * y + left) * 3:(669 * y + right) * 3]
         # Require a run of teal pixels to exclude antialiased edges of blue bubbles.
@@ -31,26 +32,38 @@ def verify_contact_motion(video):
                 run = 0
         return None
 
-    # Sample the title and contact avatar center lines on the 669 x 951 pt inner display.
+    # Keep the avatars and the last outgoing bubble from the same decoded frame.
+    # The strip extends into the composer to catch a bubble sliding behind it.
     command = ['ffmpeg', '-v', 'error', '-i', str(video), '-vf',
-               'scale=669:951,crop=669:152:0:0:exact=1,format=rgb24',
-               '-enc_time_base', 'demux', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']
+               'scale=669:951,format=rgb24,split[head][foot];'
+               '[head]crop=669:152:0:0[avatars];[foot]crop=669:64:0:828[bubble];'
+               '[avatars][bubble]vstack',
+               '-enc_time_base', 'filter', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']
     positions = []
     with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
-        while frame := decoder.stdout.read(669 * 152 * 3):
-            positions.append((leading_edge(frame, 48, 0, 320), leading_edge(frame, 132, 430, 669)))
+        while frame := decoder.stdout.read(669 * (152 + 64) * 3):
+            try:
+                bottom = 828 + bubble_bottom(frame[669 * 152 * 3:], 669, 64)
+            except ValueError:
+                bottom = None  # Expected only after leaving the conversation.
+            positions.append((leading_edge(frame, 48, 0, 320), leading_edge(frame, 132, 430, 669), bottom))
         assert decoder.wait() == 0, 'Decode contact recording'
 
     openings = []
     travel = set()
     is_open = False
-    for index, (title, contact) in enumerate(positions):
+    bottoms = []
+    for index, (title, contact, bottom) in enumerate(positions):
+        assert bottom is not None, f'Newest bubble missing at frame {index}'
+        bottoms.append(bottom)
+        assert abs(bottom - bottoms[0]) <= 1, (
+            f'Newest bubble moved at frame {index}: {bottoms[0]} -> {bottom} pt')
         # The avatar is inset 6 pt from the capsule. Back ends at x = 68.
         assert title is not None and title - 6 > 68, f'Title missing or overlapping Back at frame {index}: {title}'
         if is_open:
             if contact is None and title >= positions[0][0] - 4:
                 if len(openings) == 2:
-                    return openings
+                    return {'openings': openings, 'bubbleBottomPoints': bottoms}
                 is_open = False
                 travel.clear()
         elif contact is not None:

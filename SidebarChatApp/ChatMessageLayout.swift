@@ -1,17 +1,26 @@
 import UIKit
 
-/// The flipped message list layout. It keeps the oldest message in place while the pane resizes,
+/// The flipped message list layout. It keeps a pinned edge in place while the pane resizes,
 /// starts newly visible rows at their pre-resize attributes and places a sent bubble over the composer.
 final class ChatMessageLayout: UICollectionViewFlowLayout {
-    var keepsOldestVisible = false
+    enum PinnedEdge { case latest, oldest }
+
+    var pinnedEdge: PinnedEdge?
     var resizeStartAttributes: [IndexPath: UICollectionViewLayoutAttributes] = [:]
 
     override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
-        guard keepsOldestVisible, let collectionView else {
+        guard let pinnedEdge, let collectionView else {
             return super.targetContentOffset(forProposedContentOffset: proposedContentOffset)
         }
         let inset = collectionView.adjustedContentInset
-        return CGPoint(x: proposedContentOffset.x, y: max(-inset.top, collectionViewContentSize.height - collectionView.bounds.height + inset.bottom))
+        let y: CGFloat
+        switch pinnedEdge {
+        case .latest:
+            y = -inset.top
+        case .oldest:
+            y = max(-inset.top, collectionViewContentSize.height - collectionView.bounds.height + inset.bottom)
+        }
+        return CGPoint(x: proposedContentOffset.x, y: y)
     }
 
     var sendSourceFrame: CGRect?
