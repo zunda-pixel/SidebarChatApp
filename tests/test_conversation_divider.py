@@ -23,7 +23,7 @@ class ConversationDividerTests(unittest.TestCase):
 
 
 
-def frame(width=120, height=200, edge=60, grip=True, background=255, line=198, grip_value=230):
+def frame(width=120, height=200, edge=60, grip=True, background=255, line=198, grip_value=204):
     """A settled divider at `edge`, optionally with a 6 pt grip 44 pt tall at the vertical center."""
     pixels = bytearray([background]) * (width * height)
     for y in range(height):
@@ -40,7 +40,7 @@ class DividerHandleTests(unittest.TestCase):
         verify_divider_handle_pixels(width, pixels, 60, shown=True)
 
     def test_grip_in_dark_appearance(self):
-        width, pixels = frame(background=0, line=56, grip_value=26)
+        width, pixels = frame(background=0, line=56, grip_value=51)
         verify_divider_handle_pixels(width, pixels, 60, shown=True)
 
     def test_opaque_grip(self):

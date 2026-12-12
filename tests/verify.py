@@ -138,7 +138,7 @@ def verify_divider_handle_pixels(width, pixels, edge, *, shown, label="frame"):
             for background, offsets in [(-12, range(-3, 0)), (12, range(3))]
             for offset in offsets
         )
-        require(20 <= contrast <= 32, f"Expected a translucent divider grip, got contrast {contrast}: {label}")
+        require(47 <= contrast <= 55, f"Expected a translucent divider grip, got contrast {contrast}: {label}")
     else:
         require(coverage <= 0.5, f"Expected no divider grip near {edge} pt: {label}")
 
