@@ -218,6 +218,10 @@ extension AnimationScenario {
             )
             let reopened = TimeWindow(from: .event("transition.sidebar", .end, occurrence: 1, offset: 0.05), to: .traceEnd)
             return CheckSuite(id: rawValue, checks: [
+                Check("list-visible-until-close", .visibility(Visibility(
+                    elements: "list", window: TimeWindow(from: open.start, to: closing.start),
+                    container: "window", containerAxes: .horizontal, tolerance: 1
+                ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))),
                 Check("closed-state", .finalState(FinalState(
                     at: Self.step(2, offset: -0.05), state: Self.closedState,
                     elements: [ElementExpectation(id: "list", visible: true),

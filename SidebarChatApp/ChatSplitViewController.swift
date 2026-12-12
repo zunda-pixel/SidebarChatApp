@@ -572,8 +572,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         if split.maximumPrimaryColumnWidth != layout.maximumPrimaryWidth {
             split.maximumPrimaryColumnWidth = layout.maximumPrimaryWidth
         }
-        if split.preferredPrimaryColumnWidth != layout.preferredPrimaryWidth {
-            split.preferredPrimaryColumnWidth = layout.preferredPrimaryWidth
+        if split.preferredPrimaryColumnWidth != layout.listWidth {
+            split.preferredPrimaryColumnWidth = layout.listWidth
         }
         // UIKit can clamp the primary column below the preferred width.
         let leading = detailIsExpanded && hingePosition == nil ? -split.primaryColumnWidth : 0
@@ -614,6 +614,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         AppInstrumentation.shared.measure("selection.messages") { messages.showConversation(id) }
         if isNewConversation {
             detailNavigation?.popToRootViewController(animated: conversationIsSelected && sidebarTransition == nil)
+        }
+        // The expansion control belongs to the stationary vertical toolbar.
+        if detailNavigation?.transitionCoordinator == nil {
+            AppInstrumentation.shared.measure("open.toolbar") { navigationItem.setRightBarButton(detailSizeItem, animated: false) }
         }
         if !conversationIsSelected {
             // Lay out the native title while the already-sized detail column is still offscreen.
@@ -680,9 +684,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         updateScrollIndicator()
         separator.isHidden = false
-        if detailNavigation?.transitionCoordinator == nil {
-            AppInstrumentation.shared.measure("open.toolbar") { navigationItem.setRightBarButton(detailSizeItem, animated: false) }
-        }
         AppInstrumentation.shared.measure("open.geometry") { updateColumnGeometry() }
     }
 

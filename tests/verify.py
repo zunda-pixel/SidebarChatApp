@@ -1213,11 +1213,16 @@ class Journey:
         sidebar_row = self.wait("native-sidebar", lambda entries: self.element(entries, "Chat", "StaticText"))
         sidebar_width = self.wait("home-beside-sidebar", lambda entries: self.element(entries, "Item 1", "StaticText"))["x"]
         self.tap(sidebar_row)
-        self.tap(self.wait("before-width-test", lambda entries: self.element(entries, chat, "StaticText")))
+
+        def row(entries):
+            return self.element(entries, chat, "StaticText")
+
+        original_row = self.wait("before-width-test", row)
+        self.tap(original_row)
 
         def split_width(entries):
             self.element(entries, chat, TITLE_ROLES)
-            return self.element(entries, chat, "StaticText")["width"]
+            return row(entries)["width"]
 
         original_width = self.wait("split-before-drag", split_width)
         original_rendered_width = self.rendered_split_width("split-width-original", original_width)
@@ -1239,6 +1244,13 @@ class Journey:
                         f"Clamp the conversation list to the native sidebar width ({sidebar_width} pt)")
 
             self.wait("split-after-drag", minimum_width)
+            self.tap(self.wait("minimum-before-close", row))
+            self.wait("minimum-closed", lambda entries: self.element(entries, "Chat", "StaticText"))
+            closed_row = self.wait("minimum-list-only", row)
+            self.tap(closed_row)
+            self.wait("minimum-reopened", minimum_width)
+            require(abs(closed_row["width"] - original_row["width"]) <= 1,
+                    "Fill the original list area after closing a minimum-width conversation")
         finally:
             self.restore_split_width(split_width, original_width, original_rendered_width)
 

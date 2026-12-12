@@ -50,13 +50,11 @@ struct ChatColumnLayout {
 
     var expandedDetailWidth: CGFloat { fullWidth - toolbarInset }
 
-    /// Keeps the offscreen detail at its settled width. In folded split view, UIKit fits the
-    /// columns into the two reserved display regions. While the divider can be dragged, the detail
-    /// only has to keep the width that the widest list leaves.
+    /// Reserve room for the widest list. Requiring both panes to fit exactly
+    /// can make UIKit collapse the list when the divider is at its minimum.
     var minimumSecondaryWidth: CGFloat {
-        if allowsListResize { return max(0, fullWidth - maximumListWidth - toolbarInset) }
-        if hasSelectionSummary { return 0 }
-        return hingePosition == nil || !showsDetailColumn ? splitDetailWidth : 0
+        if hasSelectionSummary || (hingePosition != nil && showsDetailColumn) { return 0 }
+        return max(0, fullWidth - maximumListWidth - toolbarInset)
     }
 
     var maximumPrimaryWidth: CGFloat {
@@ -69,14 +67,10 @@ struct ChatColumnLayout {
 
     var splitTrailing: CGFloat { showsDetailColumn ? contactInspectorOffset : splitDetailWidth + outgoingInset }
 
-    var preferredPrimaryWidth: CGFloat {
-        showsDetailColumn ? listWidth : max(0, boundsWidth - toolbarInset + outgoingInset)
-    }
-
+    // UIKit can restore a dragged width instead of the preferred width.
+    // Fill the list-only window even when that saved width is narrower.
     var minimumPrimaryWidth: CGFloat {
-        // The preferred width fills the unselected window. Keep the smaller limit
-        // in place so UIKit does not lay out the split twice when a conversation opens.
-        min(Self.minimumListWidth, preferredPrimaryWidth)
+        showsDetailColumn ? min(Self.minimumListWidth, listWidth) : max(0, boundsWidth - toolbarInset + outgoingInset)
     }
 
     /// The list's trailing constraint inside its column.
