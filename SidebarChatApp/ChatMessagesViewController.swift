@@ -472,36 +472,33 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: oldestOffset), animated: false)
     }
 
-    /// Visible bubbles keyed by their position from the oldest message, which stays stable across cell reuse.
-    func visibleBubbles() -> [(id: String, view: UIView)] {
-        visibleCells(prefix: "message.") { $0.bubbleView }
-    }
-
-    /// The visible bubbles' text, keyed like `visibleBubbles()`.
-    func visibleBubbleTexts() -> [(id: String, view: UIView)] {
-        visibleCells(prefix: "text.") { $0.textView }
-    }
-
-    private func messageElementID(for cell: ChatMessageCell) -> String? {
-        guard let id = cell.representedMessageID, let index = messages.firstIndex(where: { $0.id == id }) else { return nil }
-        return "message.\(index)"
+    /// Use the represented message, since a cell's index path can change during reuse.
+    private func messageIndex(for cell: ChatMessageCell) -> Int? {
+        guard let id = cell.representedMessageID else { return nil }
+        return messages.firstIndex { $0.id == id }
     }
 
     override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        guard AppInstrumentation.shared.isRecording, let cell = cell as? ChatMessageCell, let id = messageElementID(for: cell) else { return }
-        AppInstrumentation.shared.event("message.display", input: ["element": id, "cell": String(describing: ObjectIdentifier(cell)), "phase": "begin"])
+        recordDisplay(cell, phase: "begin")
     }
 
     override func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        guard AppInstrumentation.shared.isRecording, let cell = cell as? ChatMessageCell, let id = messageElementID(for: cell) else { return }
-        AppInstrumentation.shared.event("message.display", input: ["element": id, "cell": String(describing: ObjectIdentifier(cell)), "phase": "end"])
+        recordDisplay(cell, phase: "end")
     }
 
-    private func visibleCells(prefix: String, view: (ChatMessageCell) -> UIView) -> [(id: String, view: UIView)] {
+    private func recordDisplay(_ cell: UICollectionViewCell, phase: String) {
+        guard AppInstrumentation.shared.isRecording, let cell = cell as? ChatMessageCell,
+              let index = messageIndex(for: cell) else { return }
+        AppInstrumentation.shared.event("message.display", input: [
+            "element": "message.\(index)", "cell": String(describing: ObjectIdentifier(cell)), "phase": phase
+        ])
+    }
+
+    func visibleMessageViews(prefix: String, view: (ChatMessageCell) -> UIView) -> [(id: String, view: UIView)] {
         guard isViewLoaded else { return [] }
         return collectionView.visibleCells.compactMap { cell in
-            guard let cell = cell as? ChatMessageCell, let id = messageElementID(for: cell) else { return nil }
-            return (prefix + id.dropFirst("message.".count), view(cell))
+            guard let cell = cell as? ChatMessageCell, let index = messageIndex(for: cell) else { return nil }
+            return ("\(prefix)\(index)", view(cell))
         }
     }
 

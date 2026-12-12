@@ -27,8 +27,10 @@ enum AnimationScenario: String, CaseIterable {
     static let interruption: TimeInterval = 0.12
 
     @MainActor
-    func steps(chat: ChatSplitViewController, window: UIWindow, probe: AnimationProbe, folder: URL) -> [ScenarioRunner.Step] {
+    func steps(chat: ChatSplitViewController, probe: AnimationProbe, folder: URL) -> [ScenarioRunner.Step] {
         let open = ScenarioRunner.Step("select Alex Morgan", at: 0) { chat.toggleRowForTesting(0) }
+        let expand = ScenarioRunner.Step("expand", at: Self.settled) { chat.toggleDetailSize() }
+        let restore = ScenarioRunner.Step("restore", at: 2 * Self.settled) { chat.toggleDetailSize() }
         func driven(_ mode: PropertyAnimatorDriver.Mode) -> [ScenarioRunner.Step] {
             [.init("select Alex Morgan with a driven animator", at: 0) {
                 let driver = PropertyAnimatorDriver(
@@ -48,13 +50,11 @@ enum AnimationScenario: String, CaseIterable {
             return driven(.reverse(after: 0.12, resumeAfter: 0.08))
         case .contactTitle, .contactTitleExpanded:
             let expanded = self == .contactTitleExpanded
-            let setup: [ScenarioRunner.Step] = expanded
-                ? [open, .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() }]
-                : [open]
-            let opening = expanded ? 2 : 1
+            let setup = expanded ? [open, expand] : [open]
+            let opening = expanded ? 2 * Self.settled : Self.settled
             return setup + [
-                .init("open contact", at: Double(opening) * Self.settled) { chat.toggleContactForTesting() },
-                .init("close contact", at: Double(opening) * Self.settled + 2.0) { chat.toggleContactForTesting() },
+                .init("open contact", at: opening) { chat.toggleContactForTesting() },
+                .init("close contact", at: opening + 2.0) { chat.toggleContactForTesting() },
             ]
         case .openConversation:
             return [open]
@@ -81,40 +81,28 @@ enum AnimationScenario: String, CaseIterable {
                 .init("select Jamie Chen", at: Self.settled + Self.interruption) { chat.toggleRowForTesting(1) },
             ]
         case .expandRestore:
-            return [
-                open,
-                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
-                .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
-            ]
+            return [open, expand, restore]
         case .expandRestoreInHistory:
-            return [
-                open,
-                .init("scroll back to message 21", at: 1.0) { chat.scrollMessagesForTesting(toMessageAt: 21) },
-                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
-                .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
-            ]
+            let scroll = ScenarioRunner.Step("scroll back to message 21", at: 1.0) {
+                chat.messages.scrollForTesting(toMessageAt: 21)
+            }
+            return [open, scroll, expand, restore]
         case .expandRestoreAtOldest:
-            return [
-                open,
-                .init("scroll to the oldest message", at: 1.0) { chat.scrollMessagesToOldestForTesting() },
-                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
-                .init("restore", at: 2 * Self.settled) { chat.toggleDetailSizeForTesting() },
-            ]
+            let scroll = ScenarioRunner.Step("scroll to the oldest message", at: 1.0) {
+                chat.messages.scrollToOldestForTesting()
+            }
+            return [open, scroll, expand, restore]
         case .expandReverse:
-            return [
-                open,
-                .init("expand", at: Self.settled) { chat.toggleDetailSizeForTesting() },
-                .init("restore", at: Self.settled + Self.interruption) { chat.toggleDetailSizeForTesting() },
-            ]
+            return [open, expand, .init("restore", at: Self.settled + Self.interruption) { chat.toggleDetailSize() }]
         case .sendMessage:
             return [
                 open,
-                .init("type", at: Self.settled) { chat.typeForTesting("On my way") },
-                .init("send", at: Self.settled + 0.2) { chat.sendForTesting() },
+                .init("type", at: Self.settled) { chat.messages.composer.insertTextForTesting("On my way") },
+                .init("send", at: Self.settled + 0.2) { chat.messages.composer.sendForTesting() },
             ]
         case .typeDraft:
             return [open] + (0..<10).map { index in
-                .init("type", at: 1.0 + Double(index) * 0.05) { chat.typeForTesting("a") }
+                .init("type", at: 1.0 + Double(index) * 0.05) { chat.messages.composer.insertTextForTesting("a") }
             }
         }
     }

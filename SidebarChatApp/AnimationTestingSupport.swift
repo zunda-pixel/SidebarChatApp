@@ -124,7 +124,7 @@ enum AnimationTestingSupport {
             state["orientation"] = window.bounds.width > window.bounds.height ? "landscape" : "portrait"
             return state
         }
-        let steps = scenario.steps(chat: chat, window: window, probe: probe, folder: folder).map {
+        let steps = scenario.steps(chat: chat, probe: probe, folder: folder).map {
             ScenarioRunner.Step($0.action, at: $0.at * timeScale, perform: $0.perform)
         }
         let end: ScenarioRunner.EndCondition = switch scenario.end {

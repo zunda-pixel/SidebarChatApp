@@ -114,11 +114,11 @@ extension AnimationScenario {
                 ))),
                 Check("no-work-after-open", .quiescence(Quiescence(
                     events: ["message.size", "list.row.*"],
-                    window: TimeWindow(from: .event("transition.open", .end, offset: 0.05), to: .traceEnd)
+                    window: settled
                 ))),
                 Check("panes-still-after-open", .quiescence(Quiescence(
                     stillElements: "message.*", tolerance: 0.5,
-                    window: TimeWindow(from: .event("transition.open", .end, offset: 0.05), to: .traceEnd)
+                    window: settled
                 ))),
                 Check("main-thread-during-open", .callbackGaps(CallbackGaps(
                     window: open, maximumInterval: AnimationThresholds.callbackInterval
@@ -129,7 +129,7 @@ extension AnimationScenario {
                 ))),
                 Check("title-still-after-open", required: false, .quiescence(Quiescence(
                     stillElements: "title.detail", tolerance: 0.5,
-                    window: TimeWindow(from: .event("transition.open", .end, offset: 0.05), to: .traceEnd)
+                    window: settled
                 ))),
                 Check("open-duration", requirements: Requirements(slowAnimations: .disabled), .intervalDuration(IntervalDuration(
                     name: "transition.open", maximum: AnimationThresholds.openDuration
@@ -165,7 +165,7 @@ extension AnimationScenario {
                     stableFor: 0.8
                 ))),
                 Check("title-visible-after-switch", .visibility(Visibility(
-                    elements: "title.detail", window: TimeWindow(from: .event("transition.open", .end, offset: 0.05), to: .traceEnd)
+                    elements: "title.detail", window: settled
                 ))),
             ])
         case .rotateDuringOpen:
@@ -302,9 +302,6 @@ extension AnimationScenario {
             ])
         case .expandRestore:
             let expanding = TimeWindow(from: .event("transition.detailSize", .begin), to: .event("transition.detailSize", .end))
-            let restoring = TimeWindow(
-                from: .event("transition.detailSize", .begin, occurrence: 1), to: .event("transition.detailSize", .end, occurrence: 1)
-            )
             let resizing = TimeWindow(from: expanding.start, to: .traceEnd)
             let restored = TimeWindow(from: .event("transition.detailSize", .end, occurrence: 1, offset: 0.05), to: .traceEnd)
             return CheckSuite(id: rawValue, checks: [

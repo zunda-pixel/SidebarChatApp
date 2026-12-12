@@ -36,8 +36,12 @@ extension ChatSplitViewController {
             search = floatingSearchControl(in: window)
             return search
         }
-        probe.trackGroup("message.") { [weak self] in self?.messages.visibleBubbles() ?? [] }
-        probe.trackGroup("text.") { [weak self] in self?.messages.visibleBubbleTexts() ?? [] }
+        probe.trackGroup("message.") { [weak self] in
+            self?.messages.visibleMessageViews(prefix: "message.", view: \.bubbleView) ?? []
+        }
+        probe.trackGroup("text.") { [weak self] in
+            self?.messages.visibleMessageViews(prefix: "text.", view: \.textView) ?? []
+        }
     }
 
     var animationTestingState: [String: String] {
@@ -62,31 +66,12 @@ extension ChatSplitViewController {
         list.toggleSelection(at: IndexPath(item: row, section: 0))
     }
 
-    func typeForTesting(_ text: String) {
-        messages.composer.insertTextForTesting(text)
-    }
-
     func toggleContactForTesting() {
         (detail.navigationItem.titleView as? UIButton)?.sendActions(for: .primaryActionTriggered)
     }
-
-    func toggleDetailSizeForTesting() {
-        toggleDetailSize()
-    }
-
-    func scrollMessagesForTesting(toMessageAt index: Int) {
-        messages.scrollForTesting(toMessageAt: index)
-    }
-
-    func scrollMessagesToOldestForTesting() {
-        messages.scrollToOldestForTesting()
-    }
-
-    func sendForTesting() {
-        messages.composer.sendForTesting()
-    }
 }
 
+@MainActor
 private func label(in view: UIView, text: String) -> UILabel? {
     if let label = view as? UILabel, label.text == text { return label }
     for subview in view.subviews {
