@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Keep the title avatar aligned with the received bubbles during contact opening/closing.
 
-Record a landscape-left, light, default-text-size Jamie Chen conversation opening
-and closing its contact. Works with both split and expanded conversations.
+Record Jamie Chen opening and closing in landscape-left, light appearance,
+with default or extra-small text. Works in split and expanded conversations.
 """
 import argparse
 from verify_contact_video import frames, pixel, is_received_bubble
@@ -23,6 +23,8 @@ def geometry(frame):
               if sum(is_title_avatar(pixel(frame, x, y)) for y in range(36, 60, 2)) >= 6]
     if not avatar:
         return None
+    # A blue message behind the bar can also contribute isolated teal pixels.
+    width = max(x for x in avatar if x - avatar[0] < 64) - avatar[0] + 1
     # Require white above and below a bounded grey run. The inspector can dim the
     # list background to a similar grey, but that is not a message bubble.
     for x in range(0, 800):
@@ -37,10 +39,13 @@ def geometry(frame):
                 if 12 <= y - start <= 80:
                     above = any(min(pixel(frame, x, yy)) >= 248 for yy in range(max(80, start - 12), start, 2))
                     below = any(min(pixel(frame, x, yy)) >= 248 for yy in range(y, min(550, y + 12), 2))
-                    interior = sum(is_bubble_core(pixel(frame, xx, start + 4))
-                                   for xx in range(x + 12, x + 92, 2))
-                    if above and below and interior >= 32:
-                        return avatar[0], x
+                    # The text can cross a single scanline, especially at small sizes.
+                    if above and below and any(
+                        all(is_bubble_core(pixel(frame, x + dx, yy)) for dx in (4, 8, 12)) and
+                        sum(is_bubble_core(pixel(frame, xx, yy)) for xx in range(x + 12, x + 92, 2)) >= 32
+                        for yy in range(start, y)
+                    ):
+                        return avatar[0], x, width
                 start = None
     raise ValueError("Received bubbles must remain visible beside the title")
 
@@ -53,10 +58,13 @@ def verify(path, tolerance):
     if len(missing) > 3:
         raise ValueError(f"Title avatar not measurable at frames {missing[:12]}")
     first = next(sample for sample in samples if sample is not None)
+    for i, sample in enumerate(samples):
+        if sample and abs(sample[2] - first[2]) > 2:
+            raise ValueError(f"Title avatar width changed from {first[2]} to {sample[2]} pt at frame {i}")
     baseline = first[0] - first[1]
     errors = [(abs(avatar - bubble - baseline), i, avatar, bubble)
               for i, sample in enumerate(samples) if sample is not None
-              for avatar, bubble in [sample]]
+              for avatar, bubble, _ in [sample]]
     error, index, avatar, bubble = max(errors)
     if error > tolerance:
         raise ValueError(f"Title drifted {error} pt from the conversation at frame {index}: "

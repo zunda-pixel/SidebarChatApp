@@ -119,6 +119,7 @@ final class DetailTitleAligner: NSObject {
             if let titleParent {
                 control.removeFromSuperview()
                 titleParent.insertSubview(control, at: min(titleIndex, titleParent.subviews.count))
+                control.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
                 control.translatesAutoresizingMaskIntoConstraints = titleTranslates
                 control.frame = titleFrame
                 NSLayoutConstraint.activate(titleConstraints)
@@ -159,6 +160,8 @@ final class DetailTitleAligner: NSObject {
                 ancestor = view.superview
             }
             NSLayoutConstraint.deactivate(titleConstraints)
+            // Keep the native title host’s text size while the bar hosts the control.
+            control.traitOverrides.preferredContentSizeCategory = control.traitCollection.preferredContentSizeCategory
             control.removeFromSuperview()
             geometry.navigationBar.addSubview(control)
             control.translatesAutoresizingMaskIntoConstraints = true
