@@ -7,10 +7,10 @@ final class ChatDetailViewController: UIViewController {
             setNeedsUpdateProperties()
         }
     }
-    var onShowContact: ((String) -> Void)?
+    var onTitleTap: ((String) -> Void)?
     private lazy var titleButton = ConversationTitleButton(name: "", primaryAction: UIAction { [weak self] _ in
         guard let self, let conversationTitle else { return }
-        onShowContact?(conversationTitle)
+        onTitleTap?(conversationTitle)
     })
 
     override func viewDidLoad() {

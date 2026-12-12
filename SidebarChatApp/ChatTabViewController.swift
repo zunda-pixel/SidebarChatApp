@@ -50,12 +50,12 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         // Lead with the title, as the split list does.
         stackListPane.navigationItem.style = .editor
         stackListPane.navigationItem.backButtonDisplayMode = .minimal
-        stackList.onSelectionChange = { [weak self] id in
+        stackList.onConversationSelectionChange = { [weak self] id in
             guard let id else { return }
             self?.pushConversation(id)
         }
         stackDetailPane.navigationItem.backButtonDisplayMode = .minimal
-        stackMessages.onOpenMeetingPlace = { [weak self] in
+        stackMessages.onMeetingPlaceTap = { [weak self] in
             guard let self, topViewController === stackDetailDestination, transitionCoordinator == nil else { return }
             let navigation = stackInspector?.conversationNavigation ?? self
             navigation.pushViewController(MeetingPlaceViewController(), animated: true)
@@ -232,7 +232,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             updateTabBarForStack(animated: false)
         case .split:
             chat.list.search = state.search
-            stackList.selectConversation(nil)
+            stackList.setSelectedConversation(nil)
             if destinationSize == nil { clearStackDetail() }
             chat.restoreConversation(state.conversation, scrollPosition: state.scrollPosition)
             layoutDestination(chat, size: destinationSize)
@@ -321,7 +321,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
            }) {
             return
         }
-        stackList.selectConversation(nil)
+        stackList.setSelectedConversation(nil)
         guard topViewController === stackListPane else { return }
         configureStackConversation(id, size: view.bounds.size)
         pushViewController(stackDetailDestination, animated: true)

@@ -20,7 +20,7 @@ extension ChatSplitViewController {
         list.onSelectionModeChange = { [weak self] count, updateList in
             self?.updateSelectionSummary(count, updateList: updateList)
         }
-        list.onMultipleSelectionChange = { [weak self] count in
+        list.onSelectionCountChange = { [weak self] count in
             self?.selectionSummary.controller?.showCount(count)
         }
     }
@@ -61,7 +61,7 @@ extension ChatSplitViewController {
                 self.separator.isHidden = false
             } else {
                 if !animate { self.split.setViewController(self.detailNavigation, for: .secondary) }
-                self.navigationItem.setRightBarButton(self.selection.isSelected ? self.detailSizeItem : nil, animated: false)
+                self.navigationItem.setRightBarButton(self.selection.isSelected ? self.expansionItem : nil, animated: false)
             }
             if !animate { self.separator.isHidden = !self.showsDetailColumn }
             self.updateColumnGeometry()

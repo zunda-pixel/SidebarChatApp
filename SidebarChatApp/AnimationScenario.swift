@@ -29,8 +29,8 @@ enum AnimationScenario: String, CaseIterable {
     @MainActor
     func steps(chat: ChatSplitViewController, probe: AnimationProbe, folder: URL) -> [ScenarioRunner.Step] {
         let open = ScenarioRunner.Step("select Alex Morgan", at: 0) { chat.toggleRowForTesting(0) }
-        let expand = ScenarioRunner.Step("expand", at: Self.settled) { chat.toggleDetailSize() }
-        let restore = ScenarioRunner.Step("restore", at: 2 * Self.settled) { chat.toggleDetailSize() }
+        let expand = ScenarioRunner.Step("expand", at: Self.settled) { chat.toggleDetailExpansion() }
+        let restore = ScenarioRunner.Step("restore", at: 2 * Self.settled) { chat.toggleDetailExpansion() }
         func driven(_ mode: PropertyAnimatorDriver.Mode) -> [ScenarioRunner.Step] {
             [.init("select Alex Morgan with a driven animator", at: 0) {
                 let driver = PropertyAnimatorDriver(
@@ -93,7 +93,7 @@ enum AnimationScenario: String, CaseIterable {
             }
             return [open, scroll, expand, restore]
         case .expandReverse:
-            return [open, expand, .init("restore", at: Self.settled + Self.interruption) { chat.toggleDetailSize() }]
+            return [open, expand, .init("restore", at: Self.settled + Self.interruption) { chat.toggleDetailExpansion() }]
         case .sendMessage:
             return [
                 open,

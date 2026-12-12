@@ -95,7 +95,7 @@ extension UINavigationItem {
 
     /// Shows the conversation title as a glass capsule. The plain title stays set for the back
     /// button menu, state restoration and accessibility.
-    func setConversationTitle(_ title: String?, showContact: @escaping (String) -> Void) {
+    func setConversationTitle(_ title: String?, onTitleTap: @escaping (String) -> Void) {
         if self.title != title {
             self.title = title
         }
@@ -114,7 +114,7 @@ extension UINavigationItem {
             name: title,
             primaryAction: UIAction { [weak self] _ in
                 guard let name = self?.title else { return }
-                showContact(name)
+                onTitleTap(name)
             }
         )
         button.sizeToFit()

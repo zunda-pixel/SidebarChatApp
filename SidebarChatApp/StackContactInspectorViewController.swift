@@ -3,15 +3,15 @@ import UIKit
 /// Keeps a wide portrait conversation and its contact in native split columns.
 final class StackContactInspectorViewController: UIViewController, UINavigationControllerDelegate, UISplitViewControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
-    private let onClosed: () -> Void
+    private let onContactClosed: () -> Void
     private enum ContactState { case hidden, visible, closing }
     private var contactState = ContactState.hidden
     private let messages: ChatMessagesViewController
     let conversationNavigation: UINavigationController
     var isContactVisible: Bool { contactState == .visible }
 
-    init(conversation: UIViewController, messages: ChatMessagesViewController, name: String, onClosed: @escaping () -> Void) {
-        self.onClosed = onClosed
+    init(conversation: UIViewController, messages: ChatMessagesViewController, name: String, onContactClosed: @escaping () -> Void) {
+        self.onContactClosed = onContactClosed
         self.messages = messages
         conversationNavigation = UINavigationController(rootViewController: conversation)
         super.init(nibName: nil, bundle: nil)
@@ -111,7 +111,7 @@ final class StackContactInspectorViewController: UIViewController, UINavigationC
         contactState = .hidden
         DispatchQueue.main.async { [weak self] in
             guard let self, !isContactVisible else { return }
-            onClosed()
+            onContactClosed()
         }
     }
 

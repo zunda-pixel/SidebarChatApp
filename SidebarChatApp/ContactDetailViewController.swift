@@ -39,16 +39,16 @@ final class ContactDetailViewController: UIViewController {
     let name: String
     let phoneNumber: String
     let email: String
-    private let onClose: () -> Void
+    private let onCloseRequest: () -> Void
     private var toggles: [Toggle: Bool] = [
         .hideAlerts: false, .readReceipts: true, .sharedWithYou: true, .focusStatus: true, .autoTranslate: false
     ]
     private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
-    init(name: String, onClose: @escaping () -> Void) {
+    init(name: String, onCloseRequest: @escaping () -> Void) {
         self.name = name
-        self.onClose = onClose
+        self.onCloseRequest = onCloseRequest
         let number = name.unicodeScalars.reduce(0) { ($0 + Int($1.value)) % 100 }
         phoneNumber = String(format: "+1 (555) 01%02d", number)
         email = name.lowercased().split(separator: " ").joined(separator: ".") + "@example.com"
@@ -63,7 +63,7 @@ final class ContactDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Self.backgroundColor
-        let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [onClose] _ in onClose() })
+        let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [onCloseRequest] _ in onCloseRequest() })
         close.accessibilityLabel = "Close"
         navigationItem.setLeftBarButton(close, animated: false)
         collectionView.backgroundColor = .clear
@@ -261,5 +261,5 @@ private extension UIFont {
 }
 
 #Preview("Contact") {
-    UINavigationController(rootViewController: ContactDetailViewController(name: "Alex Morgan", onClose: {}))
+    UINavigationController(rootViewController: ContactDetailViewController(name: "Alex Morgan", onCloseRequest: {}))
 }

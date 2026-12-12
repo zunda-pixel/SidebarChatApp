@@ -321,8 +321,8 @@ def verify(path, row=None, interrupted=False):
                 errors.append(f"{timestamp}: the visible message width changes")
             if message and any(abs(message[i] - final_message[i]) > 3 for i in (2, 3)):
                 errors.append(f"{timestamp}: the message moves vertically")
-    # clearConversation fades the divider out before a reversal. Its settled line
-    # is required above; a visible moving line is checked whenever one is detected.
+    # The settled divider is required above. During a reversal, check the
+    # moving line whenever it can be detected.
     if not title_checks or not message_checks or (not interrupted and not divider_checks):
         errors.append("Too few intermediate frames. Record at 60 fps with Slow Animations enabled.")
     if errors:

@@ -163,7 +163,7 @@ extension ChatSplitViewController {
             messages.animateTrailingEdge(from: previousTrailingEdge)
         }
         if isConversationOnTop {
-            showDetailSizeControl()
+            showExpansionButton()
         }
     }
 }

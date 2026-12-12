@@ -40,7 +40,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         },
         visibleCells: { [weak self] in self?.visibleMessageCells ?? [] }
     )
-    var onOpenMeetingPlace: (() -> Void)?
+    var onMeetingPlaceTap: (() -> Void)?
     var onScroll: (() -> Void)?
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -129,7 +129,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         cell.configure(
             text: message.text,
             isOutgoing: message.isOutgoing,
-            action: message.opensMeetingPlace ? onOpenMeetingPlace : nil
+            action: message.opensMeetingPlace ? onMeetingPlaceTap : nil
         )
         cell.resizeBubble(toMaximumWidth: maximumBubbleWidth)
         cell.setTrailingBubbleInset(trailingBubbleInset)
@@ -405,7 +405,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         applyScrollPosition(position)
     }
 
-    func prepareForPresentation() {
+    func layoutMessagesBeforeOpening() {
         // Finish the new cells' internal layout before the pane starts moving.
         // Otherwise their first layout inherits the sidebar's animation.
         view.layoutIfNeeded()
@@ -536,7 +536,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             scale: traitCollection.displayScale, layoutDirection: traitCollection.layoutDirection
         )
         let measurement = measurer.size(
-            for: input, text: item.text, hasAction: item.opensMeetingPlace && onOpenMeetingPlace != nil,
+            for: input, text: item.text, hasAction: item.opensMeetingPlace && onMeetingPlaceTap != nil,
             traitCollection: traitCollection
         )
         if indexPath.item == 0, messageLayout.sendSourceFrame != nil {
@@ -658,7 +658,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     messages.showConversation(conversation.id)
     let pane = ChatInputPane(content: messages)
     pane.title = conversation.title
-    messages.onOpenMeetingPlace = { [weak pane] in
+    messages.onMeetingPlaceTap = { [weak pane] in
         pane?.navigationController?.pushViewController(MeetingPlaceViewController(), animated: true)
     }
     return UINavigationController(rootViewController: pane)

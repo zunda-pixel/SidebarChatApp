@@ -13,7 +13,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private let messageSession: ChatMessageSession
     private(set) var selectedConversationID: Conversation.ID?
-    private var selectingConversations = false
+    private var isInSelectionMode = false
     private var checkedConversationIDs: Set<Conversation.ID> {
         Set((collectionView.indexPathsForSelectedItems ?? []).compactMap { dataSource.itemIdentifier(for: $0) })
     }
@@ -46,7 +46,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }()
     private lazy var selectItem = {
         let item = UIBarButtonItem(title: "Select", primaryAction: UIAction { [weak self] _ in
-            self?.setSelectingConversations(true)
+            self?.setSelectionModeEnabled(true)
         })
         item.identifier = "chat.selectionAction"
         return item
@@ -55,7 +55,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let item = UIBarButtonItem(
             systemItem: .done,
             primaryAction: UIAction { [weak self] _ in
-                self?.setSelectingConversations(false)
+                self?.setSelectionModeEnabled(false)
             }
         )
         item.isSpringLoaded = true
@@ -96,7 +96,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        guard !selectionAwaitsSearchDismissal, !selectingConversations else { return }
+        guard !selectionAwaitsSearchDismissal, !isInSelectionMode else { return }
         search.text = searchText
     }
 
@@ -117,7 +117,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         if selectionAwaitsSearchDismissal {
             selectionAwaitsSearchDismissal = false
             searchController.searchBar.text = search.text
-            onSelectionChange?(selectedConversationID)
+            onConversationSelectionChange?(selectedConversationID)
         } else {
             search.text = searchController.searchBar.text ?? ""
         }
@@ -163,9 +163,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         if updatesToolbar { updateSelectionToolbar(animated: animated) }
         if presentation == .split {
             item.setRightBarButtonItems([selectBarSpace], animated: false)
-            selectBar.topItem?.setRightBarButton(selectingConversations ? doneItem : selectItem, animated: animated)
+            selectBar.topItem?.setRightBarButton(isInSelectionMode ? doneItem : selectItem, animated: animated)
         } else {
-            item.setRightBarButtonItems(selectingConversations ? [trashItem, doneItem] : [selectItem], animated: animated)
+            item.setRightBarButtonItems(isInSelectionMode ? [trashItem, doneItem] : [selectItem], animated: animated)
         }
     }
 
@@ -181,24 +181,24 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let toolbarTransitionIdentifier = "chat.bottomControl"
         item.searchBarPlacementBarButtonItem.identifier = toolbarTransitionIdentifier
         trashItem.identifier = toolbarTransitionIdentifier
-        if !selectingConversations {
+        if !isInSelectionMode {
             item.searchBarPlacementAllowsToolbarIntegration = presentation == .split
             item.searchController = searchControls.controller
             searchControls.controller.searchBar.text = search.text
         }
         let toolbarItems: [UIBarButtonItem] = switch presentation {
         case .stack: []
-        case .split: selectingConversations ? [.flexibleSpace(), trashItem] : [item.searchBarPlacementBarButtonItem]
+        case .split: isInSelectionMode ? [.flexibleSpace(), trashItem] : [item.searchBarPlacementBarButtonItem]
         }
         // Keep the outgoing search view attached until UIKit matches the toolbar items.
         host.setToolbarItems(toolbarItems, animated: animated)
-        if selectingConversations { searchControls.remove(from: item) }
+        if isInSelectionMode { searchControls.remove(from: item) }
         host.navigationController?.setToolbarHidden(toolbarItems.isEmpty, animated: animated)
     }
 
-    func setSelectingConversations(_ selecting: Bool) {
-        guard selectingConversations != selecting else { return }
-        selectingConversations = selecting
+    func setSelectionModeEnabled(_ selecting: Bool) {
+        guard isInSelectionMode != selecting else { return }
+        isInSelectionMode = selecting
         if !selecting {
             for row in collectionView.indexPathsForSelectedItems ?? [] {
                 collectionView.deselectItem(at: row, animated: false)
@@ -256,10 +256,10 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         confirmation.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
             guard let self else { return }
             if let selectedConversationID, ids.contains(selectedConversationID) {
-                selectConversation(nil)
+                setSelectedConversation(nil)
             }
             messageSession.deleteConversations(ids)
-            setSelectingConversations(false)
+            setSelectionModeEnabled(false)
             reloadConversations()
             onDeleteConversations?(ids)
         })
@@ -271,7 +271,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         contextMenuConfigurationForItemsAt indexPaths: [IndexPath],
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard !selectingConversations, let indexPath = indexPaths.first,
+        guard !isInSelectionMode, let indexPath = indexPaths.first,
               let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
         return UIContextMenuConfiguration(identifier: id as NSUUID, previewProvider: nil) { [weak self] _ in
             UIMenu(children: [
@@ -308,9 +308,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         return UITargetedPreview(view: cell, parameters: parameters)
     }
 
-    var onSelectionChange: ((Conversation.ID?) -> Void)?
+    var onConversationSelectionChange: ((Conversation.ID?) -> Void)?
     var onSelectionModeChange: ((Int?, @escaping (Bool) -> Void) -> Void)?
-    var onMultipleSelectionChange: ((Int) -> Void)?
+    var onSelectionCountChange: ((Int) -> Void)?
     var onScrollBeginDragging: (() -> Void)?
     var onScroll: (() -> Void)?
 
@@ -324,27 +324,28 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         onScroll?()
     }
 
-    func toggleSelection(at row: IndexPath) {
+    func handleRowTap(at row: IndexPath) {
         guard let id = dataSource.itemIdentifier(for: row) else { return }
-        if selectingConversations {
+        if isInSelectionMode {
             if isChecked(at: row.item) {
                 collectionView.deselectItem(at: row, animated: false)
             } else {
                 collectionView.selectItem(at: row, animated: false, scrollPosition: [])
             }
-            refreshSelection(at: row)
+            updateMultipleSelection(at: row)
             return
         }
-        selectConversation(selectedConversationID == id ? nil : id)
+        setSelectedConversation(selectedConversationID == id ? nil : id)
         if searchControls.controller.isActive {
             selectionAwaitsSearchDismissal = true
             searchControls.controller.isActive = false
         } else {
-            onSelectionChange?(selectedConversationID)
+            onConversationSelectionChange?(selectedConversationID)
         }
     }
 
-    func selectConversation(_ id: Conversation.ID?) {
+    /// Change the highlighted row without requesting navigation.
+    func setSelectedConversation(_ id: Conversation.ID?) {
         guard id != selectedConversationID else { return }
         let previousRow = selectedRow
         selectedConversationID = id
@@ -397,7 +398,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         super.viewDidLoad()
         var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         configuration.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
-            guard let self, !selectingConversations,
+            guard let self, !isInSelectionMode,
                   let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
             let delete = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
                 completion(false)
@@ -502,16 +503,16 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        setSelectingConversations(false)
+        setSelectionModeEnabled(false)
     }
 
     private func updateSelection(of cell: ConversationTitleCell, at indexPath: IndexPath) {
-        let selected = selectingConversations ? isChecked(at: indexPath.item) : indexPath == selectedRow
+        let selected = isInSelectionMode ? isChecked(at: indexPath.item) : indexPath == selectedRow
         AppInstrumentation.shared.event("list.row.selection", input: [
             "row": "\(indexPath.item)", "selected": "\(selected)",
         ])
         cell.applySelection(
-            selected, showsCheckmark: selectingConversations,
+            selected, showsCheckmark: isInSelectionMode,
             joinsPrevious: isChecked(at: indexPath.item - 1),
             joinsNext: isChecked(at: indexPath.item + 1)
         )
@@ -522,12 +523,12 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         return collectionView.indexPathsForSelectedItems?.contains(IndexPath(item: index, section: 0)) == true
     }
 
-    private func refreshSelection(at row: IndexPath) {
+    private func updateMultipleSelection(at row: IndexPath) {
         // The checkmark background joins adjacent checked rows.
         let neighbors = max(0, row.item - 1)...(row.item + 1)
         refreshVisibleRows(neighbors.map { IndexPath(item: $0, section: row.section) })
         updateTrashItem()
-        onMultipleSelectionChange?(checkedConversationIDs.count)
+        onSelectionCountChange?(checkedConversationIDs.count)
     }
 
     override func collectionView(
@@ -539,21 +540,21 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     override func collectionView(
         _ collectionView: UICollectionView, didBeginMultipleSelectionInteractionAt indexPath: IndexPath
     ) {
-        setSelectingConversations(true)
+        setSelectionModeEnabled(true)
     }
 
     override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        if selectingConversations {
-            refreshSelection(at: indexPath)
+        if isInSelectionMode {
+            updateMultipleSelection(at: indexPath)
             return
         }
         collectionView.deselectItem(at: indexPath, animated: false)
-        toggleSelection(at: indexPath)
+        handleRowTap(at: indexPath)
     }
 
     override func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
-        if selectingConversations {
-            refreshSelection(at: indexPath)
+        if isInSelectionMode {
+            updateMultipleSelection(at: indexPath)
         }
     }
 }

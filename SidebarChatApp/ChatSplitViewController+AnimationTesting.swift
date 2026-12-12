@@ -63,7 +63,7 @@ extension ChatSplitViewController {
     }
 
     func toggleRowForTesting(_ row: Int) {
-        list.toggleSelection(at: IndexPath(item: row, section: 0))
+        list.handleRowTap(at: IndexPath(item: row, section: 0))
     }
 
     func toggleContactForTesting() {

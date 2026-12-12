@@ -48,9 +48,9 @@ extension ChatSplitViewController {
                 showPendingConversation()
             } else if sidebar.preferredLayout == .tile || hasSelectionSummary {
                 // Clear the retained conversation first so ending selection cannot restore it.
-                clearConversation()
+                clearConversationSelection()
                 if hasSelectionSummary {
-                    list.setSelectingConversations(false)
+                    list.setSelectionModeEnabled(false)
                 } else if selection.detailID != nil {
                     startTitleAlignment(outgoing: true)
                 }
@@ -71,7 +71,7 @@ extension ChatSplitViewController {
                 sidebar.preferredLayout = selection.isSelected ? .overlap : .tile
             }
             if !selection.isSelected {
-                hideDetail()
+                clearDetailContent()
             }
             view.layoutIfNeeded()
             titleAligner.stop()
@@ -101,7 +101,7 @@ extension ChatSplitViewController {
         selection.pendingID = nil
         // The opening sidebar clears the conversation as it moves.
         if !openTiledSidebar() {
-            dismissConversation()
+            closeConversationImmediately()
         }
     }
 

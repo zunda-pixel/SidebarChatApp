@@ -35,7 +35,7 @@ final class ConversationTransitionControl: UIControl {
         defer { trackedRow = nil }
         guard let touch, let trackedRow, continueTracking(touch, with: event),
               conversationRow(at: touch.location(in: self)) == trackedRow else { return }
-        chat?.list.toggleSelection(at: trackedRow)
+        chat?.list.handleRowTap(at: trackedRow)
     }
 
     private func conversationRow(at point: CGPoint) -> IndexPath? {
