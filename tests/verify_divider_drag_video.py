@@ -41,14 +41,20 @@ def tiled_width(frame, index):
             f"Detail dimmed behind the list at frame {index}")
     width = divider_width(frame)
     edge = round(width * WIDTH / 951)
-    avatar = 0
+    avatar = []
     for column in range(edge, min(edge + 100, CONTENT_RIGHT)):
-        for row in range(29, 48, 3):
+        matches = 0
+        for row in range(35, 42):
             pixel = (row * WIDTH + column) * 3
             red, green, blue = frame[pixel:pixel + 3]
             if red < 110 and green - red > 20 and blue - red > 25 and abs(blue - green) < 45:
-                avatar += 1
-    require(avatar >= 10, f"Missing conversation title beside the list at frame {index}")
+                matches += 1
+        if matches >= 4:
+            avatar.append(column)
+    require(len(avatar) >= 10, f"Missing conversation title beside the list at frame {index}")
+    inset = avatar[0] * 951 / WIDTH - width
+    require(abs(inset - 26) <= 2,
+            f"Avatar is {inset:.1f} pt from divider at frame {index}, expected 26 pt")
     return width
 
 
@@ -88,14 +94,14 @@ def check_regrab(widths):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video")
-    parser.add_argument("--repeat", action="store_true", help="Check Jamie Chen's split through right, left, left, right drags")
+    parser.add_argument("--repeat", action="store_true", help="Check the split through right, left, left, right drags")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--slow", action="store_true")
     mode.add_argument("--regrab", action="store_true")
     args = parser.parse_args()
     if args.repeat and args.regrab:
         parser.error("--repeat and --regrab use different recordings")
-    track = [tiled_width(frame, index) if args.repeat else divider_width(frame)
+    track = [tiled_width(frame, index) if args.repeat or args.regrab else divider_width(frame)
              for index, frame in enumerate(frames(args.video, fps=FPS))]
     if args.regrab:
         check_regrab(track)

@@ -7,12 +7,13 @@ import UIKit
 @MainActor
 final class DetailTitleAligner: NSObject {
     enum Handoff: Equatable {
-        case conversation, contact
+        case conversation, contact, divider
 
         var eventName: StaticString {
             switch self {
             case .conversation: "title.openHostRestore"
             case .contact: "title.hostRestore"
+            case .divider: "title.dividerHostRestore"
             }
         }
     }
@@ -54,6 +55,7 @@ final class DetailTitleAligner: NSObject {
     private var finishing: (since: CFTimeInterval, settledFrames: Int)?
 
     var isActive: Bool { link != nil || contactLink != nil }
+    var blocksDividerDrag: Bool { isActive && handoff != .divider }
 
     /// `onSettle` runs when the correction ends on its own after `finish()`.
     init(geometry: @escaping () -> Geometry?, onSettle: @escaping () -> Void) {
@@ -78,7 +80,7 @@ final class DetailTitleAligner: NSObject {
             update.requiresContinuousUpdates = true
             contactLink = update
             update.isEnabled = true
-            if handoff == .conversation {
+            if handoff == .conversation || handoff == .divider {
                 // Attach the live title before its first moving frame.
                 AppInstrumentation.shared.measure("title.prepare") { correctTitle() }
                 CATransaction.flush()
@@ -136,6 +138,12 @@ final class DetailTitleAligner: NSObject {
     }
 
     @objc private func correct(_ link: CADisplayLink) { correctTitle() }
+
+    func layoutDividerTitle(at width: CGFloat) {
+        guard handoff == .divider, titleParent != nil, let control, let geometry = geometry() else { return }
+        let leading = CGPoint(x: width + titleInset, y: 0)
+        control.frame.origin.x = geometry.navigationBar.convert(leading, from: geometry.window).x
+    }
 
     private func correctTitle() {
         guard let geometry = geometry() else { return }
@@ -221,6 +229,7 @@ final class DetailTitleAligner: NSObject {
             }
         }
         sample = (paneX, sampledTitleX)
+        guard handoff != .divider else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if followsPane {

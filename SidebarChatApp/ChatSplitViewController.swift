@@ -401,7 +401,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     private var isMovingPanes: Bool {
-        sidebarTransition != nil || titleAligner.isActive || detailSizeTransition != nil || selectionSummaryTransition != nil
+        sidebarTransition != nil || titleAligner.blocksDividerDrag || detailSizeTransition != nil || selectionSummaryTransition != nil
     }
 
     func updateScrollIndicator(show: Bool = false) {
@@ -627,6 +627,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split.preferredDisplayMode = .oneBesideSecondary
         }
         appliedListResize = layout.allowsListResize
+        titleAligner.layoutDividerTitle(at: layout.listWidth)
         updateDividerHandle()
     }
 
@@ -1004,11 +1005,20 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             let pan = drag as? UIPanGestureRecognizer
             let start = location - (pan?.translation(in: split.view).x ?? 0)
             dividerDrag = (start, width, !interrupted && pan == nil)
-            guard interrupted || pan != nil else { return }
-            stopDividerReturn()
+            if let dividerReturn {
+                dividerReturn.pauseAnimation()
+                return
+            }
+            guard pan != nil else { return }
             draggedWidth = width
             fallthrough
         case .changed:
+            if dividerReturn != nil {
+                let width = visibleDividerWidth
+                stopDividerReturn()
+                dividerDrag?.width = width
+                draggedWidth = width
+            }
             guard let dividerDrag else { return }
             let width = dividerDrag.width + location - dividerDrag.location
             let limited = layout.limitedListWidth(width)
@@ -1017,6 +1027,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             rememberListWidth(limited, fullWidth: layout.fullWidth)
             updateColumnGeometry()
         case .ended, .cancelled:
+            dividerReturn?.startAnimation()
             finishDividerDrag()
             dividerDrag = nil
         default: break
@@ -1036,6 +1047,9 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
               !UIAccessibility.isReduceMotionEnabled, UIView.areAnimationsEnabled else {
             updateColumnGeometry()
             return
+        }
+        if detailNavigation?.topViewController === detail {
+            startTitleAlignment(followingPane: true, handoff: .divider)
         }
         messages.beginBubbleResize()
         let animator = UIViewPropertyAnimator(

@@ -525,7 +525,8 @@ divider follows immediately.
 
 ### Repeated divider drags
 
-On an unfolded, landscape-left Duo in dark appearance at default text size, open Jamie Chen.
+On an unfolded, landscape-left Duo at default text size, open Jamie Chen in dark appearance
+or Avery Brooks in light appearance.
 Note the original width and drag the grip to the maximum (475.5 pt). The last drag below
 starts 20 pt inside the detail so it uses the extended hit area rather than the native grip.
 
@@ -546,6 +547,9 @@ python3 tests/verify_divider_drag_video.py /tmp/repeated.mp4 --repeat
 Repeat with Slow Animations, `delay=3.1`, a separate recording and `--slow` on the video check.
 Keep both videos and review the releases: the list must neither cover the conversation nor
 disappear. The title must stay beside the divider and the latest outgoing bubble must not dim.
+The avatar's leading edge must stay 26 ± 2 pt from the divider through both returns and
+the interrupted return in the preceding procedure. Check the name and chevron move with the
+avatar, with no second slide as the title returns to its native host.
 Turn off Slow Animations, relaunch and reopen Jamie Chen. Save a screenshot and `sim-use ui`
 outline with the list still at half width and the title and composer to its right. Restore
 the original width.
