@@ -22,18 +22,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
     let separator = ConversationDividerLine()
     let dividerHandle = ConversationDividerHandle()
-    private static let listFractionKey = "ChatListWidthFraction"
-    /// The list's share of the window beside a conversation. UIKit also remembers a dragged column
-    /// width across launches, so keep this in step with it.
-    private var listFraction: CGFloat = {
-        let stored = UserDefaults.standard.double(forKey: ChatSplitViewController.listFractionKey)
-        return stored > 0 ? stored : ChatColumnLayout.defaultListFraction
-    }()
+    private var savedWidth = SavedListWidth()
     private var isFollowingDivider = false
-    private var draggedWidth: CGFloat?
-    private static let interruptedDragKey = "ChatInterruptedDividerDrag"
-    private var keepsDividerWidth = UserDefaults.standard.bool(forKey: ChatSplitViewController.interruptedDragKey)
-    private var dividerDrag: (location: CGFloat, width: CGFloat, usesNativeDivider: Bool)?
+    private struct DividerDrag {
+        let startLocation: CGFloat
+        var startWidth: CGFloat
+        let usesNativeDivider: Bool
+        // UIKit supplies the live width until it reaches a limit or we take over.
+        var width: CGFloat?
+    }
+    private var dividerDrag: DividerDrag?
     private var dividerReturn: UIViewPropertyAnimator?
     /// Whether the window is changing size, when UIKit can briefly clamp the list column.
     private var isTransitioningSize = false
@@ -498,10 +496,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             // can briefly collapse the primary column as UIKit replaces the conversation.
             hasSelectionSummary: hasSelectionSummary,
             contactInspectorOffset: contactInspectorOffset,
-            listFraction: listFraction,
+            listFraction: savedWidth.fraction,
             allowsListResize: allowsListResize,
-            draggedWidth: allowsListResize ? draggedWidth : nil,
-            keepsDividerWidth: showsDetailColumn && hingePosition == nil && (keepsDividerWidth || hasSelectionSummary)
+            draggedWidth: allowsListResize ? dividerDrag?.width : nil,
+            keepsDividerWidth: showsDetailColumn && hingePosition == nil && (savedWidth.isPinned || hasSelectionSummary)
         )
     }
 
@@ -534,23 +532,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// Adopts the list width UIKit sets while the person drags the divider, so the detail and its
     /// bubbles take the remaining width. Also adopts a width UIKit restored from an earlier launch.
     private func followDraggedDivider() {
-        guard !isFollowingDivider, appliedListResize, allowsListResize, draggedWidth == nil else { return }
+        guard !isFollowingDivider, appliedListResize, allowsListResize, dividerDrag?.width == nil else { return }
         let layout = columnLayout
         guard !layout.keepsDividerWidth else { return }
         let width = split.primaryColumnWidth
         guard abs(width - layout.listWidth) >= 0.5,
               width >= ChatColumnLayout.minimumListWidth - 0.5, width <= layout.maximumListWidth + 0.5,
               layout.fullWidth > 0 else { return }
-        rememberListWidth(width, fullWidth: layout.fullWidth)
+        savedWidth.remember(width, fullWidth: layout.fullWidth)
         isFollowingDivider = true
         updateColumnGeometry()
         isFollowingDivider = false
-    }
-
-    private func rememberListWidth(_ width: CGFloat, fullWidth: CGFloat) {
-        guard listFraction != width / fullWidth else { return }
-        listFraction = width / fullWidth
-        UserDefaults.standard.set(Double(listFraction), forKey: Self.listFractionKey)
     }
 
     /// The grip stays with the visible divider beside a conversation in split view, including
@@ -597,7 +589,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// columns synchronously.
     func updateColumnGeometry() {
         if !allowsListResize {
-            draggedWidth = nil
             dividerDrag = nil
             stopDividerReturn()
         }
@@ -1028,45 +1019,39 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             let width = interrupted ? visibleDividerWidth : split.primaryColumnWidth
             let pan = drag as? UIPanGestureRecognizer
             let start = location - (pan?.translation(in: split.view).x ?? 0)
-            dividerDrag = (start, width, !interrupted && pan == nil)
+            dividerDrag = DividerDrag(startLocation: start, startWidth: width, usesNativeDivider: !interrupted && pan == nil)
             if let dividerReturn {
                 dividerReturn.pauseAnimation()
                 return
             }
             guard pan != nil else { return }
-            draggedWidth = width
             fallthrough
         case .changed:
             if dividerReturn != nil {
                 let width = visibleDividerWidth
                 stopDividerReturn()
-                dividerDrag?.width = width
-                draggedWidth = width
+                dividerDrag?.startWidth = width
             }
-            guard let dividerDrag else { return }
-            let width = dividerDrag.width + location - dividerDrag.location
+            guard let drag = dividerDrag else { return }
+            let width = drag.startWidth + location - drag.startLocation
             let limited = layout.limitedListWidth(width)
-            guard width != limited || draggedWidth != nil || layout.keepsDividerWidth else { return }
-            draggedWidth = layout.resistedListWidth(width, startingAt: dividerDrag.width)
-            rememberListWidth(limited, fullWidth: layout.fullWidth)
+            if drag.usesNativeDivider, drag.width == nil, !layout.keepsDividerWidth, width == limited { return }
+            dividerDrag?.width = layout.resistedListWidth(width, startingAt: drag.startWidth)
+            savedWidth.remember(limited, fullWidth: layout.fullWidth)
             updateColumnGeometry()
         case .ended, .cancelled:
             dividerReturn?.startAnimation()
             finishDividerDrag()
-            dividerDrag = nil
         default: break
         }
     }
 
     private func finishDividerDrag() {
-        guard let draggedWidth else { return }
-        self.draggedWidth = nil
-        let beyondLimit = abs(draggedWidth - columnLayout.listWidth) >= 0.5
-        let pinWidth = hasSelectionSummary || dividerDrag?.usesNativeDivider == false || !beyondLimit
-        if keepsDividerWidth != pinWidth {
-            keepsDividerWidth = pinWidth
-            UserDefaults.standard.set(pinWidth, forKey: Self.interruptedDragKey)
-        }
+        let drag = dividerDrag
+        dividerDrag = nil
+        guard let drag, let width = drag.width else { return }
+        let beyondLimit = abs(width - columnLayout.listWidth) >= 0.5
+        savedWidth.isPinned = hasSelectionSummary || !drag.usesNativeDivider || !beyondLimit
         guard beyondLimit,
               !UIAccessibility.isReduceMotionEnabled, UIView.areAnimationsEnabled else {
             updateColumnGeometry()

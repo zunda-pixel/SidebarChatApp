@@ -1,4 +1,30 @@
-import CoreGraphics
+import Foundation
+
+/// Keep the app’s saved width in step with UIKit’s own divider preference.
+struct SavedListWidth {
+    private static let fractionKey = "ChatListWidthFraction"
+    private static let pinKey = "ChatInterruptedDividerDrag"
+
+    private(set) var fraction: CGFloat
+    var isPinned = UserDefaults.standard.bool(forKey: pinKey) {
+        didSet {
+            if isPinned != oldValue { UserDefaults.standard.set(isPinned, forKey: Self.pinKey) }
+        }
+    }
+
+    init() {
+        let stored = UserDefaults.standard.double(forKey: Self.fractionKey)
+        fraction = stored > 0 ? stored : ChatColumnLayout.defaultListFraction
+    }
+
+    mutating func remember(_ width: CGFloat, fullWidth: CGFloat) {
+        let newFraction = width / fullWidth
+        guard fraction != newFraction else { return }
+        fraction = newFraction
+        UserDefaults.standard.set(Double(fraction), forKey: Self.fractionKey)
+    }
+}
+
 
 /// The Chat split's column sizes for the current window, hinge and selection.
 ///
