@@ -1,7 +1,7 @@
 import UIKit
 
 /// Keeps a wide portrait conversation and its contact in native split columns.
-final class CompactContactInspectorViewController: UIViewController, UINavigationControllerDelegate, UISplitViewControllerDelegate {
+final class StackContactInspectorViewController: UIViewController, UINavigationControllerDelegate, UISplitViewControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let onClosed: () -> Void
     private enum ContactState { case hidden, visible, closing }

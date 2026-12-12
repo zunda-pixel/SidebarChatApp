@@ -118,9 +118,9 @@ enum AnimationTestingSupport {
         chat.installAnimationTestingProbes(probe)
         probe.trackState {
             var state = chat.animationTestingState
-            let compact = chatTab.compactState
-            state["placement"] = compact.usesCompactStack ? "tabBar" : "sidebar"
-            state["compactDetail"] = compact.title ?? "none"
+            let stack = chatTab.stackNavigationState
+            state["placement"] = stack.isActive ? "tabBar" : "sidebar"
+            state["compactDetail"] = stack.title ?? "none"
             state["orientation"] = window.bounds.width > window.bounds.height ? "landscape" : "portrait"
             return state
         }

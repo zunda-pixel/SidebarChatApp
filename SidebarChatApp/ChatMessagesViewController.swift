@@ -226,7 +226,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         defer { messageLayout.pinnedEdge = previousPin }
 
         resize()
-        restoreScrollPosition(position)
+        restoreScrollPositionOnNextLayout(position)
         view.layoutIfNeeded()
 
         // UIKit adds a new width spring on each reversal while the earlier
@@ -242,7 +242,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
     }
 
-    func restoreScrollPosition(_ position: ScrollPosition?) {
+    func restoreScrollPositionOnNextLayout(_ position: ScrollPosition?) {
         pendingScrollPosition = position
         if isViewLoaded { view.setNeedsLayout() }
     }
@@ -367,7 +367,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateMessageInsets()
-        if presentation == .compact {
+        if presentation == .stack {
             updatePaneWidth(view.safeAreaLayoutGuide.layoutFrame.width)
         }
         let position = pendingScrollPosition ?? resizingScrollPosition
@@ -652,7 +652,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
 #Preview("Message") {
     let session = ChatMessageSession()
-    let messages = ChatMessagesViewController(presentation: .compact, messageSession: session)
+    let messages = ChatMessagesViewController(presentation: .stack, messageSession: session)
     let conversation = session.conversations[0]
     session.drafts[conversation.id] = "Message draft"
     messages.showConversation(conversation.id)

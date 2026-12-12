@@ -73,23 +73,23 @@ final class ConversationTabBarController: UITabBarController {
         let widthClass = incomingWidthClass ?? traitCollection.horizontalSizeClass
         let target = placement(for: size, widthClass: widthClass)
         let chat = selectedViewController as? ChatTabViewController
-        let updateChat = chat?.prepareDetailRotation(to: target == .tabBar ? .compact : .split, size: size)
-        guard target != sidebar.preferredPlacement || updateChat != nil else { return }
+        let applyChatTransition = chat?.prepareNavigationTransition(to: target == .tabBar ? .stack : .split, size: size)
+        guard target != sidebar.preferredPlacement || applyChatTransition != nil else { return }
         rotatingPlacement = target
         let keepsSidebarClosed = chat?.hasConversationContent == true
         if target == .sidebar, keepsSidebarClosed { sidebar.isHidden = true }
         sidebar.preferredPlacement = target
-        updateChat?()
+        applyChatTransition?()
         if !coordinator.animate(alongsideTransition: { [weak self] _ in
             if target == .sidebar, keepsSidebarClosed { self?.sidebar.isHidden = true }
         }, completion: { [weak self] _ in
             guard let self, rotatingPlacement == target else { return }
             if target == .sidebar, keepsSidebarClosed { sidebar.isHidden = true }
-            if updateChat != nil { chat?.finishDetailRotation() }
+            if applyChatTransition != nil { chat?.finishNavigationTransition() }
             rotatingPlacement = nil
             view.setNeedsLayout()
         }) {
-            if updateChat != nil { chat?.finishDetailRotation() }
+            if applyChatTransition != nil { chat?.finishNavigationTransition() }
             rotatingPlacement = nil
         }
     }
@@ -100,7 +100,7 @@ final class ConversationTabBarController: UITabBarController {
         let placement = rotatingPlacement ?? placement(for: view.bounds.size, widthClass: traitCollection.horizontalSizeClass)
         if sidebar.preferredPlacement != placement {
             sidebar.preferredPlacement = placement
-            (selectedViewController as? ChatTabViewController)?.requestContentLayoutUpdate()
+            (selectedViewController as? ChatTabViewController)?.schedulePresentationUpdate()
         }
     }
 }

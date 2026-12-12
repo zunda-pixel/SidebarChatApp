@@ -15,7 +15,7 @@ final class ConversationSearchControls {
         self.onScopeChange = onScopeChange
         controller.obscuresBackgroundDuringPresentation = false
         // Below the title, the focused search bar takes the navigation bar's place as UIKit does by default.
-        controller.hidesNavigationBarDuringPresentation = presentation == .compact
+        controller.hidesNavigationBarDuringPresentation = presentation == .stack
         controller.searchBar.delegate = delegate
         controller.delegate = delegate
         controller.searchBar.placeholder = "Search"

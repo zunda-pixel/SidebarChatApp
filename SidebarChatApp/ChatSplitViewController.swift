@@ -651,7 +651,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             list.selectConversation(id)
             setDetailTitle(conversation.title)
             showConversation(id)
-            messages.restoreScrollPosition(scrollPosition)
+            messages.restoreScrollPositionOnNextLayout(scrollPosition)
             navigationItem.setRightBarButton(detailSizeItem, animated: false)
         }
     }
