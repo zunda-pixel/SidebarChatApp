@@ -483,7 +483,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             listFraction: listFraction,
             allowsListResize: allowsListResize,
             draggedWidth: allowsListResize ? draggedWidth : nil,
-            keepsDividerWidth: allowsListResize && keepsDividerWidth
+            keepsDividerWidth: showsDetailColumn && hingePosition == nil && keepsDividerWidth
         )
     }
 
@@ -605,6 +605,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         if splitTrailing.constant != layout.splitTrailing {
             splitTrailing.constant = layout.splitTrailing
+        }
+        if layout.keepsDividerWidth, split.maximumPrimaryColumnWidth != layout.maximumPrimaryWidth {
+            split.maximumPrimaryColumnWidth = layout.maximumPrimaryWidth
         }
         if split.minimumPrimaryColumnWidth != layout.minimumPrimaryWidth {
             split.minimumPrimaryColumnWidth = layout.minimumPrimaryWidth

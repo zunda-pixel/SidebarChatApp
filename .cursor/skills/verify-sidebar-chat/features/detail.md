@@ -116,6 +116,42 @@ python3 tests/verify_selection_video.py --sidebar-entry "$output/entry.mp4"
 
 The check requires FFmpeg and keeps every frame of the 60 fps recording. It looks at the strip left of the vertical toolbar buttons while the detail enters and fails when an incoming bubble's fill is taller than one bubble, which happens when a copy of the bubble is drawn offset vertically. Before the fix, UIKit sometimes applied a transient leading safe-area inset to the detail while the sidebar hid. The flipped message list was resized inside the animation, its scroll position jumped and returned, and a copy of “They make their own iced tea, too.” drifted up behind the title. The failure is intermittent, so relaunch and repeat the recording at least six times, alternating Sam Rivera and Jordan Park (`520,387`). Before the fix it failed in four of six runs. Review the frames where the pane first appears under the toolbar and keep the recordings.
 
+### First open at a saved divider width
+
+On the Duo inner display in landscape-left (951 × 669 pt, dark, default text size), open Jordan Park. Read the original row width with `sim-use ui` and substitute it for 400 in the first swipe. Drag the native divider past its maximum, then start 20 pt to the right of the settled divider and drag to the minimum. This leaves UIKit remembering a wider column than the app. Confirm the row is 280 pt wide before relaunching.
+
+```sh
+sim-use ios batch --step 'swipe 400,335 725,335 --duration 0.7 --delta 5' --step 'sleep 0.85' \
+  --step 'swipe 495,335 85,335 --duration 0.9 --delta 5' --step 'sleep 0.9'
+sim-use ui
+output="$(mktemp -d /tmp/divider-width.XXXXXX)"
+xcrun simctl launch --terminate-running-process "$SIM_USE_DEVICE" com.example.SidebarChatApp
+sleep 1.3
+sim-use tap --point 98,145
+sleep 1.1
+sim-use record-video --fps 60 --output "$output/first-and-second.mp4" &
+recording=$!
+sleep 1
+sim-use ios batch --step 'tap --point 418,205' --step 'sleep 1.55' \
+  --step 'tap --point 118,205' --step 'sleep 1.3' --step 'tap --point 418,285' --step 'sleep 1.35'
+kill -INT "$recording"
+wait "$recording"
+python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario close-then-reopen --record --output "$output/normal"
+(
+  key=com.apple.UIKit.SimulatorSlowMotionAnimationState
+  set_slow_animations() {
+    xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -s "$key" "$1"
+    xcrun simctl spawn "$SIM_USE_DEVICE" notifyutil -p "$key"
+  }
+  trap 'set_slow_animations 0' EXIT
+  set_slow_animations 1
+  python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario close-then-reopen --record \
+    --time-scale 10 --expect-slow-animations enabled --output "$output/slow"
+)
+```
+
+Review consecutive frames of Jamie Chen opening after launch and Sam Rivera opening after deselection. The divider and detail leading edge must move together to x = 280 pt while the right toolbar stays still. Incoming bubbles must stay clear of the list without a correction at the end. Keep the videos and reports. Require `divider-follows-detail-reopening` within 1 pt and `sizing-within-baseline` in both runs. Run `reselect-during-close` to check interruption, then drag the divider back to its original width.
+
 ### Divider on the first open after launch
 
 Use the inner iPhone Duo display in landscape-left with light appearance and default text size. Terminate the app so the recording shows the first selection after launch. Launch it, select Chat in the sidebar and leave the sidebar open. Record selecting Jamie Chen, the second row, and keep the settled split view. With Slow Animations enabled, wait ten seconds after the tap instead of three.

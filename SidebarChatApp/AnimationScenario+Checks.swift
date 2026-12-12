@@ -242,6 +242,10 @@ extension AnimationScenario {
                     .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
                 Check("divider-visible-reopening", .visibility(Visibility(elements: "divider", window: reopening)
                     .sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
+                Check("divider-follows-detail-reopening", .relativePosition(RelativePosition(
+                    subject: "divider", .maxX, reference: "detail", .minX,
+                    expected: .value(0), tolerance: 1, window: reopening
+                ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))),
                 // The grip leaves with the divider in the commit that ends the slide at the screen edge.
                 Check("grip-visible-closing", .visibility(Visibility(elements: "grip.*", window: TimeWindow(
                     from: closing.start, to: .event("transition.sidebar", .end, offset: -0.05)
