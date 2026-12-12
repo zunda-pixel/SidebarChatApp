@@ -102,7 +102,7 @@ extension ChatSplitViewController {
             updateList(self.selectionSummary.toolbar == nil)
             self.view.layoutIfNeeded()
             self.selectionSummary.toolbar?.layout(
-                in: self.list.view, showingTrash: summary != nil, query: self.search.text,
+                in: self.list.view, showingTrash: summary != nil, query: self.list.search.text,
                 searchOffset: self.sidebarTransition == nil ? self.selectionSummary.searchCenterOffset : 0,
                 trashEnabled: (summary?.count ?? 0) > 0
             )
@@ -124,7 +124,7 @@ extension ChatSplitViewController {
         guard selectionSummary.toolbar == nil, let navigation = listColumn.navigationController else { return }
         let transition = SelectionToolbarTransition(toolbar: navigation.toolbar, container: navigation.view)
         transition.layout(
-            in: list.view, showingTrash: hasSelectionSummary, query: search.text,
+            in: list.view, showingTrash: hasSelectionSummary, query: list.search.text,
             searchOffset: selectionSummary.searchCenterOffset, trashEnabled: (selectionSummary.controller?.count ?? 0) > 0
         )
         selectionSummary.toolbar = transition

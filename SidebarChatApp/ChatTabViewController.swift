@@ -56,12 +56,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         compactDetailPane.navigationItem.backButtonDisplayMode = .minimal
         compactMessages.onOpenMeetingPlace = { [weak self] in
             guard let self, topViewController === compactDetailDestination, transitionCoordinator == nil else { return }
-            let destination = MeetingPlaceViewController()
-            if let compactInspector {
-                compactInspector.conversationNavigation.pushViewController(destination, animated: true)
-            } else {
-                pushViewController(destination, animated: true)
-            }
+            let navigation = compactInspector?.conversationNavigation ?? self
+            navigation.pushViewController(MeetingPlaceViewController(), animated: true)
         }
     }
 
@@ -167,8 +163,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let id = currentConversation
         return LayoutState(
             conversation: id,
-            scrollPosition: usesCompactStack ? compactMessages.scrollPosition() : chat.messageScrollPosition,
-            search: usesCompactStack ? compactList.search : chat.search,
+            scrollPosition: usesCompactStack ? compactMessages.scrollPosition() : chat.messages.scrollPosition(),
+            search: usesCompactStack ? compactList.search : chat.list.search,
             contactName: includingContact ? id.flatMap { messageSession.conversation(withID: $0)?.title } : nil
         )
     }
@@ -223,7 +219,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         (navigationBar as? ChatNavigationBar)?.passesThroughBackground = target == .split
         switch target {
         case .compact:
-            compactList.setSearch(state.search)
+            compactList.search = state.search
             if destinationSize == nil { chat.restoreConversation(nil) }
             if let conversation = state.conversation {
                 configureCompactConversation(conversation, size: destinationSize ?? view.bounds.size)
@@ -234,8 +230,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             }
             updateCompactTabBar(animated: false)
         case .split:
-            chat.setSearch(state.search)
-            compactList.clearSelection()
+            chat.list.search = state.search
+            compactList.selectConversation(nil)
             if destinationSize == nil { clearCompactDetail() }
             chat.restoreConversation(state.conversation, scrollPosition: state.scrollPosition)
             prepareDestination(chat, size: destinationSize)
@@ -324,7 +320,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
            }) {
             return
         }
-        compactList.clearSelection()
+        compactList.selectConversation(nil)
         guard topViewController === compactListPane else { return }
         configureCompactConversation(id, size: view.bounds.size)
         pushViewController(compactDetailDestination, animated: true)

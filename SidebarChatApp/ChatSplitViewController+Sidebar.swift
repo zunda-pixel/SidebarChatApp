@@ -18,10 +18,6 @@ extension ChatSplitViewController {
         return row
     }
 
-    func toggleConversationSelection(at row: IndexPath) {
-        list.toggleSelection(at: row)
-    }
-
     func sidebarVisibilityWillChange(
         _ sidebar: UITabBarController.Sidebar, animator: any UITabBarController.Sidebar.Animating
     ) {

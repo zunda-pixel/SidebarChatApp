@@ -14,8 +14,7 @@ struct ChatMessage: Identifiable, Sendable {
 }
 
 final class ChatMessageSession: NSObject {
-    static let didSendMessage = Notification.Name("ChatMessageSession.didSendMessage")
-    static let didDeleteMessage = Notification.Name("ChatMessageSession.didDeleteMessage")
+    static let didChangeMessages = Notification.Name("ChatMessageSession.didChangeMessages")
     private static let sampleLatestMessage = "See you at two!"
     private(set) var conversations = [
         "Alex Morgan", "Jamie Chen", "Sam Rivera", "Jordan Park",
@@ -52,14 +51,18 @@ final class ChatMessageSession: NSObject {
         guard histories[id] != nil else { return nil }
         let message = ChatMessage(text: text, isOutgoing: true, sentAt: .now)
         histories[id]?.append(message)
-        NotificationCenter.default.post(name: Self.didSendMessage, object: self, userInfo: ["conversationID": id])
+        notifyMessagesChanged(in: id)
         return message
     }
 
     func deleteMessage(_ messageID: ChatMessage.ID, in id: Conversation.ID) {
         guard let index = histories[id]?.firstIndex(where: { $0.id == messageID }) else { return }
         histories[id]?.remove(at: index)
-        NotificationCenter.default.post(name: Self.didDeleteMessage, object: self, userInfo: ["conversationID": id])
+        notifyMessagesChanged(in: id)
+    }
+
+    private func notifyMessagesChanged(in id: Conversation.ID) {
+        NotificationCenter.default.post(name: Self.didChangeMessages, object: self, userInfo: ["conversationID": id])
     }
 
     private func sampleMessages(for title: String) -> [ChatMessage] {

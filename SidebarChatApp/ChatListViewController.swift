@@ -66,7 +66,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let item = UIBarButtonItem(
             systemItem: .trash,
             primaryAction: UIAction { [weak self] _ in
-                self?.confirmDeletion()
+                guard let self else { return }
+                confirmDeletion(of: checkedConversationIDs, from: trashItem)
             }
         )
         item.accessibilityLabel = "Delete Selected Conversations"
@@ -80,24 +81,23 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     private var selectionAwaitsSearchDismissal = false
 
     private lazy var searchControls = ConversationSearchControls(presentation: presentation, delegate: self) {
-        [weak self] scope in
-        guard let self else { return }
-        setSearch(ConversationSearch(text: search.text, scope: scope))
+        [weak self] scope in self?.search.scope = scope
     }
 
-    private(set) var search = ConversationSearch()
     private var matchingMessagePreviews: [Conversation.ID: String] = [:]
-
-    func setSearch(_ search: ConversationSearch) {
-        guard self.search != search else { return }
-        self.search = search
-        searchControls.update(search)
-        filterConversations()
+    var search = ConversationSearch() {
+        didSet {
+            guard search != oldValue else { return }
+            searchControls.update(search)
+            guard reloadConversations() else { return }
+            let top = CGPoint(x: 0, y: -collectionView.adjustedContentInset.top)
+            collectionView.setContentOffset(top, animated: false)
+        }
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         guard !selectionAwaitsSearchDismissal, !selectingConversations else { return }
-        setSearch(ConversationSearch(text: searchText, scope: search.scope))
+        search.text = searchText
     }
 
     /// Reports whether the search field is focused, so the split can let UIKit present it.
@@ -119,13 +119,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             searchController.searchBar.text = search.text
             onSelectionChange?(selectedConversationID)
         } else {
-            setSearch(ConversationSearch(text: searchController.searchBar.text ?? "", scope: search.scope))
+            search.text = searchController.searchBar.text ?? ""
         }
-    }
-
-    private func filterConversations() {
-        guard reloadConversations() else { return }
-        collectionView.setContentOffset(CGPoint(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
     }
 
     @discardableResult
@@ -139,16 +134,19 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         } else {
             contentUnavailableConfiguration = nil
         }
-        let currentIDs = dataSource.snapshot().itemIdentifiers
-        let changedPreviews = ids.filter { matchingMessagePreviews[$0] != previews[$0] }
+        let current = dataSource.snapshot()
+        let idsChanged = current.itemIdentifiers != ids
+        let changedPreviews = ids.filter {
+            matchingMessagePreviews[$0] != previews[$0] && current.indexOfItem($0) != nil
+        }
         matchingMessagePreviews = previews
-        guard currentIDs != ids || !changedPreviews.isEmpty else { return false }
+        guard idsChanged || !changedPreviews.isEmpty else { return false }
         var snapshot = NSDiffableDataSourceSnapshot<Int, Conversation.ID>()
         snapshot.appendSections([0])
         snapshot.appendItems(ids)
-        snapshot.reconfigureItems(changedPreviews.filter(Set(currentIDs).contains))
+        snapshot.reconfigureItems(changedPreviews)
         dataSource.apply(snapshot, animatingDifferences: false)
-        return currentIDs != ids
+        return idsChanged
     }
 
     func installSelectionControls(in host: UIViewController) {
@@ -239,8 +237,14 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         trashItem.accessibilityValue = count == 1 ? "1 conversation selected" : "\(count) conversations selected"
     }
 
-    private func confirmDeletion() {
-        confirmDeletion(of: checkedConversationIDs, from: trashItem)
+    private func visibleCell(for id: Conversation.ID) -> ConversationTitleCell? {
+        guard let row = dataSource.indexPath(for: id) else { return nil }
+        return collectionView.cellForItem(at: row) as? ConversationTitleCell
+    }
+
+    private func confirmDeletion(of id: Conversation.ID) {
+        guard let cell = visibleCell(for: id) else { return }
+        confirmDeletion(of: [id], from: cell)
     }
 
     private func confirmDeletion(of ids: Set<Conversation.ID>, from source: any UIPopoverPresentationControllerSourceItem) {
@@ -252,7 +256,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         confirmation.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
             guard let self else { return }
             if let selectedConversationID, ids.contains(selectedConversationID) {
-                clearSelection()
+                selectConversation(nil)
             }
             messageSession.deleteConversations(ids)
             setSelectingConversations(false)
@@ -272,9 +276,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         return UIContextMenuConfiguration(identifier: id as NSUUID, previewProvider: nil) { [weak self] _ in
             UIMenu(children: [
                 UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
-                    guard let self, let row = self.dataSource.indexPath(for: id),
-                          let cell = collectionView.cellForItem(at: row) else { return }
-                    self.confirmDeletion(of: [id], from: cell)
+                    self?.confirmDeletion(of: id)
                 }
             ])
         }
@@ -298,8 +300,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private func rowPreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
         // A deleted conversation has no row to return to.
-        guard let id = configuration.identifier as? UUID, let row = dataSource.indexPath(for: id),
-              let cell = collectionView.cellForItem(at: row) as? ConversationTitleCell else { return nil }
+        guard let id = configuration.identifier as? UUID, let cell = visibleCell(for: id) else { return nil }
         let parameters = UIPreviewParameters()
         // Lift the row in the shape of its selection background, over an opaque background.
         parameters.visiblePath = cell.selectionOutline
@@ -334,7 +335,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             refreshSelection(at: row)
             return
         }
-        setSelectedConversationID(selectedConversationID == id ? nil : id)
+        selectConversation(selectedConversationID == id ? nil : id)
         if searchControls.controller.isActive {
             selectionAwaitsSearchDismissal = true
             searchControls.controller.isActive = false
@@ -343,15 +344,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
     }
 
-    func selectConversation(_ id: Conversation.ID) {
-        setSelectedConversationID(id)
-    }
-
-    func clearSelection() {
-        setSelectedConversationID(nil)
-    }
-
-    private func setSelectedConversationID(_ id: Conversation.ID?) {
+    func selectConversation(_ id: Conversation.ID?) {
         guard id != selectedConversationID else { return }
         let previousRow = selectedRow
         selectedConversationID = id
@@ -408,9 +401,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
                   let id = dataSource.itemIdentifier(for: indexPath) else { return nil }
             let delete = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
                 completion(false)
-                guard let self, let row = dataSource.indexPath(for: id),
-                      let cell = collectionView.cellForItem(at: row) else { return }
-                confirmDeletion(of: [id], from: cell)
+                self?.confirmDeletion(of: id)
             }
             delete.image = UIImage(systemName: "trash")
             let actions = UISwipeActionsConfiguration(actions: [delete])
@@ -441,23 +432,20 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsMultipleSelectionDuringEditing = true
         collectionView.backgroundColor = conversationPaneBackground
-        for name in [ChatMessageSession.didSendMessage, ChatMessageSession.didDeleteMessage] {
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(latestMessageChanged(_:)), name: name, object: messageSession
-            )
-        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(messagesChanged(_:)), name: ChatMessageSession.didChangeMessages, object: messageSession
+        )
         _ = cellRegistration
         reloadConversations()
     }
 
-    @objc private func latestMessageChanged(_ notification: Notification) {
+    @objc private func messagesChanged(_ notification: Notification) {
         if search.scope == .messages, !search.query.isEmpty {
             reloadConversations()
             return
         }
         guard let id = notification.userInfo?["conversationID"] as? Conversation.ID,
-              let indexPath = dataSource.indexPath(for: id),
-              let cell = collectionView.cellForItem(at: indexPath) as? ConversationTitleCell else { return }
+              let cell = visibleCell(for: id) else { return }
         cell.updatePreview(messageSession.latestMessage(for: id))
     }
 

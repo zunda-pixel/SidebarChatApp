@@ -94,12 +94,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    var search: ConversationSearch { list.search }
-
-    func setSearch(_ search: ConversationSearch) {
-        list.setSearch(search)
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.clipsToBounds = true
@@ -639,7 +633,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     func clearConversation() {
         titleAligner.stop()
-        list.clearSelection()
+        list.selectConversation(nil)
         selection.isSelected = false
         endBubbleResize()
         updateScrollIndicator()
@@ -647,8 +641,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         setDetailExpanded(false)
         updateColumnGeometry()
     }
-
-    var messageScrollPosition: ChatMessagesViewController.ScrollPosition? { messages.scrollPosition() }
 
     func restoreConversation(_ id: Conversation.ID?, scrollPosition: ChatMessagesViewController.ScrollPosition? = nil) {
         loadViewIfNeeded()
