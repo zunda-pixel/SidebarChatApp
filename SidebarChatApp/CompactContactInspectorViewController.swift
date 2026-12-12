@@ -37,8 +37,7 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
         #endif
         split.setViewController(UIViewController(), for: .primary)
         split.setViewController(conversationNavigation, for: .secondary)
-        let contact = ContactDetailViewController(name: name) { [weak self] in self?.closeContact() }
-        split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
+        split.setViewController(makeContactInspector(name: name), for: .inspector)
         // UIKit remembers the last inspector visibility even across launches.
         split.hide(.inspector)
         conversationNavigation.delegate = self
@@ -62,6 +61,31 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private func makeContactInspector(name: String) -> UINavigationController {
+        let inspector = UINavigationController(rootViewController: ContactDetailViewController(name: name))
+        inspector.barContainerBehavior = .local
+        // On Duo, Live Activities can send even a high-priority bar item to More.
+        // Keep Close on the inspector, aligned with its bar but outside item layout.
+        var configuration = UIButton.Configuration.glass()
+        configuration.cornerStyle = .capsule
+        configuration.image = UIImage(systemName: "xmark")
+        configuration.preferredSymbolConfigurationForImage = .init(pointSize: 20, weight: .medium)
+        configuration.baseForegroundColor = .label
+        let close = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in
+            self?.closeContact()
+        })
+        close.accessibilityLabel = "Close"
+        close.translatesAutoresizingMaskIntoConstraints = false
+        inspector.view.addSubview(close)
+        NSLayoutConstraint.activate([
+            close.leadingAnchor.constraint(equalTo: inspector.navigationBar.leadingAnchor, constant: 20),
+            close.topAnchor.constraint(equalTo: inspector.navigationBar.topAnchor),
+            close.widthAnchor.constraint(equalToConstant: 48),
+            close.heightAnchor.constraint(equalTo: close.widthAnchor)
+        ])
+        return inspector
+    }
 
     func toggleContact() {
         if isContactVisible {

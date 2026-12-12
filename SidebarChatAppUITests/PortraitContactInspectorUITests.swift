@@ -6,6 +6,28 @@ import XCUIAutomation
 @MainActor
 final class PortraitContactInspectorUITests: SnapshotUITestSupport {
     @Test
+    func testPortraitContactClosesWithoutOverflow() async throws {
+        defer { app.terminate() }
+        try #require(!isLandscape && app.windows.firstMatch.frame.width >= 600)
+        try await openConversation("Jamie Chen")
+        let title = app.navigationBars.buttons["Jamie Chen"].firstMatch
+        try tap(title)
+        try await waitForTransition()
+        let card = app.collectionViews["Contact details"]
+        try #require(card.waitForExistence(timeout: timeout))
+        Attachment.record(app.screenshot().pngRepresentation, named: "jamie-contact.png")
+        let close = app.buttons["Close"]
+        try #require(close.exists && close.isHittable, "Expose Close without opening a menu")
+        #expect(abs(close.frame.minX - card.frame.minX - 20) <= 1)
+        #expect(abs(close.frame.midY - title.frame.midY) <= 1)
+        #expect(close.frame.width >= 44 && close.frame.height >= 44)
+        try tap(close)
+        try await waitForTransition()
+        #expect(!card.exists)
+        #expect(title.isHittable)
+    }
+
+    @Test
     func testPortraitLeadingTitleClearsBack() async throws {
         defer { app.terminate() }
         try #require(!isLandscape)
@@ -47,7 +69,7 @@ final class PortraitContactInspectorUITests: SnapshotUITestSupport {
         for closeWithTitle in [false, true] {
             try tap(title)
             try await waitForTransition()
-            let close = app.navigationBars.buttons["Close"]
+            let close = app.buttons["Close"]
             let composer = app.textViews["Message"]
             let window = app.windows.firstMatch.frame
             try #require(close.waitForExistence(timeout: timeout))
