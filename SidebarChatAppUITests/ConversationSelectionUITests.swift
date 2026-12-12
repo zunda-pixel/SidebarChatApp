@@ -6,6 +6,55 @@ import XCUIAutomation
 @MainActor
 final class ConversationSelectionUITests: SnapshotUITestSupport {
     @Test
+    func testCheckedConversationBackground() async throws {
+        defer { app.terminate() }
+        try tap(chatTab)
+        try tap(app.buttons["Select"])
+        try #require(app.buttons["Done"].waitForExistence(timeout: timeout))
+        let jamie = conversationRow("Jamie Chen")
+        let sam = conversationRow("Sam Rivera")
+        try tap(jamie)
+        try tap(sam)
+        try await waitForTransition()
+
+        let window = app.windows.firstMatch.frame
+        let row = jamie.frame
+        let next = sam.frame
+        let checked = screenshot()
+        Attachment.record(try #require(checked.pngData()), named: "checked-rows.png")
+        let padding = CGPoint(x: row.midX, y: row.minY + 5)
+        let fill = color(at: padding, in: checked)
+        let plain = color(at: CGPoint(x: row.midX, y: row.minY - 5), in: checked)
+        if min(window.width, window.height) < 600 {
+            let gray = isDark
+                ? RGB(red: 58, green: 58, blue: 60)
+                : RGB(red: 209, green: 209, blue: 214)
+            #expect(fill.isClose(to: gray, tolerance: 4))
+            // Include the space behind the vertical toolbar on the cover display.
+            for x in [window.minX + 3, window.maxX - 3] {
+                for y in [padding.y, next.maxY - 5] {
+                    let corner = color(at: CGPoint(x: x, y: y), in: checked)
+                    #expect(corner.isClose(to: gray, tolerance: 4))
+                }
+            }
+            let circle = color(at: CGPoint(x: row.minX + 28, y: row.midY - 6), in: checked)
+            #expect(circle.blue > circle.red + 100)
+        } else {
+            #expect(fill.blue > fill.red + 100)
+            for x in [row.minX + 3, row.maxX - 3] {
+                let edge = color(at: CGPoint(x: x, y: padding.y), in: checked)
+                #expect(edge.isClose(to: plain, tolerance: 4))
+            }
+        }
+
+        try tap(jamie)
+        let remaining = screenshot()
+        #expect(color(at: padding, in: remaining).isClose(to: plain, tolerance: 4))
+        let stillChecked = color(at: CGPoint(x: next.midX, y: next.minY + 5), in: remaining)
+        #expect(stillChecked.isClose(to: fill, tolerance: 4))
+    }
+
+    @Test
     func testLandscapeSelectionWorksAtMinimumListWidth() async throws {
         defer { app.terminate() }
         try #require(isLandscape, "Selection detail uses split Chat")

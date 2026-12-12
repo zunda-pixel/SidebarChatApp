@@ -100,8 +100,8 @@ class SnapshotUITestSupport {
         CGPoint(x: label.frame.minX - 7, y: label.frame.midY)
     }
 
-    func color(at point: CGPoint) -> RGB {
-        let image = screenshot()
+    func color(at point: CGPoint, in image: UIImage? = nil) -> RGB {
+        let image = image ?? screenshot()
         guard let cgImage = image.cgImage else { return RGB(red: 0, green: 0, blue: 0) }
         let x = Int((point.x * image.scale).rounded(.down))
         let y = Int((point.y * image.scale).rounded(.down))

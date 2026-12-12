@@ -447,6 +447,7 @@ final class ChatListViewController: UICollectionViewController,
     private let presentation: ChatPresentation
     private static let fullWidthMargin: CGFloat = 20
     private var fullWidthTrailingInset = ChatListViewController.fullWidthMargin
+    private var compactSelectionInsets: NSDirectionalEdgeInsets?
 
     init(presentation: ChatPresentation, messageSession: ChatMessageSession) {
         self.presentation = presentation
@@ -563,12 +564,10 @@ final class ChatListViewController: UICollectionViewController,
         super.viewDidLayoutSubviews()
         collectionView.reserveBottomSpace()
         if presentation == .stack {
+            let safeArea = selectionHost?.view.safeAreaInsets ?? .zero
             // The collection already sits inside the pane's safe area. Avoid
             // adding the standard trailing margin a second time beside its bar.
-            let trailing = max(
-                0,
-                Self.fullWidthMargin - (navigationController?.view.safeAreaInsets.right ?? 0)
-            )
+            let trailing = max(0, Self.fullWidthMargin - safeArea.right)
             if trailing != fullWidthTrailingInset {
                 fullWidthTrailingInset = trailing
                 for case let cell as ConversationTitleCell in collectionView.visibleCells {
@@ -576,7 +575,27 @@ final class ChatListViewController: UICollectionViewController,
                 }
                 collectionView.collectionViewLayout.invalidateLayout()
             }
+            let insets = selectionInsets(for: safeArea)
+            // ChatInputPane clips at the window edges. Let checked rows extend under its bars.
+            collectionView.clipsToBounds = !isInSelectionMode || insets == nil
+            if compactSelectionInsets != insets {
+                compactSelectionInsets = insets
+                refreshVisibleRows(collectionView.indexPathsForVisibleItems)
+            }
         }
+    }
+
+    private func selectionInsets(for safeArea: UIEdgeInsets) -> NSDirectionalEdgeInsets? {
+        // Wide portrait also uses the stack, but keeps the inner display's tinted groups.
+        guard traitCollection.horizontalSizeClass == .compact
+            || traitCollection.verticalSizeClass == .compact else { return nil }
+        let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        return NSDirectionalEdgeInsets(
+            top: 0,
+            leading: -(rtl ? safeArea.right : safeArea.left),
+            bottom: 0,
+            trailing: -(rtl ? safeArea.left : safeArea.right)
+        )
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -601,6 +620,7 @@ final class ChatListViewController: UICollectionViewController,
         cell.applySelection(
             selected,
             showsCheckmark: isInSelectionMode,
+            compactInsets: compactSelectionInsets,
             joinsPrevious: isChecked(at: indexPath.item - 1),
             joinsNext: isChecked(at: indexPath.item + 1)
         )

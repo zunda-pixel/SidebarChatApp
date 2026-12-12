@@ -15,6 +15,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private lazy var textStack = UIStackView(arrangedSubviews: [titleLabel, previewLabel])
     private let avatar = ConversationAvatarView(diameter: ConversationTitleCell.avatarSize)
     private let selectionBackground = UIView()
+    private var usesCompactSelection = false
     private var fullWidthTrailingInset: CGFloat?
     private lazy var textTrailing = textStack.trailingAnchor.constraint(
         equalTo: trailingAnchor,
@@ -35,10 +36,7 @@ final class ConversationTitleCell: UICollectionViewListCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        accessories = [.multiselect(options: .init(
-            reservedLayoutWidth: .custom(40),
-            backgroundColor: .white
-        ))]
+        configureCheckmark()
         contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(
             top: 0,
             leading: Self.selectionMargin,
@@ -97,6 +95,13 @@ final class ConversationTitleCell: UICollectionViewListCell {
         selectionBackground.backgroundColor = tintColor
     }
 
+    private func configureCheckmark() {
+        accessories = [.multiselect(options: .init(
+            reservedLayoutWidth: .custom(usesCompactSelection ? 20 : 40),
+            backgroundColor: usesCompactSelection ? nil : .white
+        ))]
+    }
+
     func configure(name: String, preview: String) {
         titleLabel.text = name
         accessibilityLabel = name
@@ -123,11 +128,26 @@ final class ConversationTitleCell: UICollectionViewListCell {
     func applySelection(
         _ selected: Bool,
         showsCheckmark: Bool = false,
+        compactInsets: NSDirectionalEdgeInsets? = nil,
         joinsPrevious: Bool = false,
         joinsNext: Bool = false
     ) {
-        selectionBackground.isHidden = !selected
-        if selected {
+        let compact = compactInsets != nil
+        if usesCompactSelection != compact {
+            usesCompactSelection = compact
+            configureCheckmark()
+            if !compact { backgroundConfiguration = .clear() }
+        }
+        let gray = selected && showsCheckmark && compact
+        if let compactInsets {
+            var background = UIBackgroundConfiguration.clear()
+            background.backgroundInsets = compactInsets
+            background.backgroundColor = gray ? .systemGray4 : .clear
+            backgroundConfiguration = background
+        }
+        let tinted = selected && !gray
+        selectionBackground.isHidden = !tinted
+        if tinted {
             var corners: CACornerMask = []
             if !joinsPrevious { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
             if !joinsNext { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
@@ -135,12 +155,14 @@ final class ConversationTitleCell: UICollectionViewListCell {
             selectionBackground.layer.cornerRadius = corners.isEmpty
                 ? 0
                 : Self.selectionCornerRadius
+        }
+        if selected {
             accessibilityTraits.insert(.selected)
         } else {
             accessibilityTraits.remove(.selected)
         }
-        titleLabel.textColor = selected ? .white : .label
-        previewLabel.textColor = selected ? UIColor.white.withAlphaComponent(0.88) : .secondaryLabel
+        titleLabel.textColor = tinted ? .white : .label
+        previewLabel.textColor = tinted ? UIColor.white.withAlphaComponent(0.88) : .secondaryLabel
         selectionBackgroundLeading.constant = showsCheckmark
             ? Self.checkmarkBackgroundMargin
             : Self.selectionMargin
