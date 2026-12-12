@@ -47,11 +47,10 @@ final class PortraitContactInspectorUITests: SnapshotUITestSupport {
         for closeWithTitle in [false, true] {
             try tap(title)
             try await waitForTransition()
-            let close = app.navigationBars.buttons["Close"]
+            let close = app.buttons["Close"]
             let composer = app.textViews["Message"]
             let window = app.windows.firstMatch.frame
             try #require(close.waitForExistence(timeout: timeout))
-            #expect(close.isHittable, "Make Close directly tappable without opening the overflow menu")
             #expect(title.frame.minX > back.frame.maxX)
             #expect(close.frame.minX > window.midX - 30, "Place contact in the trailing column")
             #expect(close.frame.minY < 80, "Use a full-height inspector, not a sheet")

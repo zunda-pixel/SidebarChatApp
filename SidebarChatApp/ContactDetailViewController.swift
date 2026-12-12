@@ -65,7 +65,6 @@ final class ContactDetailViewController: UIViewController {
         view.backgroundColor = Self.backgroundColor
         if let onClose {
             let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { _ in onClose() })
-            close.visibilityPriority = .high
             close.accessibilityLabel = "Close"
             navigationItem.setLeftBarButton(close, animated: false)
         }
