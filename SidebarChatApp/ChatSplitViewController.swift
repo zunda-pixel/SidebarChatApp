@@ -59,12 +59,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         image: nil,
         primaryAction: UIAction { [weak self] _ in self?.toggleDetailSize() }
     )
-    private(set) var selectionSummary: ConversationSelectionViewController?
-    private(set) var selectionSummaryTransition: UUID?
-    private var searchCenterOffset: CGFloat = 0
-    private var selectionToolbarTransition: SelectionToolbarTransition?
-    var hasSelectionSummary: Bool { selectionSummary != nil }
-    private var showsDetailColumn: Bool { selection.isSelected || hasSelectionSummary }
+    var selectionSummary = SelectionSummary()
+    var showsDetailColumn: Bool { selection.isSelected || hasSelectionSummary }
     var isConversationOnTop: Bool { selection.isSelected && detailNavigation.topViewController === detail }
 
     enum ContactOrigin { case split, expanded }
@@ -78,7 +74,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// beside an expanded conversation.
     var contactInspectorOffset: CGFloat = 0
     /// The detail size control, hidden while the contact inspector narrows the conversation.
-    private var detailSizeItem: UIBarButtonItem? { showsContact || hasSelectionSummary ? nil : detailSizeButton }
+    var detailSizeItem: UIBarButtonItem? { showsContact || hasSelectionSummary ? nil : detailSizeButton }
     var sidebarTransition: UUID?
     private var allowsSidebarButtonOverride = false
     private var nativeSidebarAction: (item: UIBarButtonItem, action: UIAction?)?
@@ -206,12 +202,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             guard let self, let selected = selection.selectedID, ids.contains(selected) else { return }
             dismissConversation()
         }
-        list.onSelectionModeChange = { [weak self] count, updateList in
-            self?.updateSelectionSummary(count, updateList: updateList)
-        }
-        list.onMultipleSelectionChange = { [weak self] count in
-            self?.selectionSummary?.showCount(count)
-        }
+        observeSelectionMode()
         list.onSearchPresentationChange = { [weak self] active in
             self?.updateListBarContainer(searchIsActive: active)
         }
@@ -227,113 +218,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let behavior: UIBarContainerBehavior = searchIsActive && showsDetailColumn ? .automatic : .local
         guard primary.barContainerBehavior != behavior else { return }
         primary.barContainerBehavior = behavior
-    }
-
-    private func prepareSelectionSummary(count: Int) -> ConversationSelectionViewController {
-        titleAligner.stop()
-        if showsContact { hideContact() }
-        detailNavigation.popToRootViewController(animated: false)
-        let secondary = split.viewController(for: .secondary)
-        let installed = (secondary as? UINavigationController)?.topViewController ?? secondary
-        let summary = installed as? ConversationSelectionViewController ?? ConversationSelectionViewController()
-        summary.showCount(count)
-        if installed !== summary {
-            // Size the live summary in the offscreen column before bringing it into view.
-            split.setViewController(summary, for: .secondary)
-            if !selection.isSelected { view.layoutIfNeeded() }
-        }
-        return summary
-    }
-
-    private func updateSelectionSummary(_ count: Int?, updateList: @escaping (Bool) -> Void) {
-        let summary = count.map(prepareSelectionSummary)
-        let animateList = view.window != nil && !UIAccessibility.isReduceMotionEnabled
-        let animate = !selection.isSelected && animateList
-        let update = {
-            self.selectionSummary = summary
-            self.dividerHandle.attachDetailHalf(to: summary?.view ?? self.detailNavigation.view)
-            if summary != nil {
-                self.navigationItem.setRightBarButton(nil, animated: false)
-                self.splitSidebar?.isHidden = true
-                self.separator.isHidden = false
-            } else {
-                if !animate { self.split.setViewController(self.detailNavigation, for: .secondary) }
-                self.navigationItem.setRightBarButton(self.selection.isSelected ? self.detailSizeItem : nil, animated: false)
-            }
-            if !animate { self.separator.isHidden = !self.showsDetailColumn }
-            self.updateColumnGeometry()
-        }
-        guard animate else {
-            selectionSummaryTransition = nil
-            finishSelectionToolbarTransition()
-            if animateList {
-                animatePaneResize({ updateList(true) }) { _ in }
-            } else {
-                updateList(true)
-            }
-            update()
-            return
-        }
-        let startingFromList = summary != nil && selectionSummaryTransition == nil
-        let transition = UUID()
-        selectionSummaryTransition = transition
-        if startingFromList {
-            // Staging the wider column moves UIKit’s glass. Measure it first, relative
-            // to the list so closing the sidebar does not change the destination.
-            searchCenterOffset = view.window.flatMap { floatingSearchControl(in: $0) }.map {
-                $0.convert($0.bounds, to: list.view).midX - list.view.bounds.midX
-            } ?? 0
-            // Stage the line at the window edge, behind the vertical toolbar. The list's
-            // content and its controls still end at the same safe-area edge.
-            updateColumnGeometry()
-            view.layoutIfNeeded()
-            separator.isHidden = false
-        }
-        prepareSelectionToolbarTransition()
-        // Entry uses the visible position. Done restores a new native toolbar
-        // without the previous sidebar alignment transform.
-        if startingFromList { searchCenterOffset -= searchBarAligner.appliedOffset }
-        let hidesSidebar = summary != nil && splitSidebar?.isHidden == false
-        animatePaneResize(withSidebar: hidesSidebar) {
-            update()
-            updateList(self.selectionToolbarTransition == nil)
-            self.view.layoutIfNeeded()
-            self.selectionToolbarTransition?.layout(
-                in: self.list.view, showingTrash: summary != nil, query: self.search.text,
-                searchOffset: self.sidebarTransition == nil ? self.searchCenterOffset : 0,
-                trashEnabled: (summary?.count ?? 0) > 0
-            )
-        } completion: { [weak self] _ in
-            guard let self, selectionSummaryTransition == transition else { return }
-            selectionSummaryTransition = nil
-            // Leave the summary mounted while it moves away. Replacing it earlier makes UIKit
-            // rebuild the split while the list is changing width.
-            if !hasSelectionSummary { split.setViewController(detailNavigation, for: .secondary) }
-            separator.isHidden = !showsDetailColumn
-            updateColumnGeometry()
-            view.layoutIfNeeded()
-            finishSelectionToolbarTransition()
-            updateScrollIndicator()
-        }
-    }
-
-    func prepareSelectionToolbarTransition() {
-        guard selectionToolbarTransition == nil, let navigation = listColumn.navigationController else { return }
-        let transition = SelectionToolbarTransition(toolbar: navigation.toolbar, container: navigation.view)
-        transition.layout(
-            in: list.view, showingTrash: hasSelectionSummary, query: search.text,
-            searchOffset: searchCenterOffset, trashEnabled: (selectionSummary?.count ?? 0) > 0
-        )
-        selectionToolbarTransition = transition
-        list.suspendSelectionToolbar()
-    }
-
-    private func finishSelectionToolbarTransition() {
-        guard let toolbarTransition = selectionToolbarTransition else { return }
-        list.updateSelectionToolbar(animated: false)
-        listColumn.navigationController?.view.layoutIfNeeded()
-        toolbarTransition.finish()
-        selectionToolbarTransition = nil
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -368,7 +252,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     var isMovingPanes: Bool {
-        sidebarTransition != nil || titleAligner.blocksDividerDrag || detailSizeTransition != nil || selectionSummaryTransition != nil
+        sidebarTransition != nil || titleAligner.blocksDividerDrag || detailSizeTransition != nil || selectionSummary.isTransitioning
     }
 
     func updateScrollIndicator(show: Bool = false) {
@@ -441,7 +325,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             toolbarInset: view.safeAreaInsets.right,
             boundsWidth: view.bounds.width,
             showsDetailColumn: showsDetailColumn,
-            offscreenDividerWidth: selectionSummaryTransition != nil ? separator.bounds.width
+            offscreenDividerWidth: selectionSummary.isTransitioning ? separator.bounds.width
                 : (selection.detailID != nil ? 0 : nil),
             // The summary has no fixed message layout. Keeping its old secondary minimum
             // can briefly collapse the primary column as UIKit replaces the conversation.
@@ -561,11 +445,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func prepareConversation(_ conversation: Conversation) {
         let id = conversation.id
-        if !hasSelectionSummary, selectionSummaryTransition != nil {
-            selectionSummaryTransition = nil
-            finishSelectionToolbarTransition()
-            split.setViewController(detailNavigation, for: .secondary)
-        }
+        interruptSummaryDismissal()
         if let sidebar = tabBarController?.sidebar,
            sidebarTransition != nil, !sidebar.isHidden, sidebar.preferredLayout == .tile {
             // Resolve the list-only geometry before UIKit reverses the sidebar. Dropping the

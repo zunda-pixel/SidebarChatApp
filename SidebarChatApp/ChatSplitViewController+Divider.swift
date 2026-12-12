@@ -92,7 +92,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
     /// rotation, removes the grip.
     private var showsDividerHandle: Bool {
         !separator.isHidden && separator.window != nil && !detailIsExpanded
-            && hingePosition == nil && detailSizeTransition == nil && selectionSummaryTransition == nil
+            && hingePosition == nil && detailSizeTransition == nil && !selectionSummary.isTransitioning
             && (isMovingPanes || !isTransitioningSize)
     }
 
@@ -110,7 +110,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
         guard allowsListResize, let target = touch.view,
               abs(touch.location(in: split.view).x - visibleDividerWidth) <= 22 else { return false }
         let startsInPane = target.isDescendant(of: listColumn.view)
-            || target.isDescendant(of: selectionSummary?.view ?? detail.view)
+            || target.isDescendant(of: activeDetailView)
         return (gestureRecognizer is UIPanGestureRecognizer) == (startsInPane && divider.returnAnimator == nil)
     }
 
