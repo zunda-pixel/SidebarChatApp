@@ -42,7 +42,7 @@ final class SelectionToolbarTransition {
         toolbar.alpha = 0
     }
 
-    func layout(in list: UIView, showingTrash: Bool, query: String, trashEnabled: Bool) {
+    func layout(in list: UIView, showingTrash: Bool, query: String, searchOffset: CGFloat, trashEnabled: Bool) {
         guard let container = glass.superview else { return }
         let pane = list.convert(list.bounds, to: container)
         let width = showingTrash ? diameter : min(440, max(diameter, pane.width - 40))
@@ -53,7 +53,7 @@ final class SelectionToolbarTransition {
             x = list.effectiveUserInterfaceLayoutDirection == .rightToLeft
                 ? pane.minX + 10 : pane.maxX - 10 - width
         } else {
-            x = pane.midX - width / 2
+            x = pane.midX + searchOffset - width / 2
         }
         glass.frame = CGRect(x: x, y: y, width: width, height: diameter)
         searchLabel.text = query.isEmpty ? "Search" : query

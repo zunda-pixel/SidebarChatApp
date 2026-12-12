@@ -172,6 +172,8 @@ On the dark landscape Duo inner display at default text size and 42% list width,
 
 On the dark landscape Duo inner display, start with no conversation open and enter selection mode. After the count settles, enable Slow Animations and run `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output divider-exit.mp4`. Tap Done and stop after the list settles. Run `python3 -B tests/verify_selection_summary_video.py --divider-exit divider-exit.mp4`. Keep this recording and a normal-speed repeat. Review the last frames for continuous travel through the right edge with no stationary line or reappearance.
 
+For each recording, run `python3 -B tests/verify_sidebar_search_video.py --done divider-exit.mp4` with the corresponding filename. Use the default text size and an unscrolled list. Check the bottom glass expands from trash and neither edge jumps when the native search field takes over. Repeat after entering selection from the tiled sidebar and after manually closing it before Select.
+
 ### Row motion with Slow Animations
 
 1. On the open iPhone Duo inner display in landscape, open Chat with a conversation selected, the tiled sidebar closed, and the first conversation row visible.

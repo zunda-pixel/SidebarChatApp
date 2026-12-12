@@ -55,6 +55,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     var conversationIsSelected = false
     private var selectionSummary: ConversationSelectionViewController?
     private var selectionSummaryTransition: UUID?
+    private var searchCenterOffset: CGFloat = 0
     private var selectionToolbarTransition: SelectionToolbarTransition?
     var hasSelectionSummary: Bool { selectionSummary != nil }
     private var showsDetailColumn: Bool {
@@ -297,6 +298,11 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let transition = UUID()
         selectionSummaryTransition = transition
         if startingFromList {
+            // Staging the wider column moves UIKit’s glass. Measure it first, relative
+            // to the list so closing the sidebar does not change the destination.
+            searchCenterOffset = view.window.flatMap { floatingSearchControl(in: $0) }.map {
+                $0.convert($0.bounds, to: list.view).midX - list.view.bounds.midX
+            } ?? 0
             // Stage the line at the window edge, behind the vertical toolbar. The list's
             // content and its controls still end at the same safe-area edge.
             updateColumnGeometry()
@@ -304,6 +310,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.isHidden = false
         }
         prepareSelectionToolbarTransition()
+        // Entry uses the visible position. Done restores a new native toolbar
+        // without the previous sidebar alignment transform.
+        if startingFromList { searchCenterOffset -= searchBarAligner.appliedOffset }
         let hidesSidebar = summary != nil && splitSidebar?.isHidden == false
         animatePaneResize(withSidebar: hidesSidebar) {
             update()
@@ -311,6 +320,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             self.view.layoutIfNeeded()
             self.selectionToolbarTransition?.layout(
                 in: self.list.view, showingTrash: summary != nil, query: self.search.text,
+                searchOffset: self.sidebarTransition == nil ? self.searchCenterOffset : 0,
                 trashEnabled: (summary?.count ?? 0) > 0
             )
         } completion: { [weak self] _ in
@@ -332,7 +342,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let transition = SelectionToolbarTransition(toolbar: navigation.toolbar, container: navigation.view)
         transition.layout(
             in: list.view, showingTrash: hasSelectionSummary, query: search.text,
-            trashEnabled: (selectionSummary?.count ?? 0) > 0
+            searchOffset: searchCenterOffset, trashEnabled: (selectionSummary?.count ?? 0) > 0
         )
         selectionToolbarTransition = transition
         list.suspendSelectionToolbar()

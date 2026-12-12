@@ -8,6 +8,7 @@ final class SearchBarAligner: NSObject {
     var list: UIView?
     private var link: UIUpdateLink?
     private weak var host: UIView?
+    var appliedOffset: CGFloat { host?.layer.transform.m41 ?? 0 }
     private var automaticFinish = false
     private var started: CFTimeInterval = 0
     private var finishing = false
