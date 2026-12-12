@@ -168,6 +168,8 @@ With the sidebar closed, enter selection mode and check Jamie Chen. Start record
 
 On the landscape Duo inner display in dark mode, use default text size, 42% list width and the unscrolled list. Enter selection mode with no rows checked. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output sidebar-search.mp4`, tap Toggle sidebar, and stop after search settles. Run `python3 -B tests/verify_sidebar_search_video.py sidebar-search.mp4` at normal speed and repeat with Slow Animations. The glass must stay on the bottom row, widening from trash into search without a gap. Keep both videos and review consecutive frames.
 
+On the dark landscape Duo inner display at default text size and 42% list width, start with Chat at the top and the tiled sidebar open. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output sidebar-select.mp4`. Tap Select and stop after Done and the count settle. Run `python3 -B tests/verify_selection_summary_video.py --from-sidebar sidebar-select.mp4`. Repeat with Slow Animations. Keep both recordings and review consecutive frames for smooth deceleration of Done, the divider, the count and trash.
+
 ### Row motion with Slow Animations
 
 1. On the open iPhone Duo inner display in landscape, open Chat with a conversation selected, the tiled sidebar closed, and the first conversation row visible.

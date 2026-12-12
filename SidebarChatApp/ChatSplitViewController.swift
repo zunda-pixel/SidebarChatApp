@@ -304,7 +304,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             separator.isHidden = false
         }
         prepareSelectionToolbarTransition()
-        animatePaneResize {
+        let hidesSidebar = summary != nil && splitSidebar?.isHidden == false
+        animatePaneResize(withSidebar: hidesSidebar) {
             update()
             updateList(self.selectionToolbarTransition == nil)
             self.view.layoutIfNeeded()
@@ -751,9 +752,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     /// The curve shared by the detail size and contact inspector slides.
-    func animatePaneResize(_ animations: @escaping () -> Void, completion: @escaping (Bool) -> Void) {
+    func animatePaneResize(
+        withSidebar: Bool = false, _ animations: @escaping () -> Void, completion: @escaping (Bool) -> Void
+    ) {
+        let options: UIView.AnimationOptions = [.beginFromCurrentState, .allowUserInteraction]
+        if withSidebar {
+            UIView.animate(springDuration: sidebarSpringDuration, bounce: 0, options: options,
+                           animations: animations, completion: completion)
+            return
+        }
         UIView.animate(
-            withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction],
+            withDuration: 0.3, delay: 0, options: options.union(.curveEaseInOut),
             animations: animations, completion: completion
         )
     }

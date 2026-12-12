@@ -69,6 +69,23 @@ def require_slide(positions, settled_x, action):
             f"The selection summary must travel horizontally during {action}: observed offsets {sorted(offsets)}")
 
 
+def verify_sidebar_entry(video):
+    # The blue Done capsule follows the trailing edge of the resizing list.
+    positions = [done_x(frame) for frame in frames(video, fps=60)]
+    require(len(positions) >= 30 and positions[-1] is not None, "Record until Done settles")
+    end = positions[-1]
+    scale = 951 / WIDTH
+    require(any(x is not None and (x - end) * scale > 300 for x in positions),
+            "Start with the tiled sidebar open and capture the full slide")
+    start = next(i for i, x in enumerate(positions) if x is not None and abs(x - end) * scale <= 16)
+    tail = positions[start:]
+    require(None not in tail and len(tail) >= 6, "Keep Done visible through the end of selection")
+    steps = [abs(b - a) * scale for a, b in zip(tail, tail[1:])]
+    require(max(steps) <= 6, f"Done jumped {max(steps):.1f} pt at frame {start + steps.index(max(steps)) + 1}")
+    require(len(set(tail)) >= 4, "Capture intermediate positions in the last 16 pt")
+    print(f"Maximum step in the last 16 pt of sidebar entry: {max(steps):.1f} pt")
+
+
 def verify(video, opening, closing, controls):
     observations = []
     control_positions = []
@@ -103,7 +120,12 @@ if __name__ == "__main__":
     phase = parser.add_mutually_exclusive_group()
     phase.add_argument("--opening-only", action="store_true")
     phase.add_argument("--closing-only", action="store_true")
+    phase.add_argument("--from-sidebar", action="store_true",
+                       help="Check the end of Select from the open tiled sidebar on a dark Duo")
     parser.add_argument("--controls", action="store_true",
                         help="Also verify the divider and Done in a light Slow Animations recording with the sidebar closed")
     args = parser.parse_args()
-    verify(args.video, not args.closing_only, not args.opening_only, args.controls)
+    if args.from_sidebar:
+        verify_sidebar_entry(args.video)
+    else:
+        verify(args.video, not args.closing_only, not args.opening_only, args.controls)
