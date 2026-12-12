@@ -1,6 +1,18 @@
+import re
 import unittest
 from pathlib import Path
 import ui_snapshots
+
+
+def recorded_animation_scenarios(source):
+    """Read only the literal arguments attached to the recorded animation test."""
+    match = re.search(
+        r'^[ \t]*@Test\s*\(\s*arguments\s*:\s*\[([^\]]*)\]\s*,?\s*\)'
+        r'\s*func\s+testLandscapeRecordedAnimations\s*\(',
+        source, re.MULTILINE)
+    if not match:
+        return set()
+    return set(re.findall(r'(?:^|,)\s*"([^"]+)"\s*(?=,|$)', match.group(1)))
 
 
 class UITestDiscoveryTests(unittest.TestCase):
@@ -20,13 +32,33 @@ class UITestDiscoveryTests(unittest.TestCase):
             'testLandscapeMeasurementSeparation()', 'testLandscapeHingePreservesConversation(_:)'])
 
     def test_keeps_the_original_native_animation_scenarios(self):
-        import re
         source = (ui_snapshots.ROOT / 'SidebarChatAppUITests/AnimationIntegrationTests.swift').read_text()
-        match = re.search(r'@Test\(arguments:\s*\[([^\]]+)\]\)\s*func testLandscapeRecordedAnimations', source)
-        self.assertIsNotNone(match)
-        scenarios = set(re.findall(r'"([^"]+)"', match.group(1)))
-        self.assertTrue({'open-conversation', 'contact-title', 'contact-title-expanded',
-                         'reselect-during-close'} <= scenarios)
+        required = {'open-conversation', 'contact-title', 'contact-title-expanded', 'reselect-during-close'}
+        self.assertEqual(required - recorded_animation_scenarios(source), set())
+
+    def test_recorded_scenarios_allow_wrapped_attributes(self):
+        for attribute in ('@Test(arguments: ["one", "two"])', '''
+            @Test(
+                arguments: [
+                    "one",
+                    "two",
+                ]
+            )
+        '''):
+            with self.subTest(attribute=attribute):
+                source = attribute + '\n    func testLandscapeRecordedAnimations(_ scenario: String) {}'
+                self.assertEqual(recorded_animation_scenarios(source), {'one', 'two'})
+
+    def test_missing_scenarios_cannot_be_supplied_by_other_tests_or_comments(self):
+        source = '''
+            @Test(arguments: ["wrong-method"])
+            func testLandscapeRecordedAnimationsBackup(_ scenario: String) {}
+            // @Test(arguments: ["commented-out"])
+            func testLandscapeRecordedAnimations(_ disabled: String) {}
+            @Test(arguments: ["present", /* "missing" */])
+            func testLandscapeRecordedAnimations(_ scenario: String) {}
+        '''
+        self.assertEqual(recorded_animation_scenarios(source), {'present'})
 
     def test_landscape_swift_testing_suite_is_not_run_in_portrait(self):
         jobs = ui_snapshots.make_jobs(['portrait', 'landscape'], ['light'], None)
