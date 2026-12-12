@@ -42,6 +42,10 @@ extension ChatSplitViewController {
             messagesMinimumWidth.constant = messages.view.bounds.width
             messagesMinimumWidth.isActive = true
         }
+        // Mount the glass over trash before the sidebar animator captures its starting frame.
+        if !sidebar.isHidden, hasSelectionSummary, !UIAccessibility.isReduceMotionEnabled {
+            prepareSelectionToolbarTransition()
+        }
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
             if sidebar.isHidden {

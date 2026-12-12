@@ -303,15 +303,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             view.layoutIfNeeded()
             separator.isHidden = false
         }
-        if selectionToolbarTransition == nil, let navigation = listColumn.navigationController {
-            let toolbarTransition = SelectionToolbarTransition(toolbar: navigation.toolbar, container: navigation.view)
-            toolbarTransition.layout(
-                in: list.view, showingTrash: summary == nil, query: search.text,
-                trashEnabled: (selectionSummary?.count ?? 0) > 0
-            )
-            selectionToolbarTransition = toolbarTransition
-            list.suspendSelectionToolbar()
-        }
+        prepareSelectionToolbarTransition()
         animatePaneResize {
             update()
             updateList(self.selectionToolbarTransition == nil)
@@ -332,6 +324,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             finishSelectionToolbarTransition()
             updateScrollIndicator()
         }
+    }
+
+    func prepareSelectionToolbarTransition() {
+        guard selectionToolbarTransition == nil, let navigation = listColumn.navigationController else { return }
+        let transition = SelectionToolbarTransition(toolbar: navigation.toolbar, container: navigation.view)
+        transition.layout(
+            in: list.view, showingTrash: hasSelectionSummary, query: search.text,
+            trashEnabled: (selectionSummary?.count ?? 0) > 0
+        )
+        selectionToolbarTransition = transition
+        list.suspendSelectionToolbar()
     }
 
     private func finishSelectionToolbarTransition() {

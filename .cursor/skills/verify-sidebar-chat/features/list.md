@@ -166,6 +166,8 @@ Review the full-height line, trailing navigation button and bottom glass at cons
 
 With the sidebar closed, enter selection mode and check Jamie Chen. Start recording and tap Toggle sidebar. Verify the count and divider exit to the right, the sidebar opens on the left and the list fills the remaining width with Select and search. Check that Done, trash, checkmarks and the detail are gone. Open Jamie Chen, tap Select and repeat with zero rows checked. Verify the conversation stays closed. Keep the recording and accessibility outlines before and after opening the sidebar. The settled layout check is `ConversationSelectionUITests/testLandscapeOpeningSidebarEndsSelection()`.
 
+On the landscape Duo inner display in dark mode, use default text size, 42% list width and the unscrolled list. Enter selection mode with no rows checked. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output sidebar-search.mp4`, tap Toggle sidebar, and stop after search settles. Run `python3 -B tests/verify_sidebar_search_video.py sidebar-search.mp4` at normal speed and repeat with Slow Animations. The glass must stay on the bottom row, widening from trash into search without a gap. Keep both videos and review consecutive frames.
+
 ### Row motion with Slow Animations
 
 1. On the open iPhone Duo inner display in landscape, open Chat with a conversation selected, the tiled sidebar closed, and the first conversation row visible.
