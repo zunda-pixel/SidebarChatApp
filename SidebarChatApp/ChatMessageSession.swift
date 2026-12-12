@@ -17,16 +17,46 @@ final class ChatMessageSession: NSObject {
     static let didChangeMessages = Notification.Name("ChatMessageSession.didChangeMessages")
     private static let sampleLatestMessage = "See you at two!"
     private(set) var conversations = [
-        "Alex Morgan", "Jamie Chen", "Sam Rivera", "Jordan Park",
-        "Avery Brooks", "Taylor Reed", "Casey Patel", "Riley Kim",
-        "Morgan Shaw", "Cameron Lee", "Drew Foster", "Quinn Davis",
-        "Reese Howard", "Rowan Bell", "Parker Scott", "Blair Nguyen",
-        "Sage Allen", "Ellis Young", "Kendall Ross", "Skyler Hall",
-        "Emery Ward", "Logan Hughes", "Finley Clark", "Hayden Cole",
-        "Dylan Lewis", "Jules Diaz", "Robin Lane", "Milan Shah",
-        "Arden Stone", "Wren Baker", "Ari Nair", "Remy Price",
-        "Sidney Wood", "Toby Hill", "Shiloh Gray", "Noel Cruz",
-        "Devon Owen", "Marley King", "Frankie Wells", "Harper Fox"
+        "Alex Morgan",
+        "Jamie Chen",
+        "Sam Rivera",
+        "Jordan Park",
+        "Avery Brooks",
+        "Taylor Reed",
+        "Casey Patel",
+        "Riley Kim",
+        "Morgan Shaw",
+        "Cameron Lee",
+        "Drew Foster",
+        "Quinn Davis",
+        "Reese Howard",
+        "Rowan Bell",
+        "Parker Scott",
+        "Blair Nguyen",
+        "Sage Allen",
+        "Ellis Young",
+        "Kendall Ross",
+        "Skyler Hall",
+        "Emery Ward",
+        "Logan Hughes",
+        "Finley Clark",
+        "Hayden Cole",
+        "Dylan Lewis",
+        "Jules Diaz",
+        "Robin Lane",
+        "Milan Shah",
+        "Arden Stone",
+        "Wren Baker",
+        "Ari Nair",
+        "Remy Price",
+        "Sidney Wood",
+        "Toby Hill",
+        "Shiloh Gray",
+        "Noel Cruz",
+        "Devon Owen",
+        "Marley King",
+        "Frankie Wells",
+        "Harper Fox"
     ].map { Conversation(title: $0) }
     private var histories: [Conversation.ID: [ChatMessage]] = [:]
     var drafts: [Conversation.ID: String] = [:]
@@ -62,20 +92,36 @@ final class ChatMessageSession: NSObject {
     }
 
     private func notifyMessagesChanged(in id: Conversation.ID) {
-        NotificationCenter.default.post(name: Self.didChangeMessages, object: self, userInfo: ["conversationID": id])
+        NotificationCenter.default.post(
+            name: Self.didChangeMessages,
+            object: self,
+            userInfo: ["conversationID": id]
+        )
     }
 
     private func sampleMessages(for title: String) -> [ChatMessage] {
         var date = Date.now.addingTimeInterval(-3600)
-        func message(_ text: String, isOutgoing: Bool, opensMeetingPlace: Bool = false) -> ChatMessage {
+        func message(
+            _ text: String,
+            isOutgoing: Bool,
+            opensMeetingPlace: Bool = false
+        ) -> ChatMessage {
             date = date.addingTimeInterval(60)
-            return ChatMessage(text: text, isOutgoing: isOutgoing, sentAt: date, opensMeetingPlace: opensMeetingPlace)
+            return ChatMessage(
+                text: text,
+                isOutgoing: isOutgoing,
+                sentAt: date,
+                opensMeetingPlace: opensMeetingPlace
+            )
         }
 
         return [
             message("Welcome to \(title).", isOutgoing: false),
             message("Hi! What are your plans for the weekend?", isOutgoing: true),
-            message("I'm free on Saturday. A new cafe opened near the station. Want to try it?", isOutgoing: false),
+            message(
+                "I'm free on Saturday. A new cafe opened near the station. Want to try it?",
+                isOutgoing: false
+            ),
             message("Sounds good. Let's meet at the station entrance at 2 p.m.", isOutgoing: true),
             message("Sure. I'll send you the cafe's location.", isOutgoing: false),
             message("Thanks! I'm looking forward to it.", isOutgoing: true),
@@ -87,7 +133,10 @@ final class ChatMessageSession: NSObject {
             message("The express. It gets in at 1:52.", isOutgoing: true),
             message("That's plenty of time. The cafe is a five-minute walk.", isOutgoing: false),
             message("Do we need a reservation?", isOutgoing: true),
-            message("They don't take reservations, but there are usually seats after lunch.", isOutgoing: false),
+            message(
+                "They don't take reservations, but there are usually seats after lunch.",
+                isOutgoing: false
+            ),
             message("Have you tried anything there yet?", isOutgoing: true),
             message("I had the lemon cake last week.", isOutgoing: false),
             message("That sounds good. I'll try a slice.", isOutgoing: true),

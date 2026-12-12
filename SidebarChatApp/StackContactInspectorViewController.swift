@@ -1,7 +1,10 @@
 import UIKit
 
 /// Keeps a wide portrait conversation and its contact in native split columns.
-final class StackContactInspectorViewController: UIViewController, UINavigationControllerDelegate, UISplitViewControllerDelegate {
+final class StackContactInspectorViewController: UIViewController,
+    UINavigationControllerDelegate,
+    UISplitViewControllerDelegate
+{
     private let split = UISplitViewController(style: .doubleColumn)
     private let onContactClosed: () -> Void
     private enum ContactState { case hidden, visible, closing }
@@ -10,7 +13,12 @@ final class StackContactInspectorViewController: UIViewController, UINavigationC
     let conversationNavigation: UINavigationController
     var isContactVisible: Bool { contactState == .visible }
 
-    init(conversation: UIViewController, messages: ChatMessagesViewController, name: String, onContactClosed: @escaping () -> Void) {
+    init(
+        conversation: UIViewController,
+        messages: ChatMessagesViewController,
+        name: String,
+        onContactClosed: @escaping () -> Void
+    ) {
         self.onContactClosed = onContactClosed
         self.messages = messages
         conversationNavigation = UINavigationController(rootViewController: conversation)
@@ -38,8 +46,13 @@ final class StackContactInspectorViewController: UIViewController, UINavigationC
         #endif
         split.setViewController(UIViewController(), for: .primary)
         split.setViewController(conversationNavigation, for: .secondary)
-        let contact = ContactDetailViewController(name: name) { [weak self] in self?.closeContact() }
-        split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
+        let contact = ContactDetailViewController(name: name) { [weak self] in
+            self?.closeContact()
+        }
+        split.setViewController(
+            UINavigationController(rootViewController: contact),
+            for: .inspector
+        )
         // UIKit remembers the last inspector visibility even across launches.
         split.hide(.inspector)
         conversationNavigation.delegate = self
@@ -70,8 +83,12 @@ final class StackContactInspectorViewController: UIViewController, UINavigationC
         } else {
             // Lay out the contact before UIKit animates the column, so its header doesn't
             // animate from empty frames on the first presentation.
-            if let inspector = split.viewController(for: .inspector), inspector.viewIfLoaded?.window == nil {
-                inspector.view.frame.size = CGSize(width: split.minimumInspectorColumnWidth, height: view.bounds.height)
+            if let inspector = split.viewController(for: .inspector),
+               inspector.viewIfLoaded?.window == nil {
+                inspector.view.frame.size = CGSize(
+                    width: split.minimumInspectorColumnWidth,
+                    height: view.bounds.height
+                )
                 inspector.view.layoutIfNeeded()
             }
             setContactVisible(true)
@@ -85,7 +102,8 @@ final class StackContactInspectorViewController: UIViewController, UINavigationC
 
     private func setContactVisible(_ visible: Bool) {
         contactState = visible ? .visible : .closing
-        let title = conversationNavigation.viewControllers.first?.navigationItem.titleView as? ConversationTitleButton
+        let title = conversationNavigation.viewControllers.first?.navigationItem.titleView
+            as? ConversationTitleButton
         title?.showsContact = visible
         messages.preserveReadingPosition {
             if visible { split.show(.inspector) } else { split.hide(.inspector) }
@@ -94,19 +112,32 @@ final class StackContactInspectorViewController: UIViewController, UINavigationC
     }
 
     func navigationController(
-        _ navigationController: UINavigationController, willShow controller: UIViewController, animated: Bool
+        _ navigationController: UINavigationController,
+        willShow controller: UIViewController,
+        animated: Bool
     ) {
         // Meeting Place owns its own Back action; the conversation uses its parent stack's Back.
-        navigationItem.setHidesBackButton(controller !== navigationController.viewControllers.first, animated: animated)
+        navigationItem.setHidesBackButton(
+            controller !== navigationController.viewControllers.first,
+            animated: animated
+        )
     }
 
     func navigationController(
-        _ navigationController: UINavigationController, didShow controller: UIViewController, animated: Bool
+        _ navigationController: UINavigationController,
+        didShow controller: UIViewController,
+        animated: Bool
     ) {
-        navigationItem.setHidesBackButton(controller !== navigationController.viewControllers.first, animated: false)
+        navigationItem.setHidesBackButton(
+            controller !== navigationController.viewControllers.first,
+            animated: false
+        )
     }
 
-    func splitViewController(_ splitViewController: UISplitViewController, didHide column: UISplitViewController.Column) {
+    func splitViewController(
+        _ splitViewController: UISplitViewController,
+        didHide column: UISplitViewController.Column
+    ) {
         guard column == .inspector, contactState == .closing else { return }
         contactState = .hidden
         DispatchQueue.main.async { [weak self] in

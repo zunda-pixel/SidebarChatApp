@@ -28,7 +28,10 @@ func installChatInputBar(
     let bottomInset: CGFloat = 26.5
     let keyboard = host.keyboardLayoutGuide
     keyboard.usesBottomSafeArea = false
-    let restingPosition = bar.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -bottomInset)
+    let restingPosition = bar.bottomAnchor.constraint(
+        equalTo: host.bottomAnchor,
+        constant: -bottomInset
+    )
     restingPosition.priority = UILayoutPriority(900)
     restingPosition.isActive = true
 

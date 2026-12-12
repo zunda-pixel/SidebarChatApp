@@ -6,9 +6,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneWillResignActive(_ scene: UIScene) {
         guard let tabs = window?.rootViewController as? ConversationTabBarController else { return }
-        restoreHiddenChatSidebar = (tabs.selectedViewController as? ChatTabViewController)?.hasSelectedSplitConversation == true
-            && tabs.sidebar.preferredPlacement == .sidebar
-            && tabs.sidebar.isHidden
+        restoreHiddenChatSidebar =
+            (tabs.selectedViewController as? ChatTabViewController)?.hasSelectedSplitConversation == true
+                && tabs.sidebar.preferredPlacement == .sidebar
+                && tabs.sidebar.isHidden
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {

@@ -15,7 +15,10 @@ final class ComposerMaterialFixture: UIViewController {
         view.addSubview(composer)
         NSLayoutConstraint.activate([
             composer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 20),
-            composer.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            composer.trailingAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.trailingAnchor,
+                constant: -20
+            ),
             composer.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -26.5),
             composer.heightAnchor.constraint(equalToConstant: 44),
             backdrop.leadingAnchor.constraint(equalTo: composer.centerXAnchor),
@@ -30,7 +33,10 @@ final class ComposerMaterialFixture: UIViewController {
             stroke.translatesAutoresizingMaskIntoConstraints = false
             backdrop.addSubview(stroke)
             NSLayoutConstraint.activate([
-                stroke.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: CGFloat(index * 16)),
+                stroke.leadingAnchor.constraint(
+                    equalTo: backdrop.leadingAnchor,
+                    constant: CGFloat(index * 16)
+                ),
                 stroke.widthAnchor.constraint(equalToConstant: 4),
                 stroke.topAnchor.constraint(equalTo: backdrop.topAnchor),
                 stroke.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor)

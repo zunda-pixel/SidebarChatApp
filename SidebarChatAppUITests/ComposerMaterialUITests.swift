@@ -22,19 +22,24 @@ final class ComposerMaterialUITests: SnapshotUITestSupport {
         let stripe = try #require(cgImage.cropping(to: CGRect(
             x: (frame.midX * image.scale).rounded(.down),
             y: (frame.midY * image.scale).rounded(.down),
-            width: 96 * image.scale, height: 1
+            width: 96 * image.scale,
+            height: 1
         )))
         let pixels = try pixelRow(stripe)
         let reds = stride(from: 0, to: pixels.count, by: 4).map { Int(pixels[$0]) }
         let minimum = try #require(reds.min())
         let maximum = try #require(reds.max())
         Attachment.record(app.screenshot().pngRepresentation, named: "composer-material.png")
-        Attachment.record(Data("red range: \(minimum)...\(maximum), contrast: \(maximum - minimum)".utf8),
-                          named: "composer-material-contrast.txt")
+        Attachment.record(
+            Data("red range: \(minimum)...\(maximum), contrast: \(maximum - minimum)".utf8),
+            named: "composer-material-contrast.txt"
+        )
         let scale = image.scale
         let markerRow = try #require(cgImage.cropping(to: CGRect(
-            x: 0, y: ((app.windows.firstMatch.frame.maxY - 79) * scale).rounded(.down),
-            width: CGFloat(cgImage.width), height: 1
+            x: 0,
+            y: ((app.windows.firstMatch.frame.maxY - 79) * scale).rounded(.down),
+            width: CGFloat(cgImage.width),
+            height: 1
         )))
         let markerPixels = try pixelRow(markerRow)
         let markerIndices = stride(from: 0, to: markerPixels.count, by: 4)
@@ -48,7 +53,8 @@ final class ComposerMaterialUITests: SnapshotUITestSupport {
         let materialRegion = CGRect(
             x: CGFloat(firstBluePixel) / scale + 2,
             y: ((app.windows.firstMatch.frame.maxY - 70.5) * scale).rounded(.down) / scale,
-            width: 96, height: 44
+            width: 96,
+            height: 44
         )
         // Align with the shared backdrop marker, independently of text-view pixel rounding.
         // Captured from ChatKit's entryViewStatic in the separate runtime experiment.
@@ -56,8 +62,10 @@ final class ComposerMaterialUITests: SnapshotUITestSupport {
         try assertScreenshot(of: materialRegion, named: "messages-input-material")
         let neutral = color(at: CGPoint(x: frame.minX + frame.width * 0.25, y: frame.midY))
         Attachment.record(Data("\(neutral)".utf8), named: "composer-neutral-color.txt")
-        try #require(abs(neutral.red - (isDark ? 31 : 253)) <= 10,
-                "Keep the neutral surface close to Messages while blurring the backdrop")
+        try #require(
+            abs(neutral.red - (isDark ? 31 : 253)) <= 10,
+            "Keep the neutral surface close to Messages while blurring the backdrop"
+        )
 
         app.terminate()
         app.launchEnvironment.removeValue(forKey: "COMPOSER_MATERIAL_FIXTURE")
@@ -74,10 +82,15 @@ final class ComposerMaterialUITests: SnapshotUITestSupport {
     private func pixelRow(_ image: CGImage) throws -> [UInt8] {
         var pixels = [UInt8](repeating: 0, count: image.width * 4)
         try pixels.withUnsafeMutableBytes { storage in
-            let context = try #require(CGContext(data: storage.baseAddress, width: image.width, height: 1,
-                bitsPerComponent: 8, bytesPerRow: image.width * 4,
+            let context = try #require(CGContext(
+                data: storage.baseAddress,
+                width: image.width,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: image.width * 4,
                 space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: 1))
         }
         return pixels

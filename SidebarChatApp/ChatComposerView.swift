@@ -52,7 +52,10 @@ final class ChatComposerView: UIView, UITextViewDelegate {
 
         var sendStyle = UIButton.Configuration.filled()
         sendStyle.image = UIImage(systemName: "arrow.up")
-        sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        sendStyle.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
+            pointSize: 15,
+            weight: .semibold
+        )
         sendStyle.baseForegroundColor = .white
         sendStyle.cornerStyle = .fixed
         sendStyle.background.cornerRadius = 14
@@ -67,7 +70,10 @@ final class ChatComposerView: UIView, UITextViewDelegate {
             sendWidth,
             sendButton.heightAnchor.constraint(equalToConstant: 44)
         ])
-        sendButton.addAction(UIAction { [weak self] _ in self?.onSend?() }, for: .primaryActionTriggered)
+        sendButton.addAction(
+            UIAction { [weak self] _ in self?.onSend?() },
+            for: .primaryActionTriggered
+        )
 
         // Messages uses regular, interactive glass on its text-entry surface.
         let inputGlass = UIGlassEffect(style: .regular)

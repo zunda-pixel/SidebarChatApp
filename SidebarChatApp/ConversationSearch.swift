@@ -18,7 +18,9 @@ struct ConversationSearch: Equatable {
 
     var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    func results(in session: ChatMessageSession) -> (ids: [Conversation.ID], previews: [Conversation.ID: String]) {
+    func results(
+        in session: ChatMessageSession
+    ) -> (ids: [Conversation.ID], previews: [Conversation.ID: String]) {
         let query = self.query
         guard !query.isEmpty else { return (session.conversations.map(\.id), [:]) }
 
@@ -29,7 +31,9 @@ struct ConversationSearch: Equatable {
                 guard conversation.title.localizedStandardContains(query) else { return nil }
             case .messages:
                 let history = session.history(for: conversation)
-                guard let match = history.last(where: { $0.text.localizedStandardContains(query) }) else { return nil }
+                guard let match = history.last(where: { $0.text.localizedStandardContains(query) }) else {
+                    return nil
+                }
                 previews[conversation.id] = match.text
             }
             return conversation.id

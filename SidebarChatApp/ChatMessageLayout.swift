@@ -19,7 +19,8 @@ final class ChatMessageLayout: UICollectionViewFlowLayout {
         pinnedEdge = .oldest
         resizeStartAttributes = Dictionary(uniqueKeysWithValues: (0..<rowCount).compactMap { item in
             let row = IndexPath(item: item, section: 0)
-            guard let attributes = layoutAttributesForItem(at: row)?.copy() as? UICollectionViewLayoutAttributes else { return nil }
+            guard let attributes = layoutAttributesForItem(at: row)?.copy()
+                as? UICollectionViewLayoutAttributes else { return nil }
             if let frame = collectionView?.cellForItem(at: row)?.layer.presentation()?.frame {
                 attributes.frame = frame
             }
@@ -27,7 +28,9 @@ final class ChatMessageLayout: UICollectionViewFlowLayout {
         })
     }
 
-    override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
+    override func targetContentOffset(
+        forProposedContentOffset proposedContentOffset: CGPoint
+    ) -> CGPoint {
         guard let pinnedEdge, let collectionView else {
             return super.targetContentOffset(forProposedContentOffset: proposedContentOffset)
         }
@@ -37,7 +40,10 @@ final class ChatMessageLayout: UICollectionViewFlowLayout {
         case .latest:
             y = -inset.top
         case .oldest:
-            y = max(-inset.top, collectionViewContentSize.height - collectionView.bounds.height + inset.bottom)
+            y = max(
+                -inset.top,
+                collectionViewContentSize.height - collectionView.bounds.height + inset.bottom
+            )
         }
         return CGPoint(x: proposedContentOffset.x, y: y)
     }
@@ -45,7 +51,9 @@ final class ChatMessageLayout: UICollectionViewFlowLayout {
     var sendSourceFrame: CGRect?
     var sendBubbleFrame: CGRect = .zero
 
-    override func initialLayoutAttributesForAppearingItem(at itemIndexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
+    override func initialLayoutAttributesForAppearingItem(
+        at itemIndexPath: IndexPath
+    ) -> UICollectionViewLayoutAttributes? {
         // Recycled cells enter at their final row, rather than animating from the
         // cached position of a different message when a conversation is reopened.
         if let start = resizeStartAttributes[itemIndexPath] {
@@ -73,10 +81,13 @@ final class ChatMessageLayout: UICollectionViewFlowLayout {
     }
 
     override func shouldInvalidateLayout(forBoundsChange newBounds: CGRect) -> Bool {
-        newBounds.width != collectionView?.bounds.width || super.shouldInvalidateLayout(forBoundsChange: newBounds)
+        newBounds.width != collectionView?.bounds.width
+            || super.shouldInvalidateLayout(forBoundsChange: newBounds)
     }
 
-    override func invalidationContext(forBoundsChange newBounds: CGRect) -> UICollectionViewLayoutInvalidationContext {
+    override func invalidationContext(
+        forBoundsChange newBounds: CGRect
+    ) -> UICollectionViewLayoutInvalidationContext {
         let context = super.invalidationContext(forBoundsChange: newBounds)
         if newBounds.width != collectionView?.bounds.width {
             (context as? UICollectionViewFlowLayoutInvalidationContext)?.invalidateFlowLayoutDelegateMetrics = true

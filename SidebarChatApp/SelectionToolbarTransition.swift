@@ -34,15 +34,26 @@ final class SelectionToolbarTransition {
         for content in [searchContent, trash] {
             content.translatesAutoresizingMaskIntoConstraints = false
             glass.contentView.addSubview(content)
-            content.centerYAnchor.constraint(equalTo: glass.contentView.centerYAnchor).isActive = true
+            content.centerYAnchor.constraint(
+                equalTo: glass.contentView.centerYAnchor
+            ).isActive = true
         }
-        searchContent.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: 14).isActive = true
+        searchContent.leadingAnchor.constraint(
+            equalTo: glass.contentView.leadingAnchor,
+            constant: 14
+        ).isActive = true
         trash.centerXAnchor.constraint(equalTo: glass.contentView.centerXAnchor).isActive = true
         container.addSubview(glass)
         toolbar.alpha = 0
     }
 
-    func layout(in list: UIView, showingTrash: Bool, query: String, searchOffset: CGFloat, trashEnabled: Bool) {
+    func layout(
+        in list: UIView,
+        showingTrash: Bool,
+        query: String,
+        searchOffset: CGFloat,
+        trashEnabled: Bool
+    ) {
         guard let container = glass.superview else { return }
         let pane = list.convert(list.bounds, to: container)
         let width = showingTrash ? diameter : min(440, max(diameter, pane.width - 40))

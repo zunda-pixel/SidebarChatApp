@@ -40,11 +40,17 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
         // The divider appears and leaves in many places; the grip follows each change in the same
         // layout, including while the contact slides the list back in.
         separator.onVisibilityChange = { [weak self] in self?.updateDividerHandle() }
-        let dividerPress = UILongPressGestureRecognizer(target: self, action: #selector(handleDividerDrag(_:)))
+        let dividerPress = UILongPressGestureRecognizer(
+            target: self,
+            action: #selector(handleDividerDrag(_:))
+        )
         dividerPress.delegate = self
         dividerPress.minimumPressDuration = 0
         split.view.addGestureRecognizer(dividerPress)
-        let paneEdgePan = UIPanGestureRecognizer(target: self, action: #selector(handleDividerDrag(_:)))
+        let paneEdgePan = UIPanGestureRecognizer(
+            target: self,
+            action: #selector(handleDividerDrag(_:))
+        )
         paneEdgePan.maximumNumberOfTouches = 1
         paneEdgePan.delegate = self
         split.view.addGestureRecognizer(paneEdgePan)
@@ -72,12 +78,16 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
     /// Adopts the list width UIKit sets while the person drags the divider, so the detail and its
     /// bubbles take the remaining width. Also adopts a width UIKit restored from an earlier launch.
     private func adoptNativeListWidth() {
-        guard !divider.isAdoptingNativeWidth, divider.appliedListResize, allowsListResize, divider.draggedWidth == nil else { return }
+        guard !divider.isAdoptingNativeWidth,
+              divider.appliedListResize,
+              allowsListResize,
+              divider.draggedWidth == nil else { return }
         let layout = columnLayout
         guard !layout.keepsDividerWidth else { return }
         let width = split.primaryColumnWidth
         guard abs(width - layout.listWidth) >= 0.5,
-              width >= ChatColumnLayout.minimumListWidth - 0.5, width <= layout.maximumListWidth + 0.5,
+              width >= ChatColumnLayout.minimumListWidth - 0.5,
+              width <= layout.maximumListWidth + 0.5,
               layout.fullWidth > 0 else { return }
         divider.savedWidth.remember(width, fullWidth: layout.fullWidth)
         divider.isAdoptingNativeWidth = true
@@ -91,8 +101,12 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
     /// sidebar also changes this view's size; only a size change without moving panes, such as a
     /// rotation, removes the grip.
     private var showsDividerHandle: Bool {
-        !separator.isHidden && separator.window != nil && !detailIsExpanded
-            && hingePosition == nil && detailSizeTransition == nil && !selectionSummary.isTransitioning
+        !separator.isHidden
+            && separator.window != nil
+            && !detailIsExpanded
+            && hingePosition == nil
+            && detailSizeTransition == nil
+            && !selectionSummary.isTransitioning
             && (isMovingPanes || !isTransitioningSize)
     }
 
@@ -106,12 +120,17 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
         listColumn.view.layer.presentation()?.bounds.width ?? split.primaryColumnWidth
     }
 
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard allowsListResize, let target = touch.view,
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldReceive touch: UITouch
+    ) -> Bool {
+        guard allowsListResize,
+              let target = touch.view,
               abs(touch.location(in: split.view).x - visibleListWidth) <= 22 else { return false }
         let startsInPane = target.isDescendant(of: listColumn.view)
             || target.isDescendant(of: activeDetailView)
-        return (gestureRecognizer is UIPanGestureRecognizer) == (startsInPane && divider.returnAnimator == nil)
+        return (gestureRecognizer is UIPanGestureRecognizer) == (startsInPane
+            && divider.returnAnimator == nil)
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -121,14 +140,16 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldBeRequiredToFailBy other: UIGestureRecognizer
     ) -> Bool {
         gestureRecognizer is UIPanGestureRecognizer && other is UIPanGestureRecognizer
             && other.view?.isDescendant(of: split.view) == true
     }
 
     func gestureRecognizer(
-        _ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
     ) -> Bool {
         !(gestureRecognizer is UIPanGestureRecognizer) && !(other.view is UIScrollView)
     }
@@ -143,7 +164,11 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             let width = interrupted ? visibleListWidth : split.primaryColumnWidth
             let pan = gesture as? UIPanGestureRecognizer
             let start = location - (pan?.translation(in: split.view).x ?? 0)
-            divider.drag = .init(startLocation: start, startWidth: width, usesNativeDivider: !interrupted && pan == nil)
+            divider.drag = .init(
+                startLocation: start,
+                startWidth: width,
+                usesNativeDivider: !interrupted && pan == nil
+            )
             if let animator = divider.returnAnimator {
                 animator.pauseAnimation()
                 return
@@ -159,7 +184,10 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
             guard let drag = divider.drag else { return }
             let width = drag.startWidth + location - drag.startLocation
             let limited = layout.limitedListWidth(width)
-            if drag.usesNativeDivider, drag.width == nil, !layout.keepsDividerWidth, width == limited { return }
+            if drag.usesNativeDivider,
+               drag.width == nil,
+               !layout.keepsDividerWidth,
+               width == limited { return }
             divider.drag?.width = layout.resistedListWidth(width, startingAt: drag.startWidth)
             divider.savedWidth.remember(limited, fullWidth: layout.fullWidth)
             updateColumnGeometry()
@@ -177,7 +205,8 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
         let beyondLimit = abs(width - columnLayout.listWidth) >= 0.5
         divider.savedWidth.isPinned = hasSelectionSummary || !drag.usesNativeDivider || !beyondLimit
         guard beyondLimit,
-              !UIAccessibility.isReduceMotionEnabled, UIView.areAnimationsEnabled else {
+              !UIAccessibility.isReduceMotionEnabled,
+              UIView.areAnimationsEnabled else {
             updateColumnGeometry()
             return
         }

@@ -41,9 +41,16 @@ final class ContactDetailViewController: UIViewController {
     let email: String
     private let onCloseRequest: () -> Void
     private var toggles: [Toggle: Bool] = [
-        .hideAlerts: false, .readReceipts: true, .sharedWithYou: true, .focusStatus: true, .autoTranslate: false
+        .hideAlerts: false,
+        .readReceipts: true,
+        .sharedWithYou: true,
+        .focusStatus: true,
+        .autoTranslate: false
     ]
-    private lazy var collectionView = UICollectionView(frame: .zero, collectionViewLayout: makeLayout())
+    private lazy var collectionView = UICollectionView(
+        frame: .zero,
+        collectionViewLayout: makeLayout()
+    )
     private var dataSource: UICollectionViewDiffableDataSource<Section, Item>!
 
     init(name: String, onCloseRequest: @escaping () -> Void) {
@@ -63,7 +70,10 @@ final class ContactDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Self.backgroundColor
-        let close = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [onCloseRequest] _ in onCloseRequest() })
+        let close = UIBarButtonItem(
+            systemItem: .close,
+            primaryAction: UIAction { [onCloseRequest] _ in onCloseRequest() }
+        )
         close.accessibilityLabel = "Close"
         navigationItem.setLeftBarButton(close, animated: false)
         collectionView.backgroundColor = .clear
@@ -92,7 +102,10 @@ final class ContactDetailViewController: UIViewController {
             var configuration = UICollectionLayoutListConfiguration(appearance: .insetGrouped)
             configuration.backgroundColor = .clear
             configuration.showsSeparators = Section(rawValue: index) == .options
-            let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
+            let section = NSCollectionLayoutSection.list(
+                using: configuration,
+                layoutEnvironment: environment
+            )
             if Section(rawValue: index) == .header {
                 section.contentInsets.top = 0
             }
@@ -101,18 +114,24 @@ final class ContactDetailViewController: UIViewController {
     }
 
     private func configureDataSource() {
-        let header = UICollectionView.CellRegistration<ContactHeaderCell, Item> { [weak self] cell, _, _ in
+        let header = UICollectionView.CellRegistration<ContactHeaderCell, Item> {
+            [weak self] cell, _, _ in
             guard let self else { return }
             cell.configure(
                 name: name,
                 actions: [
-                    ("phone.fill", "Call", URL(string: "tel:\(phoneNumber.filter { $0.isNumber || $0 == "+" })")),
+                    (
+                        "phone.fill",
+                        "Call",
+                        URL(string: "tel:\(phoneNumber.filter { $0.isNumber || $0 == "+" })")
+                    ),
                     ("video.fill", "FaceTime", URL(string: "facetime:\(email)")),
                     ("envelope.fill", "Mail", URL(string: "mailto:\(email)"))
                 ]
             )
         }
-        let value = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
+        let value = UICollectionView.CellRegistration<UICollectionViewListCell, Item> {
+            [weak self] cell, _, item in
             guard let self else { return }
             var content = UIListContentConfiguration.subtitleCell()
             content.textProperties.font = .preferredFont(forTextStyle: .footnote)
@@ -137,9 +156,13 @@ final class ContactDetailViewController: UIViewController {
             cell.backgroundConfiguration = Self.rowBackground()
             let icon = UIImageView(image: UIImage(systemName: symbol))
             icon.tintColor = .tintColor
-            cell.accessories = [.customView(configuration: .init(customView: icon, placement: .trailing()))]
+            cell.accessories = [.customView(configuration: .init(
+                customView: icon,
+                placement: .trailing()
+            ))]
         }
-        let toggle = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { [weak self] cell, _, item in
+        let toggle = UICollectionView.CellRegistration<UICollectionViewListCell, Item> {
+            [weak self] cell, _, item in
             guard let self, case let .toggle(option) = item else { return }
             var content = UIListContentConfiguration.cell()
             content.text = option.rawValue
@@ -147,11 +170,17 @@ final class ContactDetailViewController: UIViewController {
             cell.backgroundConfiguration = Self.rowBackground()
             let toggleSwitch = UISwitch()
             toggleSwitch.isOn = toggles[option] ?? false
-            toggleSwitch.addAction(UIAction { [weak self, weak toggleSwitch] _ in
-                self?.toggles[option] = toggleSwitch?.isOn
-            }, for: .valueChanged)
+            toggleSwitch.addAction(
+                UIAction { [weak self, weak toggleSwitch] _ in
+                    self?.toggles[option] = toggleSwitch?.isOn
+                },
+                for: .valueChanged
+            )
             toggleSwitch.accessibilityLabel = option.rawValue
-            cell.accessories = [.customView(configuration: .init(customView: toggleSwitch, placement: .trailing()))]
+            cell.accessories = [.customView(configuration: .init(
+                customView: toggleSwitch,
+                placement: .trailing()
+            ))]
         }
         let link = UICollectionView.CellRegistration<UICollectionViewListCell, Item> { cell, _, _ in
             var content = UIListContentConfiguration.cell()
@@ -160,16 +189,33 @@ final class ContactDetailViewController: UIViewController {
             cell.contentConfiguration = content
             cell.backgroundConfiguration = Self.rowBackground()
         }
-        dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
+        dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) {
+            collectionView, indexPath, item in
             switch item {
             case .header:
-                collectionView.dequeueConfiguredReusableCell(using: header, for: indexPath, item: item)
+                collectionView.dequeueConfiguredReusableCell(
+                    using: header,
+                    for: indexPath,
+                    item: item
+                )
             case .phone, .email:
-                collectionView.dequeueConfiguredReusableCell(using: value, for: indexPath, item: item)
+                collectionView.dequeueConfiguredReusableCell(
+                    using: value,
+                    for: indexPath,
+                    item: item
+                )
             case .toggle:
-                collectionView.dequeueConfiguredReusableCell(using: toggle, for: indexPath, item: item)
+                collectionView.dequeueConfiguredReusableCell(
+                    using: toggle,
+                    for: indexPath,
+                    item: item
+                )
             case .showInContacts:
-                collectionView.dequeueConfiguredReusableCell(using: link, for: indexPath, item: item)
+                collectionView.dequeueConfiguredReusableCell(
+                    using: link,
+                    for: indexPath,
+                    item: item
+                )
             }
         }
     }
@@ -181,7 +227,12 @@ final class ContactDetailViewController: UIViewController {
         snapshot.appendItems([.phone], toSection: .phone)
         snapshot.appendItems([.email], toSection: .email)
         snapshot.appendItems(
-            [.toggle(.hideAlerts), .toggle(.readReceipts), .toggle(.sharedWithYou), .toggle(.focusStatus)],
+            [
+                .toggle(.hideAlerts),
+                .toggle(.readReceipts),
+                .toggle(.sharedWithYou),
+                .toggle(.focusStatus)
+            ],
             toSection: .options
         )
         snapshot.appendItems([.toggle(.autoTranslate)], toSection: .translation)
@@ -237,12 +288,16 @@ private final class ContactHeaderCell: UICollectionViewCell {
             var configuration = UIButton.Configuration.glass()
             configuration.cornerStyle = .capsule
             configuration.image = UIImage(systemName: item.symbol)
-            configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .title3)
+            configuration.preferredSymbolConfigurationForImage =
+                UIImage.SymbolConfiguration(textStyle: .title3)
             configuration.baseForegroundColor = .label
-            let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in
-                guard let url = item.url else { return }
-                UIApplication.shared.open(url)
-            })
+            let button = UIButton(
+                configuration: configuration,
+                primaryAction: UIAction { _ in
+                    guard let url = item.url else { return }
+                    UIApplication.shared.open(url)
+                }
+            )
             button.accessibilityLabel = item.label
             button.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
@@ -256,10 +311,18 @@ private final class ContactHeaderCell: UICollectionViewCell {
 
 private extension UIFont {
     var bold: UIFont {
-        fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? self
+        fontDescriptor.withSymbolicTraits(.traitBold).map {
+            UIFont(
+                descriptor: $0,
+                size: 0
+            )
+        } ?? self
     }
 }
 
 #Preview("Contact") {
-    UINavigationController(rootViewController: ContactDetailViewController(name: "Alex Morgan", onCloseRequest: {}))
+    UINavigationController(rootViewController: ContactDetailViewController(
+        name: "Alex Morgan",
+        onCloseRequest: {}
+    ))
 }

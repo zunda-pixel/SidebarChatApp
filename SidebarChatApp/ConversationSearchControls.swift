@@ -44,11 +44,15 @@ final class ConversationSearchControls {
         let control = UISegmentedControl(items: ConversationSearch.Scope.allCases.map(\.title))
         control.accessibilityIdentifier = "Conversation Search Scope"
         control.selectedSegmentIndex = ConversationSearch().scope.rawValue
-        control.addAction(UIAction { [weak self, weak control] _ in
-            guard let self, let index = control?.selectedSegmentIndex,
-                  let scope = ConversationSearch.Scope(rawValue: index) else { return }
-            onScopeChange(scope)
-        }, for: .valueChanged)
+        control.addAction(
+            UIAction { [weak self, weak control] _ in
+                guard let self,
+                      let index = control?.selectedSegmentIndex,
+                      let scope = ConversationSearch.Scope(rawValue: index) else { return }
+                onScopeChange(scope)
+            },
+            for: .valueChanged
+        )
         return control
     }()
 
@@ -58,7 +62,12 @@ final class ConversationSearchControls {
         let topInset: CGFloat = 4
         let bottomInset: CGFloat = 12
         let height = Double(topInset + 44 + bottomInset)
-        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
+        content.directionalLayoutMargins = NSDirectionalEdgeInsets(
+            top: 0,
+            leading: 20,
+            bottom: 0,
+            trailing: 20
+        )
         content.insetsLayoutMarginsFromSafeArea = false
         let margins = content.layoutMarginsGuide
         let safeArea = content.safeAreaLayoutGuide

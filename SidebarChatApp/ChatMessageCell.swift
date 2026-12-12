@@ -24,7 +24,9 @@ final class ChatMessageCell: UICollectionViewCell {
     private var timestampLabel: UILabel?
     private var timestampReveal: CGFloat = 0
     private var timestampTravel: CGFloat = 0
-    private lazy var actionHeight = bubble.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumActionHeight)
+    private lazy var actionHeight = bubble.heightAnchor.constraint(
+        greaterThanOrEqualToConstant: Self.minimumActionHeight
+    )
     private lazy var animatedLabel: UILabel = {
         let label = UILabel()
         label.numberOfLines = 0
@@ -33,14 +35,26 @@ final class ChatMessageCell: UICollectionViewCell {
         bubbleBackground.addSubview(label)
         return label
     }()
-    private lazy var incomingAlignment = bubble.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
-    private lazy var outgoingAlignment = bubble.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
+    private lazy var incomingAlignment = bubble.leadingAnchor.constraint(
+        equalTo: contentView.leadingAnchor
+    )
+    private lazy var outgoingAlignment = bubble.trailingAnchor.constraint(
+        equalTo: contentView.trailingAnchor
+    )
     private lazy var maximumWidth = bubble.widthAnchor.constraint(lessThanOrEqualToConstant: 0)
 
-    private lazy var incomingEdge = bubbleEdge.leadingAnchor.constraint(equalTo: bubble.leadingAnchor)
-    private lazy var outgoingEdge = bubbleEdge.leadingAnchor.constraint(equalTo: bubble.trailingAnchor)
-    private lazy var backgroundLeading = bubbleBackground.leadingAnchor.constraint(equalTo: bubble.leadingAnchor)
-    private lazy var backgroundTrailing = bubbleBackground.trailingAnchor.constraint(equalTo: bubble.trailingAnchor)
+    private lazy var incomingEdge = bubbleEdge.leadingAnchor.constraint(
+        equalTo: bubble.leadingAnchor
+    )
+    private lazy var outgoingEdge = bubbleEdge.leadingAnchor.constraint(
+        equalTo: bubble.trailingAnchor
+    )
+    private lazy var backgroundLeading = bubbleBackground.leadingAnchor.constraint(
+        equalTo: bubble.leadingAnchor
+    )
+    private lazy var backgroundTrailing = bubbleBackground.trailingAnchor.constraint(
+        equalTo: bubble.trailingAnchor
+    )
     private var backgroundConstraints: [NSLayoutConstraint] = []
     private var resizingConstraints: [NSLayoutConstraint] = []
     private var resizeStart = CGSize.zero
@@ -66,7 +80,9 @@ final class ChatMessageCell: UICollectionViewCell {
         messageLabel.translatesAutoresizingMaskIntoConstraints = false
         bubble.addSubview(messageLabel)
 
-        let restingBackgroundWidth = bubbleBackground.widthAnchor.constraint(equalTo: bubble.widthAnchor)
+        let restingBackgroundWidth = bubbleBackground.widthAnchor.constraint(
+            equalTo: bubble.widthAnchor
+        )
         restingBackgroundWidth.priority = .defaultLow
         backgroundConstraints = [
             backgroundLeading,
@@ -85,10 +101,22 @@ final class ChatMessageCell: UICollectionViewCell {
             bubble.widthAnchor.constraint(lessThanOrEqualTo: contentView.widthAnchor),
             bubble.topAnchor.constraint(equalTo: contentView.topAnchor),
             bubble.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-            messageLabel.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: Self.textInset),
-            messageLabel.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -Self.textInset),
-            messageLabel.topAnchor.constraint(equalTo: bubble.topAnchor, constant: Self.verticalInset),
-            messageLabel.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -Self.verticalInset)
+            messageLabel.leadingAnchor.constraint(
+                equalTo: bubble.leadingAnchor,
+                constant: Self.textInset
+            ),
+            messageLabel.trailingAnchor.constraint(
+                equalTo: bubble.trailingAnchor,
+                constant: -Self.textInset
+            ),
+            messageLabel.topAnchor.constraint(
+                equalTo: bubble.topAnchor,
+                constant: Self.verticalInset
+            ),
+            messageLabel.bottomAnchor.constraint(
+                equalTo: bubble.bottomAnchor,
+                constant: -Self.verticalInset
+            )
         ])
     }
 
@@ -96,7 +124,10 @@ final class ChatMessageCell: UICollectionViewCell {
     var bubbleFrame: CGRect { bubble.frame }
     var bubbleView: UIView { bubbleBackground }
     func attachMenuPreview(_ preview: UIView) {
-        preview.frame.origin = CGPoint(x: outgoingAlignment.isActive ? -preview.bounds.width : 0, y: 0)
+        preview.frame.origin = CGPoint(
+            x: outgoingAlignment.isActive ? -preview.bounds.width : 0,
+            y: 0
+        )
         bubbleEdge.addSubview(preview)
     }
 
@@ -181,17 +212,24 @@ final class ChatMessageCell: UICollectionViewCell {
         let available = row.width - bubble.bounds.width - trailing - gap
         // Reserve some room for a long incoming bubble without moving it past the pane edge.
         let incomingAllowance: CGFloat = 12
-        let width = min(label.intrinsicContentSize.width,
-                        max(0, available + (outgoing ? bubbleInset : incomingAllowance)))
+        let width = min(
+            label.intrinsicContentSize.width,
+            max(0, available + (outgoing ? bubbleInset : incomingAllowance))
+        )
         let height = min(row.height, label.intrinsicContentSize.height)
         timestampViewport.frame = row
         label.bounds.size = CGSize(width: width, height: height)
-        label.center = CGPoint(x: isLeftToRight ? row.width - trailing - width / 2 : trailing + width / 2,
-                               y: row.height / 2)
+        label.center = CGPoint(
+            x: isLeftToRight ? row.width - trailing - width / 2 : trailing + width / 2,
+            y: row.height / 2
+        )
         let distance = width + gap + trailing - bubbleInset
         let trailingDirection: CGFloat = isLeftToRight ? 1 : -1
         timestampTravel = distance * trailingDirection
-        label.transform = CGAffineTransform(translationX: timestampTravel * (1 - timestampReveal), y: 0)
+        label.transform = CGAffineTransform(
+            translationX: timestampTravel * (1 - timestampReveal),
+            y: 0
+        )
 
         let bubbleTravel = outgoing ? distance : max(0, width - available)
         let offset = -trailingDirection * bubbleTravel * timestampReveal
@@ -200,7 +238,12 @@ final class ChatMessageCell: UICollectionViewCell {
         bubbleEdge.transform = transform
     }
 
-    func animateTrailingEdge(by delta: CGFloat, following resize: CABasicAnimation, in pane: CALayer, key: String = "bounds.size") {
+    func animateTrailingEdge(
+        by delta: CGFloat,
+        following resize: CABasicAnimation,
+        in pane: CALayer,
+        key: String = "bounds.size"
+    ) {
         guard outgoingAlignment.isActive else { return }
         let animation = resize.copy() as! CABasicAnimation
         animation.delegate = nil
@@ -259,23 +302,34 @@ final class ChatMessageCell: UICollectionViewCell {
         } else if final.height > resizeStart.height + 0.5 {
             widthProgress = max(0, 2 * progress - 1)
         }
-        let width = min(widthLimit, resizeStart.width + (final.width - resizeStart.width) * widthProgress)
+        let width = min(
+            widthLimit,
+            resizeStart.width + (final.width - resizeStart.width) * widthProgress
+        )
         let height = bubble.layer.presentation()?.bounds.height ?? final.height
         layoutResizingBubble(CGSize(width: width, height: height))
     }
 
     private func layoutResizingBubble(_ size: CGSize) {
         bubbleBackground.frame = CGRect(
-            x: outgoingAlignment.isActive ? -size.width : 0, y: 0, width: size.width, height: size.height
+            x: outgoingAlignment.isActive ? -size.width : 0,
+            y: 0,
+            width: size.width,
+            height: size.height
         )
         let textWidth = size.width - 2 * Self.textInset
-        let height = ceil(animatedLabel.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude)).height)
+        let height = ceil(animatedLabel.sizeThatFits(CGSize(
+            width: textWidth,
+            height: .greatestFiniteMagnitude
+        )).height)
         // Text that is briefly taller than its bubble keeps its last baseline and descenders inside.
         // The first line has spare room between its line box and the tops of its letters.
         let overflow = max(0, height - size.height)
         animatedLabel.frame = CGRect(
-            x: Self.textInset, y: overflow > 0 ? -overflow : (size.height - height) / 2,
-            width: textWidth, height: height
+            x: Self.textInset,
+            y: overflow > 0 ? -overflow : (size.height - height) / 2,
+            width: textWidth,
+            height: height
         )
         let font = animatedLabel.font ?? messageLabel.font!
         if overflow > max(0, font.ascender - font.capHeight - 1) {

@@ -110,7 +110,10 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         try requireLandscape()
         try await openConversation("Taylor Reed")
         // Select's native glass extends beyond its accessibility frame; its visible capsule is 48 pt.
-        try #require(abs((app.buttons["Taylor Reed"].frame.height) - (48)) <= (1), "Match the visible Select capsule without enlarging the inner padding")
+        try #require(
+            abs((app.buttons["Taylor Reed"].frame.height) - (48)) <= (1),
+            "Match the visible Select capsule without enlarging the inner padding"
+        )
         try await assertScreen(named: "conversation")
     }
 
@@ -125,7 +128,10 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 300)))
         }
         try await waitForTransition()
-        let oldest = app.collectionViews.cells.containing(.staticText, identifier: "Welcome to Taylor Reed.").firstMatch
+        let oldest = app.collectionViews.cells.containing(
+            .staticText,
+            identifier: "Welcome to Taylor Reed."
+        ).firstMatch
         try #require(oldest.waitForExistence(timeout: timeout))
         let title = app.navigationBars.buttons["Taylor Reed"].firstMatch
         #expect(abs(oldest.frame.minY - title.frame.maxY - 39.7) <= 1)
@@ -184,10 +190,14 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         let location = app.staticTexts["2 p.m. at the station entrance"]
         let back = app.buttons["Back"].firstMatch
         try #require(title.exists && location.exists && back.exists)
-        #expect(abs(title.frame.minX - location.frame.minX) <= 1,
-                "Keep the destination title at the detail pane's leading edge")
-        #expect(back.frame.minX >= app.windows.firstMatch.frame.maxX - 84,
-                "Keep the native Back control in the right vertical toolbar")
+        #expect(
+            abs(title.frame.minX - location.frame.minX) <= 1,
+            "Keep the destination title at the detail pane's leading edge"
+        )
+        #expect(
+            back.frame.minX >= app.windows.firstMatch.frame.maxX - 84,
+            "Keep the native Back control in the right vertical toolbar"
+        )
         try tap(back)
         let conversationTitle = app.navigationBars.buttons["Taylor Reed"].firstMatch
         let composer = app.textViews["Message"]
@@ -196,12 +206,16 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         #expect(composer.isHittable)
         let sizeControl = app.buttons["Expand Conversation"]
         try #require(sizeControl.waitForExistence(timeout: timeout))
-        #expect(sizeControl.frame.minX >= app.windows.firstMatch.frame.maxX - 84
+        #expect(
+            sizeControl.frame.minX >= app.windows.firstMatch.frame.maxX - 84
                 && sizeControl.frame.midY >= 120 && sizeControl.frame.midY <= 180,
-                "Restore the size control in the vertical toolbar after Back")
-        #expect(abs(conversationTitle.frame.minX - conversationTitleBeforePush.minX) <= 1
+            "Restore the size control in the vertical toolbar after Back"
+        )
+        #expect(
+            abs(conversationTitle.frame.minX - conversationTitleBeforePush.minX) <= 1
                 && abs(conversationTitle.frame.minY - conversationTitleBeforePush.minY) <= 1,
-                "Restore the local conversation title when returning from the destination")
+            "Restore the local conversation title when returning from the destination"
+        )
     }
 
     @Test
@@ -212,7 +226,10 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
         try openContact("Taylor Reed")
         let card = app.collectionViews["Contact details"]
         try #require(card.waitForExistence(timeout: timeout))
-        try #require(card.frame.width >= 403, "Preserve the original 404 pt inspector, including its 84 pt toolbar safe area")
+        try #require(
+            card.frame.width >= 403,
+            "Preserve the original 404 pt inspector, including its 84 pt toolbar safe area"
+        )
         try await assertScreen(named: "contact")
     }
 
@@ -236,7 +253,10 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 300)))
         }
         try tap(button)
-        try #require(app.navigationBars["Meeting Place"].waitForExistence(timeout: timeout), "Open Meeting Place")
+        try #require(
+            app.navigationBars["Meeting Place"].waitForExistence(timeout: timeout),
+            "Open Meeting Place"
+        )
     }
 
     private func showHomeSidebar() async throws {
@@ -252,16 +272,31 @@ final class AppScreenSnapshotTests: SnapshotUITestSupport {
     /// Opens the contact from the conversation title capsule.
     private func openContact(_ name: String) throws {
         try tap(app.navigationBars.buttons[name])
-        try #require(app.buttons["Call"].waitForExistence(timeout: timeout), "Open \(name)'s contact")
+        try #require(
+            app.buttons["Call"].waitForExistence(timeout: timeout),
+            "Open \(name)'s contact"
+        )
         #expect(!app.buttons["Edit"].exists)
     }
 
     /// Waits for transitions and scroll indicators to settle, then compares the whole screen.
     private func assertScreen(
-        named name: String, fileID: StaticString = #fileID, file: StaticString = #filePath,
-        testName: String = #function, line: UInt = #line, column: UInt = #column
+        named name: String,
+        fileID: StaticString = #fileID,
+        file: StaticString = #filePath,
+        testName: String = #function,
+        line: UInt = #line,
+        column: UInt = #column
     ) async throws {
         try await Task.sleep(for: .seconds(2))
-        try assertScreenshot(of: app.windows.firstMatch.frame, named: name, fileID: fileID, file: file, testName: testName, line: line, column: column)
+        try assertScreenshot(
+            of: app.windows.firstMatch.frame,
+            named: name,
+            fileID: fileID,
+            file: file,
+            testName: testName,
+            line: line,
+            column: column
+        )
     }
 }

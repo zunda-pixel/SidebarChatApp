@@ -10,7 +10,12 @@ extension ChatSplitViewController {
         probe.track("grip.list") { [weak self] in self?.dividerHandle.listHalf.capsule }
         probe.track("grip.detail") { [weak self] in self?.dividerHandle.detailHalf.capsule }
         probe.track("title.list") { [weak self] in
-            self?.listColumn.navigationController.flatMap { label(in: $0.navigationBar, text: "Conversations") }
+            self?.listColumn.navigationController.flatMap {
+                label(
+                    in: $0.navigationBar,
+                    text: "Conversations"
+                )
+            }
         }
         probe.track("title.detail") { [weak self] in
             // The title is the glass capsule, so track its leading edge rather than the name inside it.
@@ -58,7 +63,9 @@ extension ChatSplitViewController {
             "messages": "\(messages.messageCount)",
             "contactShown": "\(showsContact)",
             "titleAlignmentActive": "\(titleAligner.isActive)",
-            "sidebar": tabBarController.map { $0.sidebar.isHidden ? "hidden" : "visible" } ?? "unavailable",
+            "sidebar": tabBarController.map { $0.sidebar.isHidden
+                ? "hidden"
+                : "visible" } ?? "unavailable",
         ]
     }
 

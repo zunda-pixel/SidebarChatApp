@@ -61,7 +61,10 @@ extension ChatSplitViewController {
                 self.separator.isHidden = false
             } else {
                 if !animate { self.split.setViewController(self.detailNavigation, for: .secondary) }
-                self.navigationItem.setRightBarButton(self.selection.isSelected ? self.expansionItem : nil, animated: false)
+                self.navigationItem.setRightBarButton(
+                    self.selection.isSelected ? self.expansionItem : nil,
+                    animated: false
+                )
             }
             if !animate { self.separator.isHidden = !self.showsDetailColumn }
             self.updateColumnGeometry()
@@ -95,15 +98,21 @@ extension ChatSplitViewController {
         prepareSelectionToolbarTransition()
         // Entry uses the visible position. Done restores a new native toolbar
         // without the previous sidebar alignment transform.
-        if startingFromList { selectionSummary.searchCenterOffset -= searchBarAligner.appliedOffset }
+        if startingFromList {
+            selectionSummary.searchCenterOffset -= searchBarAligner.appliedOffset
+        }
         let hidesSidebar = summary != nil && splitSidebar?.isHidden == false
         animatePaneResize(withSidebar: hidesSidebar) {
             update()
             updateList(self.selectionSummary.toolbar == nil)
             self.view.layoutIfNeeded()
             self.selectionSummary.toolbar?.layout(
-                in: self.list.view, showingTrash: summary != nil, query: self.list.search.text,
-                searchOffset: self.sidebarTransition == nil ? self.selectionSummary.searchCenterOffset : 0,
+                in: self.list.view,
+                showingTrash: summary != nil,
+                query: self.list.search.text,
+                searchOffset: self.sidebarTransition == nil
+                    ? self.selectionSummary.searchCenterOffset
+                    : 0,
                 trashEnabled: (summary?.count ?? 0) > 0
             )
         } completion: { [weak self] _ in
@@ -121,11 +130,18 @@ extension ChatSplitViewController {
     }
 
     func prepareSelectionToolbarTransition() {
-        guard selectionSummary.toolbar == nil, let navigation = listColumn.navigationController else { return }
-        let transition = SelectionToolbarTransition(toolbar: navigation.toolbar, container: navigation.view)
+        guard selectionSummary.toolbar == nil,
+              let navigation = listColumn.navigationController else { return }
+        let transition = SelectionToolbarTransition(
+            toolbar: navigation.toolbar,
+            container: navigation.view
+        )
         transition.layout(
-            in: list.view, showingTrash: hasSelectionSummary, query: list.search.text,
-            searchOffset: selectionSummary.searchCenterOffset, trashEnabled: (selectionSummary.controller?.count ?? 0) > 0
+            in: list.view,
+            showingTrash: hasSelectionSummary,
+            query: list.search.text,
+            searchOffset: selectionSummary.searchCenterOffset,
+            trashEnabled: (selectionSummary.controller?.count ?? 0) > 0
         )
         selectionSummary.toolbar = transition
         list.suspendSelectionToolbar()

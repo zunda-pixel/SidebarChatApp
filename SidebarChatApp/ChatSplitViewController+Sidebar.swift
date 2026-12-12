@@ -4,8 +4,12 @@ import UIKit
 /// The tiled sidebar: opening it clears the conversation, and selecting a row while it moves
 /// reverses it toward the newly selected conversation.
 extension ChatSplitViewController {
-    func conversationRowDuringSidebarTransition(at point: CGPoint, in window: UIWindow) -> IndexPath? {
-        guard sidebarTransition != nil, let sidebar = tabBarController?.sidebar,
+    func conversationRowDuringSidebarTransition(
+        at point: CGPoint,
+        in window: UIWindow
+    ) -> IndexPath? {
+        guard sidebarTransition != nil,
+              let sidebar = tabBarController?.sidebar,
               sidebar.preferredLayout == .tile else { return nil }
 
         // The controller's view wraps the collection view. Convert into the collection view,
@@ -13,20 +17,24 @@ extension ChatSplitViewController {
         let listLayer = list.collectionView.layer.presentation() ?? list.collectionView.layer
         let windowLayer = window.layer.presentation() ?? window.layer
         let location = listLayer.convert(point, from: windowLayer)
-        guard listLayer.bounds.contains(location), let row = list.collectionView.indexPathForItem(at: location),
+        guard listLayer.bounds.contains(location),
+              let row = list.collectionView.indexPathForItem(at: location),
               !sidebar.isHidden || row == list.selectedRow else { return nil }
         return row
     }
 
     func sidebarVisibilityWillChange(
-        _ sidebar: UITabBarController.Sidebar, animator: any UITabBarController.Sidebar.Animating
+        _ sidebar: UITabBarController.Sidebar,
+        animator: any UITabBarController.Sidebar.Animating
     ) {
         searchBarAligner.list = list.view
         searchBarAligner.start()
         let transition = UUID()
         sidebarTransition = transition
         let interval = AppInstrumentation.shared.begin(
-            "transition.sidebar", animation: true, input: ["opening": "\(!sidebar.isHidden)"]
+            "transition.sidebar",
+            animation: true,
+            input: ["opening": "\(!sidebar.isHidden)"]
         )
         updateScrollIndicator()
         // While the sidebar hides, UIKit can briefly apply a wider leading safe-area inset to the
@@ -92,7 +100,8 @@ extension ChatSplitViewController {
 
     /// The sidebar, unless Chat uses bottom tabs.
     var splitSidebar: UITabBarController.Sidebar? {
-        guard let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement != .tabBar else { return nil }
+        guard let sidebar = tabBarController?.sidebar,
+              sidebar.preferredPlacement != .tabBar else { return nil }
         return sidebar
     }
 

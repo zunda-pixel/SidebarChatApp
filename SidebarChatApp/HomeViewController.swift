@@ -2,23 +2,34 @@ import UIKit
 
 final class HomeViewController: UICollectionViewController {
     private lazy var dataSource: UICollectionViewDiffableDataSource<Int, String> = {
-        let registration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { cell, _, item in
+        let registration = UICollectionView.CellRegistration<UICollectionViewListCell, String> {
+            cell, _, item in
             var content = cell.defaultContentConfiguration()
             content.text = item
             cell.contentConfiguration = content
         }
-        return UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
-            collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: item)
+        return UICollectionViewDiffableDataSource(collectionView: collectionView) {
+            collectionView, indexPath, item in
+            collectionView.dequeueConfiguredReusableCell(
+                using: registration,
+                for: indexPath,
+                item: item
+            )
         }
     }()
 
     init() {
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
-        super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
+        super.init(
+            collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration)
+        )
         navigationItem.title = "Home"
-        let addButton = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak self] _ in
-            self?.addItem()
-        })
+        let addButton = UIBarButtonItem(
+            systemItem: .add,
+            primaryAction: UIAction { [weak self] _ in
+                self?.addItem()
+            }
+        )
         addButton.accessibilityLabel = "Add Item"
         navigationItem.setRightBarButton(addButton, animated: false)
     }
@@ -52,9 +63,13 @@ final class HomeViewController: UICollectionViewController {
         dataSource.apply(snapshot, animatingDifferences: true)
     }
 
-    override func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        didSelectItemAt indexPath: IndexPath
+    ) {
         collectionView.deselectItem(at: indexPath, animated: true)
-        guard let navigationController, navigationController.topViewController === self,
+        guard let navigationController,
+              navigationController.topViewController === self,
               let item = dataSource.itemIdentifier(for: indexPath) else { return }
 
         let detail = UIViewController()

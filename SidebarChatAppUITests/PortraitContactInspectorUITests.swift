@@ -54,11 +54,20 @@ final class PortraitContactInspectorUITests: SnapshotUITestSupport {
             #expect(title.frame.minX > back.frame.maxX)
             #expect(close.frame.minX > window.midX - 30, "Place contact in the trailing column")
             #expect(close.frame.minY < 80, "Use a full-height inspector, not a sheet")
-            #expect(composer.frame.maxX <= close.frame.minX + 20, "Tile conversation beside contact")
+            #expect(
+                composer.frame.maxX <= close.frame.minX + 20,
+                "Tile conversation beside contact"
+            )
             #expect(composer.frame.width < fullWidth - 200)
-            #expect(abs(composer.frame.minY - latest.frame.maxY - originalGap) <= 1, "Keep the newest message above the composer")
+            #expect(
+                abs(composer.frame.minY - latest.frame.maxY - originalGap) <= 1,
+                "Keep the newest message above the composer"
+            )
             #expect(!app.tabBars.firstMatch.exists)
-            Attachment.record(app.screenshot().pngRepresentation, named: "portrait-contact-inspector.png")
+            Attachment.record(
+                app.screenshot().pngRepresentation,
+                named: "portrait-contact-inspector.png"
+            )
             if closeWithTitle {
                 try tap(title)
             } else {

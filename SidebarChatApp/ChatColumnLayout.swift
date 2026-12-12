@@ -89,7 +89,9 @@ struct ChatColumnLayout {
     /// Reserve room for the widest list. Requiring both panes to fit exactly
     /// can make UIKit collapse the list when the divider is at its minimum.
     var minimumSecondaryWidth: CGFloat {
-        if pinsListWidth || hasSelectionSummary || (hingePosition != nil && showsDetailColumn) { return 0 }
+        if pinsListWidth || hasSelectionSummary || (hingePosition != nil && showsDetailColumn) {
+            return 0
+        }
         return max(0, fullWidth - maximumListWidth - toolbarInset)
     }
 
@@ -105,13 +107,18 @@ struct ChatColumnLayout {
         return toolbarInset + offscreenDividerWidth
     }
 
-    var splitTrailing: CGFloat { showsDetailColumn ? contactInspectorOffset : splitDetailWidth + outgoingInset }
+    var splitTrailing: CGFloat {
+        showsDetailColumn ? contactInspectorOffset : splitDetailWidth + outgoingInset
+    }
 
     // UIKit can restore a dragged width instead of the preferred width.
     // Fill the list-only window even when that saved width is narrower.
     var minimumPrimaryWidth: CGFloat {
         if pinsListWidth { return listWidth }
-        return showsDetailColumn ? min(Self.minimumListWidth, listWidth) : max(0, boundsWidth - toolbarInset + outgoingInset)
+        return showsDetailColumn ? min(
+            Self.minimumListWidth,
+            listWidth
+        ) : max(0, boundsWidth - toolbarInset + outgoingInset)
     }
 
     /// The list's trailing constraint inside its column.

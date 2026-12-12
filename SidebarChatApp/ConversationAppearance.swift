@@ -2,7 +2,9 @@ import UIKit
 
 private func conversationBackground(at level: UIUserInterfaceLevel) -> UIColor {
     UIColor { traits in
-        UIColor.systemBackground.resolvedColor(with: traits.modifyingTraits { $0.userInterfaceLevel = level })
+        UIColor.systemBackground.resolvedColor(
+            with: traits.modifyingTraits { $0.userInterfaceLevel = level }
+        )
     }
 }
 

@@ -29,14 +29,23 @@ final class ContextMenuUITests: SnapshotUITestSupport {
         try #require((copy.frame.minY) >= (lifted.maxY - 1), "Open the menu below the bubble")
         let liftedColor = color(at: paddingPoint(beside: bubble))
         if isDark {
-            try #require(liftedColor.isLighter(than: resting, by: 8), "Lighten the lifted bubble in dark appearance, got \(liftedColor) from \(resting)")
+            try #require(
+                liftedColor.isLighter(than: resting, by: 8),
+                "Lighten the lifted bubble in dark appearance, got \(liftedColor) from \(resting)"
+            )
         } else {
-            try #require(resting.isClose(to: liftedColor, tolerance: 8), "Keep the lifted bubble's resting color, got \(liftedColor) from \(resting)")
+            try #require(
+                resting.isClose(to: liftedColor, tolerance: 8),
+                "Keep the lifted bubble's resting color, got \(liftedColor) from \(resting)"
+            )
         }
         // The lifted copy of the bubble can sit a few points off its label, so keep the full width.
         let band = lifted.union(delete.frame).insetBy(dx: 0, dy: -24)
         let width = app.windows.firstMatch.frame.width
-        try assertScreenshot(of: CGRect(x: 0, y: band.minY, width: width, height: band.height), named: "message-menu")
+        try assertScreenshot(
+            of: CGRect(x: 0, y: band.minY, width: width, height: band.height),
+            named: "message-menu"
+        )
     }
 
     /// Copy places the bubble text on the pasteboard, checked by pasting it into the composer.
@@ -68,9 +77,12 @@ final class ContextMenuUITests: SnapshotUITestSupport {
         try element(latest).press(forDuration: 0.8)
         try tap(app.buttons["Delete"])
 
-        try #require(app.staticTexts.matching(
+        try #require(
+            app.staticTexts.matching(
                 NSPredicate(format: "label == %@ AND value == 'Sent'", latest)
-            ).firstMatch.waitForNonExistence(timeout: timeout), "Remove the deleted bubble")
+            ).firstMatch.waitForNonExistence(timeout: timeout),
+            "Remove the deleted bubble"
+        )
         let remaining = try element(previous)
         let composer = app.textViews["Message"]
         let gap = composer.frame.minY - remaining.frame.maxY
@@ -81,7 +93,10 @@ final class ContextMenuUITests: SnapshotUITestSupport {
         if back.exists { back.tap() }
         let row = conversationRow("Taylor Reed")
         try #require(row.waitForExistence(timeout: timeout))
-        try #require((row.value as? String) == (previous), "Show the remaining latest message in the row")
+        try #require(
+            (row.value as? String) == (previous),
+            "Show the remaining latest message in the row"
+        )
     }
 
     // MARK: - Conversation rows
@@ -99,12 +114,20 @@ final class ContextMenuUITests: SnapshotUITestSupport {
         let delete = app.buttons["Delete"]
         try #require(delete.waitForExistence(timeout: timeout), "Show Delete in the row menu")
         try await waitForMenuToSettle()
-        try assertScreenshot(of: row.frame.union(delete.frame).insetBy(dx: -12, dy: -12), named: "row-menu")
+        try assertScreenshot(
+            of: row.frame.union(delete.frame).insetBy(dx: -12, dy: -12),
+            named: "row-menu"
+        )
         delete.tap()
 
-        try #require(app.staticTexts["Delete Conversation?"].waitForExistence(timeout: timeout), "Confirm the deletion in a dialog")
+        try #require(
+            app.staticTexts["Delete Conversation?"].waitForExistence(timeout: timeout),
+            "Confirm the deletion in a dialog"
+        )
         // An action sheet with bottom tabs, a popover anchored to the row with the sidebar.
-        let confirm = app.sheets.buttons["Delete"].exists ? app.sheets.buttons["Delete"] : app.buttons["Delete"]
+        let confirm = app.sheets.buttons["Delete"].exists
+            ? app.sheets.buttons["Delete"]
+            : app.buttons["Delete"]
         try tap(confirm)
 
         try #require(row.waitForNonExistence(timeout: timeout), "Remove the deleted conversation")

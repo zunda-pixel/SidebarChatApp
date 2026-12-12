@@ -12,8 +12,14 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 {
     private let messageSession = ChatMessageSession()
     private lazy var chat = ChatSplitViewController(messageSession: messageSession)
-    private lazy var stackList = ChatListViewController(presentation: .stack, messageSession: messageSession)
-    private lazy var stackMessages = ChatMessagesViewController(presentation: .stack, messageSession: messageSession)
+    private lazy var stackList = ChatListViewController(
+        presentation: .stack,
+        messageSession: messageSession
+    )
+    private lazy var stackMessages = ChatMessagesViewController(
+        presentation: .stack,
+        messageSession: messageSession
+    )
     private lazy var stackListPane = ChatInputPane(content: stackList)
     private lazy var stackDetailPane = ChatInputPane(content: stackMessages)
     private var stackInspector: StackContactInspectorViewController?
@@ -26,7 +32,12 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     var splitChat: ChatSplitViewController { chat }
     var stackNavigationState: (isActive: Bool, title: String?) {
-        (usesStackNavigation, viewControllers.contains(stackDetailDestination) ? stackDetailPane.navigationItem.title : nil)
+        (
+            usesStackNavigation,
+            viewControllers.contains(stackDetailDestination)
+                ? stackDetailPane.navigationItem.title
+                : nil
+        )
     }
 
     var hasSelectedSplitConversation: Bool {
@@ -56,7 +67,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         }
         stackDetailPane.navigationItem.backButtonDisplayMode = .minimal
         stackMessages.onMeetingPlaceTap = { [weak self] in
-            guard let self, topViewController === stackDetailDestination, transitionCoordinator == nil else { return }
+            guard let self,
+                  topViewController === stackDetailDestination,
+                  transitionCoordinator == nil else { return }
             let navigation = stackInspector?.conversationNavigation ?? self
             navigation.pushViewController(MeetingPlaceViewController(), animated: true)
         }
@@ -74,7 +87,11 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         if hasSelectedSplitConversation { tabBarController?.sidebar.preferredLayout = .overlap }
         if let tabs = tabBarController,
            let configuration = visualStyle(of: tabs)?.configuration,
-           configuration.responds(to: #selector(setter: TabBarControllerAdaptiveConfiguration.wantsSidebarButtonInHostingNavigationBar)) {
+           configuration.responds(
+               to: #selector(
+                   setter: TabBarControllerAdaptiveConfiguration.wantsSidebarButtonInHostingNavigationBar
+               )
+           ) {
             hostingSidebarButtonPreference = configuration.wantsSidebarButtonInHostingNavigationBar
             configuration.wantsSidebarButtonInHostingNavigationBar = false
         }
@@ -84,16 +101,25 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         if let tabs = tabBarController, let hostingSidebarButtonPreference {
-            visualStyle(of: tabs)?.configuration?.wantsSidebarButtonInHostingNavigationBar = hostingSidebarButtonPreference
+            visualStyle(of: tabs)?.configuration?.wantsSidebarButtonInHostingNavigationBar =
+                hostingSidebarButtonPreference
             self.hostingSidebarButtonPreference = nil
         }
     }
 
-    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
-        AppInstrumentation.shared.event("navigation.sizeChange", input: [
-            "from": "\(view.bounds.size)", "to": "\(size)",
-            "window": "\(view.window?.bounds.size ?? .zero)", "transform": "\(coordinator.targetTransform)"
-        ])
+    override func viewWillTransition(
+        to size: CGSize,
+        with coordinator: any UIViewControllerTransitionCoordinator
+    ) {
+        AppInstrumentation.shared.event(
+            "navigation.sizeChange",
+            input: [
+                "from": "\(view.bounds.size)",
+                "to": "\(size)",
+                "window": "\(view.window?.bounds.size ?? .zero)",
+                "transform": "\(coordinator.targetTransform)"
+            ]
+        )
         // A tiled sidebar also resizes this navigation controller, without rotating its window.
         guard !coordinator.targetTransform.isIdentity else {
             super.viewWillTransition(to: size, with: coordinator)
@@ -103,20 +129,26 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let transition = UUID()
         rotation = transition
         let keepSidebarClosed = hasConversationContent
-            && (tabBarController?.sidebar.preferredPlacement == .tabBar || tabBarController?.sidebar.isHidden == true)
+            && (tabBarController?.sidebar.preferredPlacement == .tabBar
+                || tabBarController?.sidebar.isHidden == true)
         super.viewWillTransition(to: size, with: coordinator)
         let restoreSidebar = { [weak self] in
-            guard let self, keepSidebarClosed,
-                  let sidebar = tabBarController?.sidebar, sidebar.preferredPlacement == .sidebar else { return }
+            guard let self,
+                  keepSidebarClosed,
+                  let sidebar = tabBarController?.sidebar,
+                  sidebar.preferredPlacement == .sidebar else { return }
             sidebar.preferredLayout = .overlap
             sidebar.isHidden = true
         }
-        if !coordinator.animate(alongsideTransition: { _ in restoreSidebar() }, completion: { [weak self] _ in
-            guard let self, rotation == transition else { return }
-            restoreSidebar()
-            rotation = nil
-            schedulePresentationUpdate()
-        }) {
+        if !coordinator.animate(
+            alongsideTransition: { _ in restoreSidebar() },
+            completion: { [weak self] _ in
+                guard let self, rotation == transition else { return }
+                restoreSidebar()
+                rotation = nil
+                schedulePresentationUpdate()
+            }
+        ) {
             restoreSidebar()
             rotation = nil
             schedulePresentationUpdate()
@@ -164,9 +196,13 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let id = currentConversationID
         return NavigationState(
             conversation: id,
-            scrollPosition: usesStackNavigation ? stackMessages.scrollPosition() : chat.messages.scrollPosition(),
+            scrollPosition: usesStackNavigation
+                ? stackMessages.scrollPosition()
+                : chat.messages.scrollPosition(),
             search: usesStackNavigation ? stackList.search : chat.list.search,
-            contactName: includingContact ? id.flatMap { messageSession.conversation(withID: $0)?.title } : nil
+            contactName: includingContact
+                ? id.flatMap { messageSession.conversation(withID: $0)?.title }
+                : nil
         )
     }
 
@@ -178,13 +214,18 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let wantsInspector = canShowInlineContact(for: size)
         // Keep the live inspector through inner display rotations while a contact is open.
         if stackInspector?.isContactVisible == true, wantsInspector { return nil }
-        let adaptsInspector = target == .stack && usesStackNavigation && (stackInspector != nil) != wantsInspector
-        guard target != presentation || adaptsInspector, currentConversationID != nil else { return nil }
+        let adaptsInspector = target == .stack
+            && usesStackNavigation
+            && (stackInspector != nil) != wantsInspector
+        guard target != presentation || adaptsInspector,
+              currentConversationID != nil else { return nil }
 
         let isStackContactVisible = stackInspector?.isContactVisible == true
             || (stackDetailPane.presentedViewController as? UINavigationController)?
-                .topViewController is ContactDetailViewController
-        let state = captureNavigationState(includingContact: chat.showsContact || isStackContactVisible)
+            .topViewController is ContactDetailViewController
+        let state = captureNavigationState(
+            includingContact: chat.showsContact || isStackContactVisible
+        )
         return { [weak self] in
             guard let self else { return }
             if target == .split || adaptsInspector, isStackContactVisible {
@@ -204,7 +245,12 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             }
             // Install the contact before the first rotation frame without animating from empty frames.
             if target == .stack, let name = state.contactName {
-                UIView.animate(withDuration: 0) { self.toggleStackContact(named: name, animated: false) }
+                UIView.animate(withDuration: 0) {
+                    self.toggleStackContact(
+                        named: name,
+                        animated: false
+                    )
+                }
             }
         }
     }
@@ -214,7 +260,11 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         setViewControllers([stackListPane, stackDetailDestination], animated: false)
     }
 
-    private func applyPresentation(_ target: ChatPresentation, state: NavigationState, destinationSize: CGSize? = nil) {
+    private func applyPresentation(
+        _ target: ChatPresentation,
+        state: NavigationState,
+        destinationSize: CGSize? = nil
+    ) {
         guard target != presentation, let sidebar = tabBarController?.sidebar else { return }
         presentation = target
         (navigationBar as? ChatNavigationBar)?.passesThroughBackground = target == .split
@@ -288,7 +338,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private func installStackInspector() {
         guard let name = stackDetailPane.navigationItem.title else { return }
         stackInspector = StackContactInspectorViewController(
-            conversation: stackDetailPane, messages: stackMessages, name: name
+            conversation: stackDetailPane,
+            messages: stackMessages,
+            name: name
         ) { [weak self] in self?.schedulePresentationUpdate() }
     }
 
@@ -299,7 +351,8 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     private func toggleStackContact(named name: String, animated: Bool = true) {
         let pane = stackDetailPane
-        guard topViewController === stackDetailDestination, pane.presentedViewController == nil else { return }
+        guard topViewController === stackDetailDestination,
+              pane.presentedViewController == nil else { return }
         if let stackInspector {
             stackInspector.toggleContact()
             return
@@ -316,9 +369,12 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private func pushConversation(_ id: Conversation.ID) {
         guard usesStackNavigation, stackList.selectedConversationID == id else { return }
         if let coordinator = transitionCoordinator,
-           coordinator.animate(alongsideTransition: nil, completion: { [weak self] _ in
-               DispatchQueue.main.async { self?.pushConversation(id) }
-           }) {
+           coordinator.animate(
+               alongsideTransition: nil,
+               completion: { [weak self] _ in
+                   DispatchQueue.main.async { self?.pushConversation(id) }
+               }
+           ) {
             return
         }
         stackList.setSelectedConversation(nil)
@@ -335,9 +391,12 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     }
 
     func navigationController(
-        _ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool
+        _ navigationController: UINavigationController,
+        willShow viewController: UIViewController,
+        animated: Bool
     ) {
-        (navigationBar as? ChatNavigationBar)?.passesThroughBackground = !usesStackNavigation || viewController === stackInspector
+        (navigationBar as? ChatNavigationBar)?.passesThroughBackground = !usesStackNavigation
+            || viewController === stackInspector
     }
 
     func navigationController(
@@ -367,14 +426,21 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
         animator: any UITabBarController.Sidebar.Animating
     ) {
-        AppInstrumentation.shared.event("sidebar.visibilityCallback", input: [
-            "rotating": "\(rotation != nil)", "compact": "\(usesStackNavigation)",
-            "hidden": "\(sidebar.isHidden)", "placement": "\(sidebar.preferredPlacement)"
-        ])
+        AppInstrumentation.shared.event(
+            "sidebar.visibilityCallback",
+            input: [
+                "rotating": "\(rotation != nil)",
+                "compact": "\(usesStackNavigation)",
+                "hidden": "\(sidebar.isHidden)",
+                "placement": "\(sidebar.preferredPlacement)"
+            ]
+        )
         // UIKit can re-present the sidebar while adapting the same split to a new orientation.
         // That is a layout change, not the user's request to deselect the conversation.
-        if tabBarController.selectedViewController === self, rotation == nil,
-           !usesStackNavigation, sidebar.preferredPlacement == .sidebar {
+        if tabBarController.selectedViewController === self,
+           rotation == nil,
+           !usesStackNavigation,
+           sidebar.preferredPlacement == .sidebar {
             chat.sidebarVisibilityWillChange(sidebar, animator: animator)
         }
     }

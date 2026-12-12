@@ -16,11 +16,17 @@ final class SidebarUITests: SnapshotUITestSupport {
         if open.waitForExistence(timeout: 2) {
             open.tap()
         }
-        try #require(app.buttons["Hide Sidebar"].waitForExistence(timeout: timeout), "Open the sidebar on Home")
+        try #require(
+            app.buttons["Hide Sidebar"].waitForExistence(timeout: timeout),
+            "Open the sidebar on Home"
+        )
         try await waitForTransition()
 
         try tap(app.cells["Chat"])
-        try #require(conversationRow("Alex Morgan").waitForExistence(timeout: timeout), "Show the Chat list")
+        try #require(
+            conversationRow("Alex Morgan").waitForExistence(timeout: timeout),
+            "Show the Chat list"
+        )
         try await waitForTransition()
 
         try #require(app.cells["Home"].exists, "Keep the sidebar open after choosing Chat")

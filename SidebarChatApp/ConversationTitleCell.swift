@@ -17,23 +17,33 @@ final class ConversationTitleCell: UICollectionViewListCell {
     private let selectionBackground = UIView()
     private var fullWidthTrailingInset: CGFloat?
     private lazy var textTrailing = textStack.trailingAnchor.constraint(
-        equalTo: trailingAnchor, constant: -(Self.selectionMargin + Self.titlePadding)
+        equalTo: trailingAnchor,
+        constant: -(Self.selectionMargin + Self.titlePadding)
     )
     private lazy var separatorTrailing = separatorLayoutGuide.trailingAnchor.constraint(
-        equalTo: trailingAnchor, constant: -(Self.selectionMargin + Self.titlePadding)
+        equalTo: trailingAnchor,
+        constant: -(Self.selectionMargin + Self.titlePadding)
     )
     private lazy var selectionBackgroundLeading = selectionBackground.leadingAnchor.constraint(
-        equalTo: leadingAnchor, constant: Self.selectionMargin
+        equalTo: leadingAnchor,
+        constant: Self.selectionMargin
     )
     private lazy var avatarLeading = avatar.leadingAnchor.constraint(
-        equalTo: leadingAnchor, constant: Self.avatarInset
+        equalTo: leadingAnchor,
+        constant: Self.avatarInset
     )
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        accessories = [.multiselect(options: .init(reservedLayoutWidth: .custom(40), backgroundColor: .white))]
+        accessories = [.multiselect(options: .init(
+            reservedLayoutWidth: .custom(40),
+            backgroundColor: .white
+        ))]
         contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(
-            top: 0, leading: Self.selectionMargin, bottom: 0, trailing: Self.selectionMargin
+            top: 0,
+            leading: Self.selectionMargin,
+            bottom: 0,
+            trailing: Self.selectionMargin
         )
         selectionBackground.translatesAutoresizingMaskIntoConstraints = false
         selectionBackground.isHidden = true
@@ -57,11 +67,17 @@ final class ConversationTitleCell: UICollectionViewListCell {
         contentView.addSubview(textStack)
         NSLayoutConstraint.activate([
             selectionBackgroundLeading,
-            selectionBackground.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.selectionMargin),
+            selectionBackground.trailingAnchor.constraint(
+                equalTo: trailingAnchor,
+                constant: -Self.selectionMargin
+            ),
             selectionBackground.topAnchor.constraint(equalTo: topAnchor),
             selectionBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
             avatarLeading,
-            avatar.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Self.verticalPadding),
+            avatar.topAnchor.constraint(
+                equalTo: contentView.topAnchor,
+                constant: Self.verticalPadding
+            ),
             avatar.widthAnchor.constraint(equalToConstant: Self.avatarSize),
             avatar.heightAnchor.constraint(equalTo: avatar.widthAnchor),
             textStack.leadingAnchor.constraint(equalTo: avatar.trailingAnchor, constant: 12),
@@ -105,8 +121,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
     }
 
     func applySelection(
-        _ selected: Bool, showsCheckmark: Bool = false,
-        joinsPrevious: Bool = false, joinsNext: Bool = false
+        _ selected: Bool,
+        showsCheckmark: Bool = false,
+        joinsPrevious: Bool = false,
+        joinsNext: Bool = false
     ) {
         selectionBackground.isHidden = !selected
         if selected {
@@ -114,15 +132,21 @@ final class ConversationTitleCell: UICollectionViewListCell {
             if !joinsPrevious { corners.formUnion([.layerMinXMinYCorner, .layerMaxXMinYCorner]) }
             if !joinsNext { corners.formUnion([.layerMinXMaxYCorner, .layerMaxXMaxYCorner]) }
             selectionBackground.layer.maskedCorners = corners
-            selectionBackground.layer.cornerRadius = corners.isEmpty ? 0 : Self.selectionCornerRadius
+            selectionBackground.layer.cornerRadius = corners.isEmpty
+                ? 0
+                : Self.selectionCornerRadius
             accessibilityTraits.insert(.selected)
         } else {
             accessibilityTraits.remove(.selected)
         }
         titleLabel.textColor = selected ? .white : .label
         previewLabel.textColor = selected ? UIColor.white.withAlphaComponent(0.88) : .secondaryLabel
-        selectionBackgroundLeading.constant = showsCheckmark ? Self.checkmarkBackgroundMargin : Self.selectionMargin
-        let browsingInset: CGFloat = fullWidthTrailingInset == nil ? Self.avatarInset : Self.fullWidthAvatarInset
+        selectionBackgroundLeading.constant = showsCheckmark
+            ? Self.checkmarkBackgroundMargin
+            : Self.selectionMargin
+        let browsingInset: CGFloat = fullWidthTrailingInset == nil
+            ? Self.avatarInset
+            : Self.fullWidthAvatarInset
         avatarLeading.constant = browsingInset + (showsCheckmark ? Self.selectionSlide : 0)
     }
 
@@ -139,7 +163,10 @@ final class ConversationTitleCell: UICollectionViewListCell {
     ) -> UICollectionViewLayoutAttributes {
         let textHeight = titleLabel.font.lineHeight + textStack.spacing
             + CGFloat(previewLabel.numberOfLines) * previewLabel.font.lineHeight
-        layoutAttributes.size.height = ceil(max(Self.avatarSize, textHeight) + 2 * Self.verticalPadding)
+        layoutAttributes.size.height = ceil(max(
+            Self.avatarSize,
+            textHeight
+        ) + 2 * Self.verticalPadding)
         return layoutAttributes
     }
 

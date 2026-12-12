@@ -15,7 +15,10 @@ class SnapshotUITestSupport {
     let timeout: TimeInterval = 10
 
     init() throws {
-        try #require(UITestDeviceContext.ownsDevice, "Acquire the UI test device before launching the app")
+        try #require(
+            UITestDeviceContext.ownsDevice,
+            "Acquire the UI test device before launching the app"
+        )
         app.launch()
     }
 
@@ -55,7 +58,10 @@ class SnapshotUITestSupport {
     /// A message bubble's text, or another static text such as a dialog title.
     func element(_ label: String) throws -> XCUIElement {
         // With the sidebar, row previews show the same text as the latest bubble.
-        let bubble = NSPredicate(format: "label == %@ AND (value == 'Sent' OR value == 'Received')", label)
+        let bubble = NSPredicate(
+            format: "label == %@ AND (value == 'Sent' OR value == 'Received')",
+            label
+        )
         let bubbles = app.staticTexts.matching(bubble)
         let element = bubbles.count > 0 ? bubbles.firstMatch : app.staticTexts[label]
         try #require(element.waitForExistence(timeout: timeout), "Show \(label)")
@@ -103,12 +109,22 @@ class SnapshotUITestSupport {
         let space = CGColorSpaceCreateDeviceRGB()
         pixel.withUnsafeMutableBytes { buffer in
             guard let context = CGContext(
-                data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                data: buffer.baseAddress,
+                width: 1,
+                height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 4,
+                space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ) else { return }
             context.draw(
                 cgImage,
-                in: CGRect(x: -x, y: y + 1 - cgImage.height, width: cgImage.width, height: cgImage.height)
+                in: CGRect(
+                    x: -x,
+                    y: y + 1 - cgImage.height,
+                    width: cgImage.width,
+                    height: cgImage.height
+                )
             )
         }
         return RGB(red: Int(pixel[0]), green: Int(pixel[1]), blue: Int(pixel[2]))
@@ -118,31 +134,57 @@ class SnapshotUITestSupport {
     /// to the result everywhere. References are kept per model, orientation, appearance and text
     /// size, in `__Snapshots__/<test file>/` next to the calling test.
     func assertScreenshot(
-        of region: CGRect, named name: String,
-        fileID: StaticString = #fileID, file: StaticString = #filePath,
-        testName: String = #function, line: UInt = #line, column: UInt = #column
+        of region: CGRect,
+        named name: String,
+        fileID: StaticString = #fileID,
+        file: StaticString = #filePath,
+        testName: String = #function,
+        line: UInt = #line,
+        column: UInt = #column
     ) throws {
-        let location = SourceLocation(fileID: String(describing: fileID), filePath: String(describing: file),
-                                      line: Int(line), column: Int(column))
+        let location = SourceLocation(
+            fileID: String(describing: fileID),
+            filePath: String(describing: file),
+            line: Int(line),
+            column: Int(column)
+        )
         let image = screenshot()
         let bounds = CGRect(origin: .zero, size: image.size)
         let crop = region.intersection(bounds)
         let scaled = CGRect(
-            x: crop.minX * image.scale, y: crop.minY * image.scale,
-            width: crop.width * image.scale, height: crop.height * image.scale
+            x: crop.minX * image.scale,
+            y: crop.minY * image.scale,
+            width: crop.width * image.scale,
+            height: crop.height * image.scale
         ).integral
-        let cgImage = try #require(image.cgImage?.cropping(to: scaled),
-                                  "Could not crop the \(name) screenshot to \(region)", sourceLocation: location)
+        let cgImage = try #require(
+            image.cgImage?.cropping(to: scaled),
+            "Could not crop the \(name) screenshot to \(region)",
+            sourceLocation: location
+        )
         let cropped = UIImage(cgImage: cgImage, scale: image.scale, orientation: .up)
-        let png = try #require(cropped.pngData(), "Encode the \(name) screenshot", sourceLocation: location)
+        let png = try #require(
+            cropped.pngData(),
+            "Encode the \(name) screenshot",
+            sourceLocation: location
+        )
         Attachment.record(png, named: "\(name).png", sourceLocation: location)
         #if targetEnvironment(simulator)
         let failure = verifySnapshot(
-            of: cropped, as: .image(precision: 0.99, perceptualPrecision: 0.98),
-            named: "\(name)-\(environmentName)", fileID: fileID, file: file,
-            testName: testName, line: line, column: column
+            of: cropped,
+            as: .image(precision: 0.99, perceptualPrecision: 0.98),
+            named: "\(name)-\(environmentName)",
+            fileID: fileID,
+            file: file,
+            testName: testName,
+            line: line,
+            column: column
         )
-        try #require(failure == nil, Comment(rawValue: failure ?? "Snapshot comparison failed"), sourceLocation: location)
+        try #require(
+            failure == nil,
+            Comment(rawValue: failure ?? "Snapshot comparison failed"),
+            sourceLocation: location
+        )
         #endif
     }
 

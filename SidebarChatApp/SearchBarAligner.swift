@@ -25,7 +25,9 @@ final class SearchBarAligner: NSObject {
         let link = UIUpdateLink(view: list)
         // Also correct the field just before each commit, so a layout change UIKit makes in that
         // commit is drawn already corrected.
-        link.addAction(to: .beforeCATransactionCommit) { [weak self] _, _ in self?.tick(counting: false) }
+        link.addAction(to: .beforeCATransactionCommit) { [weak self] _, _ in
+            self?.tick(counting: false)
+        }
         link.addAction(to: .afterCATransactionCommit) { [weak self] _, _ in self?.tick() }
         self.link = link
         link.requiresContinuousUpdates = true
@@ -76,7 +78,9 @@ final class SearchBarAligner: NSObject {
             hosting.layer.transform = CATransform3DMakeTranslation(offset, 0, 0)
         }
         if counting {
-            settledFrames = previousTarget.map { abs($0 - target) < 0.1 } == true ? settledFrames + 1 : 0
+            settledFrames = previousTarget.map { abs($0 - target) < 0.1 } == true
+                ? settledFrames + 1
+                : 0
             previousTarget = target
         }
         if counting && finishing && settledFrames >= 6 && abs(offset) < 0.5 {

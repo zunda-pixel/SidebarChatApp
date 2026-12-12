@@ -33,13 +33,18 @@ final class SidebarTransitionRowTapControl: UIControl {
 
     override func endTracking(_ touch: UITouch?, with event: UIEvent?) {
         defer { trackedRow = nil }
-        guard let touch, let trackedRow, continueTracking(touch, with: event),
+        guard let touch,
+              let trackedRow,
+              continueTracking(touch, with: event),
               conversationRow(at: touch.location(in: self)) == trackedRow else { return }
         chat?.list.handleRowTap(at: trackedRow)
     }
 
     private func conversationRow(at point: CGPoint) -> IndexPath? {
         guard let window else { return nil }
-        return chat?.conversationRowDuringSidebarTransition(at: convert(point, to: window), in: window)
+        return chat?.conversationRowDuringSidebarTransition(
+            at: convert(point, to: window),
+            in: window
+        )
     }
 }

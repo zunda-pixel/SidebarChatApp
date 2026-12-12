@@ -2,7 +2,8 @@ import AnimationTesting
 import UIKit
 import UIKitCorePrivate
 
-final class ChatMessagesViewController: UICollectionViewController, UICollectionViewDelegateFlowLayout,
+final class ChatMessagesViewController: UICollectionViewController,
+    UICollectionViewDelegateFlowLayout,
     UIKitCorePrivateContextMenuInteractionDelegate
 {
     static let horizontalInset: CGFloat = 20
@@ -70,7 +71,11 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private func sendMessage() {
         guard let conversationID else { return }
         let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let message = messageSession.send(text, in: conversationID) else { return }
+        guard !text.isEmpty,
+              let message = messageSession.send(
+                  text,
+                  in: conversationID
+              ) else { return }
         timestamps.reset()
         AppInstrumentation.shared.event("message.send")
         collectionView.layoutIfNeeded()
@@ -87,7 +92,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             view.window?.layoutIfNeeded()
             collectionView.layoutIfNeeded()
             collectionView.setContentOffset(
-                CGPoint(x: previousOffset.x, y: previousOffset.y + collectionView.contentSize.height - previousHeight),
+                CGPoint(
+                    x: previousOffset.x,
+                    y: previousOffset.y + collectionView.contentSize.height - previousHeight
+                ),
                 animated: false
             )
             let animation = CASpringAnimation()
@@ -98,18 +106,27 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             animation.duration = animation.settlingDuration
             collectionView._setContentOffset(
                 CGPoint(x: previousOffset.x, y: -collectionView.adjustedContentInset.top),
-                animated: true, animationCurve: 3, animationAdjustsForContentOffsetDelta: false, animation: animation
+                animated: true,
+                animationCurve: 3,
+                animationAdjustsForContentOffsetDelta: false,
+                animation: animation
             )
             return
         }
         // Rotation can round the latest offset by a fraction of a point. UIKit
         // otherwise preserves a visible row instead of keeping the bottom pinned.
         collectionView.setContentOffset(
-            CGPoint(x: previousOffset.x, y: -collectionView.adjustedContentInset.top), animated: false
+            CGPoint(x: previousOffset.x, y: -collectionView.adjustedContentInset.top),
+            animated: false
         )
         messageLayout.sendSourceFrame = draftFrame
-        UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0,
-                       options: [.beginFromCurrentState, .allowUserInteraction]) {
+        UIView.animate(
+            withDuration: 0.5,
+            delay: 0,
+            usingSpringWithDamping: 0.85,
+            initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction]
+        ) {
             self.collectionView.performBatchUpdates {
                 self.messages.append(message)
                 self.collectionView.insertItems(at: [IndexPath(item: 0, section: 0)])
@@ -118,7 +135,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
     }
 
-    private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, ChatMessage> { [weak self] cell, _, message in
+    private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, ChatMessage> {
+        [weak self] cell, _, message in
         guard let self else { return }
         configure(cell, for: message)
         cell.setTimestamp(message.sentAt, reveal: timestamps.progress)
@@ -139,7 +157,12 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         self.presentation = presentation
         self.messageSession = messageSession
         messageLayout.minimumLineSpacing = 8
-        messageLayout.sectionInset = .init(top: 16, left: Self.horizontalInset, bottom: 16, right: 0)
+        messageLayout.sectionInset = .init(
+            top: 16,
+            left: Self.horizontalInset,
+            bottom: 16,
+            right: 0
+        )
         super.init(collectionViewLayout: messageLayout)
     }
 
@@ -166,7 +189,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// Keep their outgoing contents on the pane's animated trailing edge instead.
     func animateTrailingEdge(from previous: CGFloat) {
         collectionView.layoutIfNeeded()
-        guard let resize = view.layer.animation(forKey: "bounds.size") as? CABasicAnimation else { return }
+        guard let resize = view.layer.animation(forKey: "bounds.size") as? CABasicAnimation else {
+            return
+        }
         let delta = previous - trailingEdge
         for cell in visibleMessageCells {
             cell.animateTrailingEdge(by: delta, following: resize, in: view.layer)
@@ -196,7 +221,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     func scrollPosition() -> ScrollPosition? {
-        guard isViewLoaded, conversationID != nil, let scrollView = collectionView else { return nil }
+        guard isViewLoaded,
+              conversationID != nil,
+              let scrollView = collectionView else { return nil }
         if let position = pendingScrollPosition ?? resizingScrollPosition { return position }
         // The flipped collection starts at the composer edge.
         let edge = scrollView.contentOffset.y + scrollView.adjustedContentInset.top
@@ -204,8 +231,12 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         // Past the end, UIKit is rubber-banding and the visible rows carry the position.
         if abs(scrollView.contentOffset.y - oldestOffset) <= 1 { return .oldest }
         let layout = scrollView.collectionViewLayout
-        let rows = scrollView.indexPathsForVisibleItems.compactMap { layout.layoutAttributesForItem(at: $0) }
-        guard let anchor = rows.filter({ $0.frame.maxY > edge }).min(by: { $0.frame.minY < $1.frame.minY }) else {
+        let rows = scrollView.indexPathsForVisibleItems.compactMap {
+            layout.layoutAttributesForItem(at: $0)
+        }
+        guard let anchor = rows
+            .filter({ $0.frame.maxY > edge })
+            .min(by: { $0.frame.minY < $1.frame.minY }) else {
             return nil
         }
         return .message(id: message(at: anchor.indexPath).id, distance: anchor.frame.minY - edge)
@@ -214,7 +245,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// The offset that shows the oldest message below the title.
     private var oldestOffset: CGFloat {
         let inset = collectionView.adjustedContentInset
-        return max(-inset.top, collectionView.contentSize.height - collectionView.bounds.height + inset.bottom)
+        return max(
+            -inset.top,
+            collectionView.contentSize.height - collectionView.bounds.height + inset.bottom
+        )
     }
 
     func preserveReadingPosition(during resize: () -> Void) {
@@ -234,8 +268,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let pane = view.layer
         for key in pane.animationKeys() ?? [] {
             guard let resize = pane.animation(forKey: key) as? CABasicAnimation,
-                  resize.keyPath == "bounds.size", resize.isAdditive,
-                  let start = resize.fromValue as? CGSize, start.width != 0 else { continue }
+                  resize.keyPath == "bounds.size",
+                  resize.isAdditive,
+                  let start = resize.fromValue as? CGSize,
+                  start.width != 0 else { continue }
             for cell in visibleMessageCells {
                 cell.animateTrailingEdge(by: start.width, following: resize, in: pane, key: key)
             }
@@ -264,7 +300,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
                   let frame = collectionView.layoutAttributesForItem(at: row)?.frame else { return }
             target = frame.minY - distance - inset.top
         }
-        let offset = CGPoint(x: collectionView.contentOffset.x, y: min(maximum, max(minimum, target)))
+        let offset = CGPoint(
+            x: collectionView.contentOffset.x,
+            y: min(maximum, max(minimum, target))
+        )
         if abs(collectionView.contentOffset.y - offset.y) > 0.5 {
             collectionView.setContentOffset(offset, animated: false)
         }
@@ -283,7 +322,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             cell.beginAnimatedText()
         }
         if bubbleDisplayLink == nil {
-            let displayLink = CADisplayLink(target: self, selector: #selector(updateAnimatedBubbleText))
+            let displayLink = CADisplayLink(
+                target: self,
+                selector: #selector(updateAnimatedBubbleText)
+            )
             displayLink.add(to: .main, forMode: .common)
             bubbleDisplayLink = displayLink
         }
@@ -379,7 +421,12 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard let host = collectionView.superview else { return }
         let viewport = collectionView.frame
         let safeFrame = host.safeAreaLayoutGuide.layoutFrame
-        var titleBottom = navigationController.map { host.convert($0.navigationBar.bounds, from: $0.navigationBar).maxY }
+        var titleBottom = navigationController.map {
+            host.convert(
+                $0.navigationBar.bounds,
+                from: $0.navigationBar
+            ).maxY
+        }
             ?? safeFrame.minY
         if let title = navigationController?.topViewController?.navigationItem.titleView {
             // The section contributes another 16 pt between this inset and the first bubble.
@@ -399,7 +446,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         // Ignore conversion noise so UIKit can finish rubber-banding without an offset reset.
         let halfPixel = 0.5 / max(1, traitCollection.displayScale)
         guard abs(insets.top - previousInsets.top) >= halfPixel
-                || abs(insets.bottom - previousInsets.bottom) >= halfPixel else { return }
+            || abs(insets.bottom - previousInsets.bottom) >= halfPixel else { return }
         let position = scrollPosition()
         collectionView.contentInset = insets
         applyScrollPosition(position)
@@ -430,7 +477,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         if isViewLoaded {
             collectionView.reloadData()
             collectionView.setContentOffset(
-                CGPoint(x: collectionView.contentOffset.x, y: -collectionView.contentInset.top), animated: false
+                CGPoint(x: collectionView.contentOffset.x, y: -collectionView.contentInset.top),
+                animated: false
             )
             view.setNeedsLayout()
         }
@@ -444,8 +492,14 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             // Lay out the glass below the window until a conversation is selected.
             // Translating the live view preserves the effect's rendering and avoids
             // UIKit's synchronous visibility update on the selection path.
-            let height = max(composer.window?.bounds.height ?? 0, composer.superview?.bounds.height ?? 0)
-            let transform: CGAffineTransform = hasConversation ? .identity : .init(translationX: 0, y: height)
+            let height = max(
+                composer.window?.bounds.height ?? 0,
+                composer.superview?.bounds.height ?? 0
+            )
+            let transform: CGAffineTransform = hasConversation ? .identity : .init(
+                translationX: 0,
+                y: height
+            )
             if composer.transform != transform {
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
@@ -462,14 +516,22 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// Scrolls so the message at `index`, counted from the oldest, sits just above the composer.
     func scrollForTesting(toMessageAt index: Int) {
         collectionView.layoutIfNeeded()
-        guard let frame = collectionView.layoutAttributesForItem(at: indexPath(forMessageAt: index))?.frame else { return }
+        guard let frame = collectionView.layoutAttributesForItem(
+            at: indexPath(forMessageAt: index)
+        )?.frame else { return }
         let offset = frame.minY - collectionView.adjustedContentInset.top - 10
-        collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: offset), animated: false)
+        collectionView.setContentOffset(
+            CGPoint(x: collectionView.contentOffset.x, y: offset),
+            animated: false
+        )
     }
 
     func scrollToOldestForTesting() {
         collectionView.layoutIfNeeded()
-        collectionView.setContentOffset(CGPoint(x: collectionView.contentOffset.x, y: oldestOffset), animated: false)
+        collectionView.setContentOffset(
+            CGPoint(x: collectionView.contentOffset.x, y: oldestOffset),
+            animated: false
+        )
     }
 
     /// Use the represented message, since a cell's index path can change during reuse.
@@ -478,31 +540,52 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         return messages.firstIndex { $0.id == id }
     }
 
-    override func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        willDisplay cell: UICollectionViewCell,
+        forItemAt indexPath: IndexPath
+    ) {
         recordDisplay(cell, phase: "begin")
     }
 
-    override func collectionView(_ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        didEndDisplaying cell: UICollectionViewCell,
+        forItemAt indexPath: IndexPath
+    ) {
         recordDisplay(cell, phase: "end")
     }
 
     private func recordDisplay(_ cell: UICollectionViewCell, phase: String) {
-        guard AppInstrumentation.shared.isRecording, let cell = cell as? ChatMessageCell,
+        guard AppInstrumentation.shared.isRecording,
+              let cell = cell as? ChatMessageCell,
               let index = messageIndex(for: cell) else { return }
-        AppInstrumentation.shared.event("message.display", input: [
-            "element": "message.\(index)", "cell": String(describing: ObjectIdentifier(cell)), "phase": phase
-        ])
+        AppInstrumentation.shared.event(
+            "message.display",
+            input: [
+                "element": "message.\(index)",
+                "cell": String(describing: ObjectIdentifier(cell)),
+                "phase": phase
+            ]
+        )
     }
 
-    func visibleMessageViews(prefix: String, view: (ChatMessageCell) -> UIView) -> [(id: String, view: UIView)] {
+    func visibleMessageViews(
+        prefix: String,
+        view: (ChatMessageCell) -> UIView
+    ) -> [(id: String, view: UIView)] {
         guard isViewLoaded else { return [] }
         return collectionView.visibleCells.compactMap { cell in
-            guard let cell = cell as? ChatMessageCell, let index = messageIndex(for: cell) else { return nil }
+            guard let cell = cell as? ChatMessageCell,
+                  let index = messageIndex(for: cell) else { return nil }
             return ("\(prefix)\(index)", view(cell))
         }
     }
 
-    override func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        numberOfItemsInSection section: Int
+    ) -> Int {
         messages.count
     }
 
@@ -524,23 +607,33 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     }
 
     func collectionView(
-        _ collectionView: UICollectionView, layout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath
+        _ collectionView: UICollectionView,
+        layout: UICollectionViewLayout,
+        sizeForItemAt indexPath: IndexPath
     ) -> CGSize {
         // Measure before scrolling so the flipped content extent stays fixed as cells appear.
         let width = max(1, collectionView.bounds.width - Self.horizontalInset)
         let item = message(at: indexPath)
         let input = ChatMessageMeasurer.Input(
-            message: item.id, width: width, maximumBubbleWidth: maximumBubbleWidth,
+            message: item.id,
+            width: width,
+            maximumBubbleWidth: maximumBubbleWidth,
             trailingInset: trailingBubbleInset,
             font: .preferredFont(forTextStyle: .body, compatibleWith: traitCollection),
-            scale: traitCollection.displayScale, layoutDirection: traitCollection.layoutDirection
+            scale: traitCollection.displayScale,
+            layoutDirection: traitCollection.layoutDirection
         )
         let measurement = measurer.size(
-            for: input, text: item.text, hasAction: item.opensMeetingPlace && onMeetingPlaceTap != nil,
+            for: input,
+            text: item.text,
+            hasAction: item.opensMeetingPlace && onMeetingPlaceTap != nil,
             traitCollection: traitCollection
         )
         if indexPath.item == 0, messageLayout.sendSourceFrame != nil {
-            messageLayout.sendBubbleFrame = measurer.bubbleFrame(inRowOf: measurement, traitCollection: traitCollection) {
+            messageLayout.sendBubbleFrame = measurer.bubbleFrame(
+                inRowOf: measurement,
+                traitCollection: traitCollection
+            ) {
                 configure($0, for: item)
             }
         }
@@ -559,14 +652,24 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     ) -> UIContextMenuConfiguration? {
         guard let indexPath = collectionView.indexPathForItem(at: location),
               let cell = collectionView.cellForItem(at: indexPath) as? ChatMessageCell,
-              cell.bubbleFrame.contains(cell.contentView.convert(location, from: collectionView)) else { return nil }
+              cell.bubbleFrame.contains(cell.contentView.convert(
+                  location,
+                  from: collectionView
+              )) else { return nil }
         let message = message(at: indexPath)
-        return UIContextMenuConfiguration(identifier: message.id as NSUUID, previewProvider: nil) { [weak self] _ in
+        return UIContextMenuConfiguration(
+            identifier: message.id as NSUUID,
+            previewProvider: nil
+        ) { [weak self] _ in
             UIMenu(children: [
                 UIAction(title: "Copy", image: UIImage(systemName: "doc.on.doc")) { _ in
                     UIPasteboard.general.string = message.text
                 },
-                UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in
+                UIAction(
+                    title: "Delete",
+                    image: UIImage(systemName: "trash"),
+                    attributes: .destructive
+                ) { _ in
                     self?.deleteMessage(message.id)
                 }
             ])
@@ -616,24 +719,29 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     private func menuCell(for configuration: UIContextMenuConfiguration) -> ChatMessageCell? {
         // A deleted message has no bubble to return to.
-        guard let id = configuration.identifier as? UUID, let row = indexPath(forMessageWithID: id) else { return nil }
+        guard let id = configuration.identifier as? UUID,
+              let row = indexPath(forMessageWithID: id) else { return nil }
         return collectionView.cellForItem(at: row) as? ChatMessageCell
     }
 
-    private func bubblePreview(for configuration: UIContextMenuConfiguration) -> UITargetedPreview? {
+    private func bubblePreview(
+        for configuration: UIContextMenuConfiguration
+    ) -> UITargetedPreview? {
         guard let cell = menuCell(for: configuration) else { return nil }
         let parameters = UIPreviewParameters()
         // The incoming fill is translucent. Back it so the lifted bubble does not pick up the dimmed
         // conversation. As in Messages, the elevated background lightens the bubble in dark appearance.
         parameters.backgroundColor = liftedConversationBackground
         parameters.visiblePath = UIBezierPath(
-            roundedRect: cell.bubbleFrame, cornerRadius: cell.bubbleView.layer.cornerRadius
+            roundedRect: cell.bubbleFrame,
+            cornerRadius: cell.bubbleView.layer.cornerRadius
         )
         return UITargetedPreview(view: cell.contentView, parameters: parameters)
     }
 
     private func deleteMessage(_ id: ChatMessage.ID) {
-        guard let conversationID, let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        guard let conversationID,
+              let index = messages.firstIndex(where: { $0.id == id }) else { return }
         let row = indexPath(forMessageAt: index)
         messageSession.deleteMessage(id, in: conversationID)
         collectionView.performBatchUpdates {
@@ -642,9 +750,16 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         }
     }
 
-    override func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+    override func collectionView(
+        _ collectionView: UICollectionView,
+        cellForItemAt indexPath: IndexPath
+    ) -> UICollectionViewCell {
         let message = message(at: indexPath)
-        let cell = collectionView.dequeueConfiguredReusableCell(using: messageCell, for: indexPath, item: message)
+        let cell = collectionView.dequeueConfiguredReusableCell(
+            using: messageCell,
+            for: indexPath,
+            item: message
+        )
         cell.contentView.transform = Self.verticalFlip
         return cell
     }

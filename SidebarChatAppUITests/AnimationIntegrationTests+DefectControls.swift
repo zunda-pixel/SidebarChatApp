@@ -5,8 +5,15 @@ import Testing
 
 extension AnimationIntegrationTests {
     @Test func rejectsInjectedMainThreadStall() async throws {
-        let (trace, suite) = try await captureRecordedAnimation("open-conversation", defect: "main-thread-delay")
-        let (cadence, cadenceSuite) = try await captureRecordedAnimation("open-conversation", cadence: true, defect: "main-thread-delay")
+        let (trace, suite) = try await captureRecordedAnimation(
+            "open-conversation",
+            defect: "main-thread-delay"
+        )
+        let (cadence, cadenceSuite) = try await captureRecordedAnimation(
+            "open-conversation",
+            cadence: true,
+            defect: "main-thread-delay"
+        )
         #expect(trace.environment.buildConfiguration.contains("experimental-defects"))
         #expect(cadenceSuite == AnimationMeasurements.callbackSuite(from: suite))
         let report = try AnimationMeasurements.evaluate(suite, geometry: trace, cadence: cadence)

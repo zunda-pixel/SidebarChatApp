@@ -45,7 +45,9 @@ final class ConversationDividerHandle {
         guard detailHalf.superview !== detail else { return }
         detail.addSubview(detailHalf)
         detailHalf.centerYAnchor.constraint(equalTo: detail.centerYAnchor).isActive = true
-        detailHalf.leadingAnchor.constraint(equalTo: detail.safeAreaLayoutGuide.leadingAnchor).isActive = true
+        detailHalf.leadingAnchor.constraint(
+            equalTo: detail.safeAreaLayoutGuide.leadingAnchor
+        ).isActive = true
     }
 
     /// Keeps the detail half above views a navigation transition adds to the detail pane.
@@ -69,7 +71,11 @@ final class ConversationDividerHandle {
         guard halves.contains(where: { $0.alpha != alpha }) else { return }
         halves.forEach { $0.layer.removeAllAnimations() }
         if shown && animated {
-            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+            UIView.animate(
+                withDuration: 0.2,
+                delay: 0,
+                options: [.curveEaseOut, .beginFromCurrentState]
+            ) {
                 halves.forEach { $0.alpha = alpha }
             }
         } else {
@@ -88,7 +94,10 @@ final class ConversationDividerHandle {
 
         init(width: CGFloat, capsuleOffset: CGFloat) {
             self.width = width
-            capsule = UIView(frame: CGRect(origin: CGPoint(x: capsuleOffset, y: 0), size: ConversationDividerHandle.size))
+            capsule = UIView(frame: CGRect(
+                origin: CGPoint(x: capsuleOffset, y: 0),
+                size: ConversationDividerHandle.size
+            ))
             super.init(frame: .zero)
             isUserInteractionEnabled = false
             clipsToBounds = true

@@ -53,7 +53,10 @@ final class ChatEdgeScrollIndicator {
             return
         }
 
-        let thumbHeight = min(trackHeight, max(24, trackHeight * viewport.height / (viewport.height + scrollRange)))
+        let thumbHeight = min(
+            trackHeight,
+            max(24, trackHeight * viewport.height / (viewport.height + scrollRange))
+        )
         let offsetProgress = min(1, max(0, (scrollView.contentOffset.y + insets.top) / scrollRange))
         let isFlipped = scrollView.transform.d < 0
         let progress = isFlipped ? 1 - offsetProgress : offsetProgress

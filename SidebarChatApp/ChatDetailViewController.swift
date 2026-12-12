@@ -8,10 +8,13 @@ final class ChatDetailViewController: UIViewController {
         }
     }
     var onTitleTap: ((String) -> Void)?
-    private lazy var titleButton = ConversationTitleButton(name: "", primaryAction: UIAction { [weak self] _ in
-        guard let self, let conversationTitle else { return }
-        onTitleTap?(conversationTitle)
-    })
+    private lazy var titleButton = ConversationTitleButton(
+        name: "",
+        primaryAction: UIAction { [weak self] _ in
+            guard let self, let conversationTitle else { return }
+            onTitleTap?(conversationTitle)
+        }
+    )
 
     override func viewDidLoad() {
         super.viewDidLoad()

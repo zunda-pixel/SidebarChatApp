@@ -7,7 +7,9 @@ final class ChatMessageMenuPreview {
 
     init?(from cell: ChatMessageCell) {
         guard let snapshot = cell.contentView.resizableSnapshotView(
-            from: cell.bubbleFrame, afterScreenUpdates: false, withCapInsets: .zero
+            from: cell.bubbleFrame,
+            afterScreenUpdates: false,
+            withCapInsets: .zero
         ) else { return nil }
         let view = UIView(frame: snapshot.bounds)
         let content = UIView(frame: view.bounds)
@@ -20,13 +22,17 @@ final class ChatMessageMenuPreview {
         accessibleText.accessibilityLabel = text.text
         accessibleText.accessibilityValue = text.accessibilityValue
         accessibleText.accessibilityTraits = .staticText
-        accessibleText.accessibilityFrameInContainerSpace = text.convert(text.bounds, to: cell.contentView)
-            .offsetBy(dx: -cell.bubbleFrame.minX, dy: -cell.bubbleFrame.minY)
+        accessibleText.accessibilityFrameInContainerSpace = text.convert(
+            text.bounds,
+            to: cell.contentView
+        )
+        .offsetBy(dx: -cell.bubbleFrame.minX, dy: -cell.bubbleFrame.minY)
         view.accessibilityElements = [accessibleText]
         let parameters = UIPreviewParameters()
         parameters.backgroundColor = .clear
         parameters.visiblePath = UIBezierPath(
-            roundedRect: view.bounds, cornerRadius: cell.bubbleView.layer.cornerRadius
+            roundedRect: view.bounds,
+            cornerRadius: cell.bubbleView.layer.cornerRadius
         )
         // Keep the source in a window so accessibility uses screen coordinates.
         cell.attachMenuPreview(view)

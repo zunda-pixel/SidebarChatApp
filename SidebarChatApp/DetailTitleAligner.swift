@@ -76,7 +76,9 @@ final class DetailTitleAligner: NSObject {
         guard !isActive else { return false }
         if followingPane, let view = geometry()?.pane {
             let update = UIUpdateLink(view: view)
-            update.addAction(to: .afterCATransactionCommit) { [weak self] _, _ in self?.correctTitle() }
+            update.addAction(to: .afterCATransactionCommit) { [weak self] _, _ in
+                self?.correctTitle()
+            }
             update.requiresContinuousUpdates = true
             contactLink = update
             update.isEnabled = true
@@ -101,7 +103,9 @@ final class DetailTitleAligner: NSObject {
     }
 
     func stop() {
-        let restoration = titleParent.map { _ in AppInstrumentation.shared.begin(handoff.eventName) }
+        let restoration = titleParent.map { _ in
+            AppInstrumentation.shared.begin(handoff.eventName)
+        }
         defer {
             if let restoration { AppInstrumentation.shared.end(restoration) }
         }
@@ -140,7 +144,10 @@ final class DetailTitleAligner: NSObject {
     @objc private func correct(_ link: CADisplayLink) { correctTitle() }
 
     func layoutDividerTitle(at width: CGFloat) {
-        guard handoff == .divider, titleParent != nil, let control, let geometry = geometry() else { return }
+        guard handoff == .divider,
+              titleParent != nil,
+              let control,
+              let geometry = geometry() else { return }
         let leading = CGPoint(x: width + titleInset, y: 0)
         control.frame.origin.x = geometry.navigationBar.convert(leading, from: geometry.window).x
     }
@@ -164,12 +171,15 @@ final class DetailTitleAligner: NSObject {
             titleTranslates = control.translatesAutoresizingMaskIntoConstraints
             var ancestor: UIView? = parent
             while let view = ancestor {
-                titleConstraints += view.constraints.filter { $0.firstItem === control || $0.secondItem === control }
+                titleConstraints += view.constraints.filter {
+                    $0.firstItem === control || $0.secondItem === control
+                }
                 ancestor = view.superview
             }
             NSLayoutConstraint.deactivate(titleConstraints)
             // Keep the native title host’s text size while the bar hosts the control.
-            control.traitOverrides.preferredContentSizeCategory = control.traitCollection.preferredContentSizeCategory
+            control.traitOverrides.preferredContentSizeCategory =
+                control.traitCollection.preferredContentSizeCategory
             control.removeFromSuperview()
             geometry.navigationBar.addSubview(control)
             control.translatesAutoresizingMaskIntoConstraints = true
@@ -191,7 +201,10 @@ final class DetailTitleAligner: NSObject {
         } else {
             guard let columnLayer = geometry.listColumn.layer.presentation(),
                   let listLayer = geometry.list.layer.presentation() else { return }
-            paneX = alignsOutgoingTitle ? trailing(columnLayer) : max(trailing(listLayer), trailing(columnLayer))
+            paneX = alignsOutgoingTitle ? trailing(columnLayer) : max(
+                trailing(listLayer),
+                trailing(columnLayer)
+            )
         }
         #if ANIMATION_TESTING_DEFECTS
         let titleDefectOffset = ExperimentalDefects.titlePaneX(paneX) - paneX
@@ -216,13 +229,15 @@ final class DetailTitleAligner: NSObject {
             // Slow native inset springs can move less than 0.25 pt per frame while
             // still being visibly offset. Hand back only when both placements match.
             let handoffTolerance = 0.25 / max(1, geometry.window.traitCollection.displayScale)
-            let nativeTitleAligned = !followsPane || abs(sampledTitleX - paneX - titleInset) <= handoffTolerance
+            let nativeTitleAligned = !followsPane
+                || abs(sampledTitleX - paneX - titleInset) <= handoffTolerance
             let settled = paneFinished && nativeTitleAligned && abs(paneX - previous.paneX) < 0.25
                 && abs(sampledTitleX - previous.titleX) < 0.25
             let settledFrames = settled ? finishing.settledFrames + 1 : 0
             self.finishing = (finishing.since, settledFrames)
             let elapsed = CACurrentMediaTime() - finishing.since
-            if (settledFrames >= (followsPane ? 18 : 3) && (!followsPane || elapsed > 0.3)) || (!followsPane && elapsed > 1) {
+            if (settledFrames >= (followsPane ? 18 : 3) && (!followsPane || elapsed > 0.3))
+                || (!followsPane && elapsed > 1) {
                 stop()
                 onSettle()
                 return
@@ -233,14 +248,30 @@ final class DetailTitleAligner: NSObject {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if followsPane {
-            let modelPaneX = geometry.pane.layer.convert(geometry.pane.layer.bounds.origin, to: geometry.window.layer).x
+            let modelPaneX = geometry.pane.layer.convert(
+                geometry.pane.layer.bounds.origin,
+                to: geometry.window.layer
+            ).x
                 + titleDefectOffset
             let bar = geometry.navigationBar
-            let target = bar.convert(CGPoint(x: modelPaneX + titleInset, y: 0), from: geometry.window).x
-            control.frame = CGRect(x: target, y: titleTop, width: titleFrame.width, height: titleFrame.height)
+            let target = bar.convert(
+                CGPoint(x: modelPaneX + titleInset, y: 0),
+                from: geometry.window
+            ).x
+            control.frame = CGRect(
+                x: target,
+                y: titleTop,
+                width: titleFrame.width,
+                height: titleFrame.height
+            )
             followPaneAnimation(geometry.pane.layer, with: control.layer)
         } else {
-            control.layer.sublayerTransform = CATransform3DTranslate(restingTransform, paneX + titleInset - titleX, 0, 0)
+            control.layer.sublayerTransform = CATransform3DTranslate(
+                restingTransform,
+                paneX + titleInset - titleX,
+                0,
+                0
+            )
         }
         CATransaction.commit()
         if followsPane { CATransaction.flush() }
@@ -271,8 +302,12 @@ final class DetailTitleAligner: NSObject {
                 continue
             }
             states[key] = PaneAnimationState(
-                beginTime: animation.beginTime, duration: animation.duration,
-                timeOffset: animation.timeOffset, speed: animation.speed, from: start, to: end
+                beginTime: animation.beginTime,
+                duration: animation.duration,
+                timeOffset: animation.timeOffset,
+                speed: animation.speed,
+                from: start,
+                to: end
             )
             sources[key] = animation
         }

@@ -45,7 +45,10 @@ extension ChatSplitViewController {
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         searchBarAligner.list = list.view
         searchBarAligner.start(contact: true)
-        split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
+        split.setViewController(
+            UINavigationController(rootViewController: contact),
+            for: .inspector
+        )
         guard detailIsExpanded, hingePosition == nil else {
             setDetailExpanded(false)
             startTitleAlignment(followingPane: true)
@@ -74,7 +77,12 @@ extension ChatSplitViewController {
             self.view.layoutIfNeeded()
         }
         startTitleAlignment(followingPane: true)
-        animateContactInspector(transition, offset: 0, toolbarMargin: false, paneWidth: columnLayout.splitDetailWidth)
+        animateContactInspector(
+            transition,
+            offset: 0,
+            toolbarMargin: false,
+            paneWidth: columnLayout.splitDetailWidth
+        )
     }
 
     /// Keeps the conversation clear of the vertical toolbar's safe area, which the inspector takes
@@ -92,18 +100,25 @@ extension ChatSplitViewController {
     func updateMessagesTrailingInset() {
         // Native inspector layout can run before isShowing reflects its requested state.
         // The manual expanded transition swaps columns itself and needs their actual state.
-        let inspectorShown = detailSizeTransition == nil ? showsContact : split.isShowing(.inspector)
+        let inspectorShown = detailSizeTransition == nil
+            ? showsContact
+            : split.isShowing(.inspector)
         let contactBesideMessages = inspectorShown
             && detailNavigation.additionalSafeAreaInsets.right == 0
         messages.setVerticalToolbarVisible(
-            view.safeAreaInsets.right > 0 && tabBarController?.sidebar.isAvailable == true && !contactBesideMessages
+            view.safeAreaInsets.right > 0
+                && tabBarController?.sidebar.isAvailable == true
+                && !contactBesideMessages
         )
     }
 
     /// Slides the contact inspector, which stays at the split's trailing edge, by moving that edge,
     /// so the conversation narrows or widens as the contact enters or leaves.
     private func animateContactInspector(
-        _ transition: UUID, offset: CGFloat, toolbarMargin: Bool, paneWidth: CGFloat,
+        _ transition: UUID,
+        offset: CGFloat,
+        toolbarMargin: Bool,
+        paneWidth: CGFloat,
         completion: (() -> Void)? = nil
     ) {
         animatePaneResize {
@@ -139,7 +154,12 @@ extension ChatSplitViewController {
                 self.view.layoutIfNeeded()
             }
             startTitleAlignment(followingPane: true)
-            animateContactInspector(transition, offset: offscreen, toolbarMargin: true, paneWidth: columnLayout.expandedDetailWidth) {
+            animateContactInspector(
+                transition,
+                offset: offscreen,
+                toolbarMargin: true,
+                paneWidth: columnLayout.expandedDetailWidth
+            ) {
                 UIView.animate(withDuration: 0) {
                     self.setContactToolbarMargin(false)
                     self.split.hide(.inspector)

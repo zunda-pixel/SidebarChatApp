@@ -10,7 +10,8 @@ final class ConversationTabBarController: UITabBarController {
     }
 
     func updateTabBarForListDrag(_ scrollView: UIScrollView) {
-        guard sidebar.preferredPlacement == .tabBar, scrollView.isDragging,
+        guard sidebar.preferredPlacement == .tabBar,
+              scrollView.isDragging,
               let maximumDragOffsetY else { return }
         let offset = scrollView.contentOffset.y
         if offset > maximumDragOffsetY {
@@ -53,13 +54,19 @@ final class ConversationTabBarController: UITabBarController {
 
     private var incomingWidthClass: UIUserInterfaceSizeClass?
 
-    private func placement(for size: CGSize, widthClass: UIUserInterfaceSizeClass) -> UITabBarController.Sidebar.Placement {
+    private func placement(
+        for size: CGSize,
+        widthClass: UIUserInterfaceSizeClass
+    ) -> UITabBarController.Sidebar.Placement {
         let usesSidebar = widthClass == .regular
             && (traitCollection.userInterfaceIdiom == .pad || size.width > size.height)
         return usesSidebar ? .sidebar : .tabBar
     }
 
-    override func willTransition(to newCollection: UITraitCollection, with coordinator: any UIViewControllerTransitionCoordinator) {
+    override func willTransition(
+        to newCollection: UITraitCollection,
+        with coordinator: any UIViewControllerTransitionCoordinator
+    ) {
         incomingWidthClass = newCollection.horizontalSizeClass
         super.willTransition(to: newCollection, with: coordinator)
         let widthClass = newCollection.horizontalSizeClass
@@ -68,27 +75,36 @@ final class ConversationTabBarController: UITabBarController {
         }
     }
 
-    override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
+    override func viewWillTransition(
+        to size: CGSize,
+        with coordinator: any UIViewControllerTransitionCoordinator
+    ) {
         super.viewWillTransition(to: size, with: coordinator)
         let widthClass = incomingWidthClass ?? traitCollection.horizontalSizeClass
         let target = placement(for: size, widthClass: widthClass)
         let chat = selectedViewController as? ChatTabViewController
-        let applyChatTransition = chat?.prepareNavigationTransition(to: target == .tabBar ? .stack : .split, size: size)
+        let applyChatTransition = chat?.prepareNavigationTransition(
+            to: target == .tabBar ? .stack : .split,
+            size: size
+        )
         guard target != sidebar.preferredPlacement || applyChatTransition != nil else { return }
         rotatingPlacement = target
         let keepsSidebarClosed = chat?.hasConversationContent == true
         if target == .sidebar, keepsSidebarClosed { sidebar.isHidden = true }
         sidebar.preferredPlacement = target
         applyChatTransition?()
-        if !coordinator.animate(alongsideTransition: { [weak self] _ in
-            if target == .sidebar, keepsSidebarClosed { self?.sidebar.isHidden = true }
-        }, completion: { [weak self] _ in
-            guard let self, rotatingPlacement == target else { return }
-            if target == .sidebar, keepsSidebarClosed { sidebar.isHidden = true }
-            if applyChatTransition != nil { chat?.finishNavigationTransition() }
-            rotatingPlacement = nil
-            view.setNeedsLayout()
-        }) {
+        if !coordinator.animate(
+            alongsideTransition: { [weak self] _ in
+                if target == .sidebar, keepsSidebarClosed { self?.sidebar.isHidden = true }
+            },
+            completion: { [weak self] _ in
+                guard let self, rotatingPlacement == target else { return }
+                if target == .sidebar, keepsSidebarClosed { sidebar.isHidden = true }
+                if applyChatTransition != nil { chat?.finishNavigationTransition() }
+                rotatingPlacement = nil
+                view.setNeedsLayout()
+            }
+        ) {
             if applyChatTransition != nil { chat?.finishNavigationTransition() }
             rotatingPlacement = nil
         }
@@ -97,7 +113,10 @@ final class ConversationTabBarController: UITabBarController {
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         if incomingWidthClass == traitCollection.horizontalSizeClass { incomingWidthClass = nil }
-        let placement = rotatingPlacement ?? placement(for: view.bounds.size, widthClass: traitCollection.horizontalSizeClass)
+        let placement = rotatingPlacement ?? placement(
+            for: view.bounds.size,
+            widthClass: traitCollection.horizontalSizeClass
+        )
         if sidebar.preferredPlacement != placement {
             sidebar.preferredPlacement = placement
             (selectedViewController as? ChatTabViewController)?.schedulePresentationUpdate()

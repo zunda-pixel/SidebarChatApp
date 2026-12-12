@@ -20,7 +20,9 @@ final class ConversationTitleButton: UIButton {
 
     /// Whether the contact details are open, so the next tap closes them.
     var showsContact = false {
-        didSet { accessibilityHint = showsContact ? "Hides contact details" : "Shows contact details" }
+        didSet {
+            accessibilityHint = showsContact ? "Hides contact details" : "Shows contact details"
+        }
     }
 
     init(name: String, primaryAction: UIAction) {
@@ -60,8 +62,13 @@ final class ConversationTitleButton: UIButton {
         accessibilityTraits = [.button, .header]
         accessibilityHint = "Shows contact details"
         self.name = name
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (button: ConversationTitleButton, _) in
-            button.nameLabel.font = .preferredFont(forTextStyle: .headline, compatibleWith: button.traitCollection)
+        registerForTraitChanges(
+            [UITraitPreferredContentSizeCategory.self]
+        ) { (button: ConversationTitleButton, _) in
+            button.nameLabel.font = .preferredFont(
+                forTextStyle: .headline,
+                compatibleWith: button.traitCollection
+            )
             button.invalidateIntrinsicContentSize()
             button.sizeToFit()
         }

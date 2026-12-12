@@ -27,14 +27,27 @@ enum AnimationScenario: String, CaseIterable {
     static let interruption: TimeInterval = 0.12
 
     @MainActor
-    func steps(chat: ChatSplitViewController, probe: AnimationProbe, folder: URL) -> [ScenarioRunner.Step] {
+    func steps(
+        chat: ChatSplitViewController,
+        probe: AnimationProbe,
+        folder: URL
+    ) -> [ScenarioRunner.Step] {
         let open = ScenarioRunner.Step("select Alex Morgan", at: 0) { chat.toggleRowForTesting(0) }
-        let expand = ScenarioRunner.Step("expand", at: Self.settled) { chat.toggleDetailExpansion() }
-        let restore = ScenarioRunner.Step("restore", at: 2 * Self.settled) { chat.toggleDetailExpansion() }
+        let expand = ScenarioRunner.Step(
+            "expand",
+            at: Self.settled
+        ) { chat.toggleDetailExpansion() }
+        let restore = ScenarioRunner.Step(
+            "restore",
+            at: 2 * Self.settled
+        ) { chat.toggleDetailExpansion() }
         func driven(_ mode: PropertyAnimatorDriver.Mode) -> [ScenarioRunner.Step] {
             [.init("select Alex Morgan with a driven animator", at: 0) {
                 let driver = PropertyAnimatorDriver(
-                    name: "transition.open", mode: mode, instrumentation: AppInstrumentation.shared, probe: probe
+                    name: "transition.open",
+                    mode: mode,
+                    instrumentation: AppInstrumentation.shared,
+                    probe: probe
                 )
                 AppInstrumentation.animators.claim("transition.open", by: driver)
                 chat.toggleRowForTesting(0)
@@ -59,26 +72,42 @@ enum AnimationScenario: String, CaseIterable {
         case .openConversation:
             return [open]
         case .openThenClose:
-            return [open, .init("deselect Alex Morgan", at: Self.interruption) { chat.toggleRowForTesting(0) }]
+            return [
+                open,
+                .init("deselect Alex Morgan", at: Self.interruption) { chat.toggleRowForTesting(0) }
+            ]
         case .switchDuringOpen:
-            return [open, .init("select Jamie Chen", at: Self.interruption) { chat.toggleRowForTesting(1) }]
+            return [
+                open,
+                .init("select Jamie Chen", at: Self.interruption) { chat.toggleRowForTesting(1) }
+            ]
         case .rotateDuringOpen:
             // `requestGeometryUpdate` does not rotate this simulator, so the host rotates it
             // with sim-use when this request file appears. See tests/animation/run.py.
-            return [open, .init("request host rotation to portrait", at: Self.interruption) {
-                try? Data("rotate portrait".utf8).write(to: folder.appending(path: "host-request"))
-            }]
+            return [
+                open,
+                .init("request host rotation to portrait", at: Self.interruption) {
+                    try? Data("rotate portrait".utf8)
+                        .write(to: folder.appending(path: "host-request"))
+                }
+            ]
         case .closeThenReopen:
             return [
                 open,
                 .init("deselect Alex Morgan", at: Self.settled) { chat.toggleRowForTesting(0) },
-                .init("select Alex Morgan again", at: 2 * Self.settled) { chat.toggleRowForTesting(0) },
+                .init(
+                    "select Alex Morgan again",
+                    at: 2 * Self.settled
+                ) { chat.toggleRowForTesting(0) },
             ]
         case .reselectDuringClose:
             return [
                 open,
                 .init("deselect Alex Morgan", at: Self.settled) { chat.toggleRowForTesting(0) },
-                .init("select Jamie Chen", at: Self.settled + Self.interruption) { chat.toggleRowForTesting(1) },
+                .init(
+                    "select Jamie Chen",
+                    at: Self.settled + Self.interruption
+                ) { chat.toggleRowForTesting(1) },
             ]
         case .expandRestore:
             return [open, expand, restore]
@@ -93,24 +122,47 @@ enum AnimationScenario: String, CaseIterable {
             }
             return [open, scroll, expand, restore]
         case .expandReverse:
-            return [open, expand, .init("restore", at: Self.settled + Self.interruption) { chat.toggleDetailExpansion() }]
+            return [
+                open,
+                expand,
+                .init(
+                    "restore",
+                    at: Self.settled + Self.interruption
+                ) { chat.toggleDetailExpansion() }
+            ]
         case .sendMessage:
             return [
                 open,
-                .init("type", at: Self.settled) { chat.messages.composer.insertTextForTesting("On my way") },
+                .init(
+                    "type",
+                    at: Self.settled
+                ) { chat.messages.composer.insertTextForTesting("On my way") },
                 .init("send", at: Self.settled + 0.2) { chat.messages.composer.sendForTesting() },
             ]
         case .typeDraft:
             return [open] + (0..<10).map { index in
-                .init("type", at: 1.0 + Double(index) * 0.05) { chat.messages.composer.insertTextForTesting("a") }
+                .init(
+                    "type",
+                    at: 1.0 + Double(index) * 0.05
+                ) { chat.messages.composer.insertTextForTesting("a") }
             }
         }
     }
 
     var end: ScenarioRunner.EndCondition {
         switch self {
-        case .openConversation: .quietAfter(event: "transition.open", kind: .end, quiet: 1.0, timeout: 5)
-        case .openThenClose: .quietAfter(event: "transition.sidebar", kind: .end, quiet: 1.0, timeout: 5)
+        case .openConversation: .quietAfter(
+                event: "transition.open",
+                kind: .end,
+                quiet: 1.0,
+                timeout: 5
+            )
+        case .openThenClose: .quietAfter(
+                event: "transition.sidebar",
+                kind: .end,
+                quiet: 1.0,
+                timeout: 5
+            )
         case .switchDuringOpen: .after(1.6)
         case .rotateDuringOpen: .after(3.0)
         case .typeDraft: .after(2.5)
@@ -118,7 +170,8 @@ enum AnimationScenario: String, CaseIterable {
         case .reselectDuringClose, .expandReverse, .sendMessage: .after(Self.settled + 1.8)
         case .contactTitle, .contactTitleExpanded:
             .after((self == .contactTitleExpanded ? 2 : 1) * Self.settled + 4.0)
-        case .expandRestore, .expandRestoreAtOldest, .expandRestoreInHistory: .after(2 * Self.settled + 1.4)
+        case .expandRestore, .expandRestoreAtOldest, .expandRestoreInHistory:
+            .after(2 * Self.settled + 1.4)
         case .openScrub, .openScrubCurved, .openReverse:
             .quietAfter(event: "animator.completion", kind: .instant, quiet: 1.0, timeout: 6)
         }
