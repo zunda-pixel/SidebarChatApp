@@ -90,9 +90,12 @@ enum AnimationScenario: String, CaseIterable {
             // `requestGeometryUpdate` does not rotate this simulator, so the host rotates it
             // with sim-use when this request file appears. See tests/animation/run.py.
             let delay = Self.interruption - Self.rotationLatency
-            let rotate = ScenarioRunner.Step("request host rotation to portrait", at: max(0, delay)) {
+            let rotate = ScenarioRunner.Step(
+                "request host rotation to portrait",
+                at: max(0, delay)
+            ) {
                 try? Data("rotate portrait".utf8)
-                    .write(to: folder.appending(path: "host-request"))
+                    .write(to: folder.appending(path: "host-request"), options: .atomic)
             }
             // On a slow host the rotate command can take longer than the entire slide.
             // Start the command first. The trace must still prove that the rotation overlapped.

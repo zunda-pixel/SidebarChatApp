@@ -9,6 +9,17 @@ import run
 
 
 class EvaluationTests(unittest.TestCase):
+    def test_only_first_portrait_sample_can_establish_rotation_during_open(self):
+        def portrait(time):
+            return dict(time=time, name='state', kind='state', input={'orientation': 'portrait'})
+
+        opening = [dict(time=1.6, name='transition.open', kind='begin'),
+                   dict(time=2.0, name='transition.open', kind='end')]
+        self.assertTrue(run.rotation_overlapped_open(opening + [portrait(1.8)]))
+        self.assertFalse(run.rotation_overlapped_open(opening + [portrait(1.9), portrait(1.3)]))
+        self.assertFalse(run.rotation_overlapped_open(opening + [portrait(2.1)]))
+        self.assertFalse(run.rotation_overlapped_open(opening))
+
     def test_stale_report_cannot_turn_missing_evaluation_into_pass(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory)

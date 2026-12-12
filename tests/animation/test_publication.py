@@ -7,6 +7,37 @@ import run
 
 
 class PublicationTests(unittest.TestCase):
+    def test_rotation_lead_is_forwarded_and_incomplete_request_is_not_executed(self):
+        scenario = 'rotate-during-open'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / 'tmp' / 'AnimationTesting'
+            args = SimpleNamespace(
+                device='fixture', physical=False, xctrace=False, timeout=20, time_scale=1,
+                rotation_latency=1.05, defect=None, performance=False, cadence_only=False,
+                record=False, rotate_back=False,
+            )
+            for request in ('rotate', 'rotate portrait'):
+                with self.subTest(request=request):
+                    rotations = []
+
+                    def execute(command, **kwargs):
+                        if 'launch' in command:
+                            env = kwargs['env']
+                            self.assertEqual(env['SIMCTL_CHILD_ANIMATION_TESTING_ROTATION_LATENCY'], '1.05')
+                            folder.mkdir(parents=True)
+                            (folder / 'host-request').write_text(request)
+                        elif command[:3] == ['sim-use', 'ios', 'rotate']:
+                            rotations.append(command[3])
+
+                    with patch.object(run, 'container', return_value=root), \
+                            patch.object(run.subprocess, 'run', side_effect=execute), \
+                            patch.object(run.time, 'sleep'), \
+                            patch.object(run, 'results_ready', side_effect=[False, True, False]):
+                        result = run.run_once(args, scenario, 1, root / 'out')
+                    self.assertEqual(result['status'], 'inconclusive')
+                    self.assertEqual(rotations, ['portrait', 'landscape-left'] if 'portrait' in request else [])
+
     def test_raw_trace_is_not_completion_and_stale_run_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

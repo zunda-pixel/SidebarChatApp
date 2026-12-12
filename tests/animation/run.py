@@ -151,7 +151,7 @@ def run_once(args, scenario, index, out):
             # The app asks the host for steps it cannot perform itself, such as rotating the simulator.
             action = request.read_text().split()
             request.unlink()
-            if action[:1] == ["rotate"]:
+            if len(action) == 2 and action[0] == "rotate":
                 subprocess.run(["sim-use", "ios", "rotate", action[1], "--device", args.device],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 rotated = True
@@ -188,6 +188,21 @@ def run_once(args, scenario, index, out):
     return result
 
 
+def rotation_overlapped_open(events):
+    # Probe samples can be backdated to a display callback. Compare timestamps,
+    # and reject a second portrait sample if the first one predates selection.
+    def first(name, kind, orientation=None):
+        return min((event["time"] for event in events
+                    if event["name"] == name and event["kind"] == kind
+                    and (orientation is None or event["input"].get("orientation") == orientation)),
+                   default=None)
+
+    begin = first("transition.open", "begin")
+    end = first("transition.open", "end")
+    portrait = first("state", "state", "portrait")
+    return None not in (begin, end, portrait) and begin < portrait < end
+
+
 def evaluate_run(args, index, out, evidence, xctrace=False):
     if xctrace and (out / "run.trace").exists():
         signposts = subprocess.run([str(args.cli), "signposts", "--xctrace", str(out / "run.trace"),
@@ -214,6 +229,11 @@ def evaluate_run(args, index, out, evidence, xctrace=False):
     report = json.loads((out / "report.json").read_text())
     code = evaluate.returncode
     trace = json.loads((out / "trace.json").read_text())
+    if (code == 0 and trace["scenario"]["id"] == "rotate-during-open"
+            and not rotation_overlapped_open(trace["events"])):
+        return {"run": index, "status": "inconclusive", "exit": 2,
+                "checks": {"conversation-kept-after-rotation": "inconclusive"},
+                "error": "The first portrait sample did not occur during the opening animation"}
     suite = json.loads((out / "suite.json").read_text())
     if trace["runKind"] == "functional" and callback_suite(suite)["checks"]:
         cadence_args = copy.copy(args)
@@ -270,7 +290,8 @@ def main():
             parser.error("--rotation-latency must be positive and shorter than the timeout")
     if not 0.1 <= args.video_scale <= 1:
         parser.error("--video-scale must be between 0.1 and 1")
-    args.timeout *= args.time_scale
+    # Allow the command to start before selection without shortening trace collection.
+    args.timeout = args.timeout * args.time_scale + args.rotation_latency
     if not args.cli.exists():
         sys.exit(f"Build the CLI first: swift build --package-path {args.cli.parents[2]}")
 

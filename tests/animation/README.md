@@ -32,7 +32,7 @@ the detail pane, the composer, Select and every visible bubble.
 | --- | --- | --- |
 | `open-conversation` | Select Alex Morgan | Title envelope, no vertical message jumps, visibility, overlap, sizing repeats, work and motion after the open, main-thread intervals, duration |
 | `open-then-close` | Select, then deselect 120 ms later | Final closed state stable for 0.8 s, no work after the sidebar settles |
-| `switch-during-open` | Select Alex Morgan, then Jamie Chen 120 ms later | Final state on Jamie Chen |
+| `switch-during-open` | Select Alex Morgan, then Jamie Chen 120 ms later | Final state on Jamie Chen, stable title position and size during restoration to the navigation bar |
 | `rotate-during-open` | Select, then request portrait 120 ms later | Conversation kept in the compact stack |
 | `type-draft` | Open, then type 10 characters | No list row updates or message sizing while typing |
 | `open-scrub`, `open-scrub-curved` | Pause the open animator and hold fractions 0, 0.25, 0.5, 0.75 and 1 | Display after each `fractionComplete` change, animator states, completion position |
@@ -100,7 +100,8 @@ python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario rotate-duri
 
 The simulator can start its command before selection, targeting the same interruption
 120 ms into the opening. Both executed steps remain in the trace. The required event
-order is unchanged. A portrait state must occur between the two open events.
+order is unchanged. The first portrait sample must occur between the two open events.
+A later portrait sample cannot establish the overlap if the first one was too early.
 Omit the option for the original schedule and for Slow Animations.
 
 ### Recording synchronization across rotation
