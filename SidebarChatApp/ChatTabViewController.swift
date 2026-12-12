@@ -14,7 +14,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
     private lazy var compactList = ChatListViewController(presentation: .compact, messageSession: messageSession)
     private lazy var compactMessages = ChatMessagesViewController(presentation: .compact, messageSession: messageSession)
     private lazy var compactListPane = ChatInputPane(content: compactList)
-    private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
+    private lazy var compactDetailPane = ChatInputPane(content: compactMessages)
     private var compactInspector: CompactContactInspectorViewController?
     private var compactDetailDestination: UIViewController { compactInspector ?? compactDetailPane }
     private var presentation = ChatPresentation.split

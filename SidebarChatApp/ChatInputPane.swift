@@ -1,16 +1,14 @@
 import UIKit
 
 final class ChatInputPane: UIViewController {
-    private let content: UIViewController
+    private let content: UICollectionViewController
     private let composer: ChatComposerView?
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
     private var observesScroll = false
-    private var list: ChatListViewController? { content as? ChatListViewController }
-    private var messages: ChatMessagesViewController? { content as? ChatMessagesViewController }
 
-    init(content: UIViewController, inputBar: ChatComposerView? = nil) {
+    init(content: UICollectionViewController) {
         self.content = content
-        composer = inputBar
+        composer = (content as? ChatMessagesViewController)?.composer
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -32,27 +30,22 @@ final class ChatInputPane: UIViewController {
         ])
         content.view.topAnchor.constraint(equalTo: view.topAnchor).isActive = true
         if let composer {
-            installChatInputBar(
-                composer,
-                in: view,
-                below: content.view,
-                horizontalInset: ChatMessagesViewController.horizontalInset
-            )
+            installChatInputBar(composer, in: view, below: content.view)
         } else {
             content.view.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
-            let scrollView = list?.collectionView ?? content.view as? UIScrollView
-            setContentScrollView(scrollView, for: .top)
-            setContentScrollView(scrollView, for: .bottom)
+            setContentScrollView(content.collectionView, for: .top)
+            setContentScrollView(content.collectionView, for: .bottom)
         }
         let onScroll: () -> Void = { [weak self] in self?.updateScrollIndicator(show: true) }
+        let list = content as? ChatListViewController
         list?.onScroll = onScroll
-        messages?.onScroll = onScroll
+        (content as? ChatMessagesViewController)?.onScroll = onScroll
         content.didMove(toParent: self)
         list?.installSelectionControls(in: self)
     }
 
     override func contentScrollView(for edge: NSDirectionalRectEdge) -> UIScrollView? {
-        if edge == .top, content is ChatMessagesViewController {
+        if edge == .top, composer != nil {
             return nil
         }
         return super.contentScrollView(for: edge)
@@ -71,7 +64,7 @@ final class ChatInputPane: UIViewController {
     }
 
     private func updateScrollIndicator(show: Bool = false) {
-        guard observesScroll, let scrollView = list?.collectionView ?? messages?.collectionView else { return }
+        guard observesScroll, let scrollView = content.collectionView else { return }
         edgeScrollIndicator.update(scrollView, show: show)
     }
 

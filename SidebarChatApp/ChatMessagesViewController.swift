@@ -656,7 +656,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     let conversation = session.conversations[0]
     session.drafts[conversation.id] = "Message draft"
     messages.showConversation(conversation.id)
-    let pane = ChatInputPane(content: messages, inputBar: messages.composer)
+    let pane = ChatInputPane(content: messages)
     pane.title = conversation.title
     messages.onOpenMeetingPlace = { [weak pane] in
         pane?.navigationController?.pushViewController(MeetingPlaceViewController(), animated: true)

@@ -2,42 +2,25 @@ import UIKit
 
 @MainActor
 @discardableResult
-func addChatInputBar(
-    _ bar: UIView,
-    to host: UIView,
-    horizontalInset: CGFloat = 16,
-    leadingInset: CGFloat? = nil,
-    minimumHeight: CGFloat = 44
-) -> NSLayoutConstraint {
-    bar.translatesAutoresizingMaskIntoConstraints = false
-    host.addSubview(bar)
-    let trailing = bar.trailingAnchor.constraint(
-        equalTo: host.safeAreaLayoutGuide.trailingAnchor,
-        constant: -horizontalInset
-    )
-    NSLayoutConstraint.activate([
-        bar.leadingAnchor.constraint(
-            equalTo: host.safeAreaLayoutGuide.leadingAnchor,
-            constant: leadingInset ?? horizontalInset
-        ),
-        trailing,
-        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: minimumHeight)
-    ])
-    return trailing
-}
-
-@MainActor
-@discardableResult
 func installChatInputBar(
     _ bar: ChatComposerView,
     in host: UIView,
     below content: UIView,
-    horizontalInset: CGFloat = 16,
     tracksKeyboardFocus: Bool = false
 ) -> NSLayoutConstraint {
-    let trailing = addChatInputBar(bar, to: host, horizontalInset: horizontalInset)
+    bar.translatesAutoresizingMaskIntoConstraints = false
+    host.addSubview(bar)
+    let guide = host.safeAreaLayoutGuide
+    let inset = ChatMessagesViewController.horizontalInset
+    let trailing = bar.trailingAnchor.constraint(equalTo: guide.trailingAnchor, constant: -inset)
+    NSLayoutConstraint.activate([
+        bar.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: inset),
+        trailing,
+        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    ])
+
     // Leave space for the most recent message as the composer grows.
-    let topLimit = bar.topAnchor.constraint(greaterThanOrEqualTo: host.safeAreaLayoutGuide.topAnchor, constant: 64)
+    let topLimit = bar.topAnchor.constraint(greaterThanOrEqualTo: guide.topAnchor, constant: 64)
     topLimit.priority = UILayoutPriority(999)
     topLimit.isActive = true
 
@@ -53,11 +36,11 @@ func installChatInputBar(
         bar.bottomAnchor.constraint(lessThanOrEqualTo: keyboard.topAnchor, constant: -8),
         content.bottomAnchor.constraint(equalTo: keyboard.topAnchor)
     ]
-    let fullHeight = content.bottomAnchor.constraint(equalTo: host.bottomAnchor)
     guard tracksKeyboardFocus else {
         NSLayoutConstraint.activate(aboveKeyboard)
         return trailing
     }
+    let fullHeight = content.bottomAnchor.constraint(equalTo: host.bottomAnchor)
     fullHeight.isActive = true
     bar.onFocusChanged = { focused in
         if focused {
