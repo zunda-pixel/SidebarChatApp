@@ -79,9 +79,9 @@ final class ConversationSelectionUITests: SnapshotUITestSupport {
     }
 
     @Test
-    func testLandscapeOpeningSidebarKeepsTheSelectionListVisible() async throws {
+    func testLandscapeOpeningSidebarEndsSelection() async throws {
         defer { app.terminate() }
-        try #require(isLandscape, "Selection detail uses split Chat")
+        try #require(isLandscape)
         try tap(chatTab)
         try await waitForTransition()
         let hideSidebar = app.buttons["Hide Sidebar"]
@@ -89,25 +89,29 @@ final class ConversationSelectionUITests: SnapshotUITestSupport {
             try tap(hideSidebar)
             try await waitForTransition()
         }
-        try tap(app.buttons["Select"])
         let jamie = conversationRow("Jamie Chen")
-        try tap(jamie)
-        let summary = app.staticTexts["1 Conversation Selected"]
-        try #require(summary.exists)
-        try tap(app.buttons["Toggle sidebar"])
-        try await waitForTransition()
-        let sidebar = app.cells["Home"]
-        let done = app.buttons["Done"]
-        let trash = app.buttons["Delete Selected Conversations"]
-        try #require(sidebar.isHittable && jamie.isHittable && done.isHittable && trash.isHittable && summary.exists)
-        #expect(jamie.frame.minX >= sidebar.frame.maxX)
-        #expect(done.frame.minX >= jamie.frame.minX && done.frame.maxX <= jamie.frame.maxX)
-        #expect(summary.frame.minX >= jamie.frame.maxX)
-        try tap(jamie)
-        try #require(app.staticTexts["0 Conversations Selected"].exists)
-        try tap(done)
-        try #require(app.buttons["Select"].waitForExistence(timeout: timeout))
-        #expect(sidebar.isHittable && jamie.isHittable)
+        let select = app.buttons["Select"]
+        for withConversation in [false, true] {
+            if withConversation {
+                try tap(jamie)
+                try #require(app.textViews["Message"].waitForExistence(timeout: timeout))
+                try await waitForTransition()
+            }
+            try tap(select)
+            try #require(app.staticTexts["0 Conversations Selected"].waitForExistence(timeout: timeout))
+            if !withConversation { try tap(jamie) }
+            let summary = app.staticTexts[withConversation ? "0 Conversations Selected" : "1 Conversation Selected"]
+            try #require(summary.exists)
+            try tap(app.buttons["Toggle sidebar"])
+            try await waitForTransition()
+            let sidebar = app.cells["Home"]
+            try #require(sidebar.isHittable && jamie.isHittable && select.isHittable)
+            #expect(jamie.frame.minX >= sidebar.frame.maxX)
+            #expect(jamie.frame.maxX >= app.windows.firstMatch.frame.maxX - 100)
+            #expect(!summary.exists && !app.buttons["Done"].exists)
+            #expect(!app.buttons["Delete Selected Conversations"].exists)
+            #expect(!app.textViews["Message"].exists)
+        }
     }
 
     @Test

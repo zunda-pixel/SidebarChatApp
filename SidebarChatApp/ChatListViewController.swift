@@ -296,7 +296,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         item.searchBarPlacementAllowsToolbarIntegration = false
     }
 
-    private func setSelectingConversations(_ selecting: Bool) {
+    func setSelectingConversations(_ selecting: Bool) {
         guard selectingConversations != selecting else { return }
         selectingConversations = selecting
         if !selecting {

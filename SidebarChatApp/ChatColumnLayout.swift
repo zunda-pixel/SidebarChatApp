@@ -19,8 +19,6 @@ struct ChatColumnLayout {
     var keepsDetailOffscreen: Bool
     /// The selection count adapts to the width UIKit gives the secondary column.
     var hasSelectionSummary: Bool
-    /// A tiled sidebar and the selection summary share the window with the list.
-    var fitsSummaryBesideSidebar: Bool
     /// How far the split extends past the trailing edge for a sliding contact inspector.
     var contactInspectorOffset: CGFloat
     /// The list column's share of the window beside a conversation, which dragging the divider changes.
@@ -40,9 +38,6 @@ struct ChatColumnLayout {
     /// The list column's width beside a conversation. On the folded Duo, the list ends at the hinge.
     var listWidth: CGFloat {
         let preferredWidth = min(max(fullWidth * listFraction, Self.minimumListWidth), maximumListWidth)
-        if fitsSummaryBesideSidebar {
-            return min(preferredWidth, max(Self.minimumListWidth, (boundsWidth - toolbarInset) / 2))
-        }
         return hingePosition ?? preferredWidth
     }
 
