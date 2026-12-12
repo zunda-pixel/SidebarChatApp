@@ -278,7 +278,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     func preserveReadingPosition(during resize: () -> Void) {
         let position = scrollPosition()
-        let previousEdge = trailingEdge
         // UIKit chooses a visible row as its scroll target when the text wraps.
         // Pin the flipped list before it creates the inspector's offset animation.
         let layout = collectionView.collectionViewLayout as! ChatMessageLayout
@@ -289,7 +288,18 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         resize()
         restoreScrollPosition(position)
         view.layoutIfNeeded()
-        animateTrailingEdge(from: previousEdge)
+
+        // UIKit adds a new width spring on each reversal while the earlier
+        // springs keep running. Follow their sum, including on reloaded cells.
+        let pane = view.layer
+        for key in pane.animationKeys() ?? [] {
+            guard let resize = pane.animation(forKey: key) as? CABasicAnimation,
+                  resize.keyPath == "bounds.size", resize.isAdditive,
+                  let start = resize.fromValue as? CGSize, start.width != 0 else { continue }
+            for cell in visibleMessageCells {
+                cell.animateTrailingEdge(by: start.width, following: resize, in: pane, key: key)
+            }
+        }
     }
 
     func restoreScrollPosition(_ position: ScrollPosition?) {

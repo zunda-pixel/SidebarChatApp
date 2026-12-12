@@ -200,7 +200,7 @@ final class ChatMessageCell: UICollectionViewCell {
         bubbleEdge.transform = transform
     }
 
-    func animateTrailingEdge(by delta: CGFloat, following resize: CABasicAnimation, in pane: CALayer) {
+    func animateTrailingEdge(by delta: CGFloat, following resize: CABasicAnimation, in pane: CALayer, key: String = "bounds.size") {
         guard outgoingAlignment.isActive else { return }
         let animation = resize.copy() as! CABasicAnimation
         animation.delegate = nil
@@ -210,7 +210,7 @@ final class ChatMessageCell: UICollectionViewCell {
         animation.isAdditive = true
         for layer in [bubble.layer, bubbleEdge.layer] {
             animation.beginTime = layer.convertTime(resize.beginTime, from: pane)
-            layer.add(animation, forKey: "pane.trailing")
+            layer.add(animation, forKey: "pane.trailing.\(key)")
         }
     }
 

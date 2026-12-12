@@ -17,7 +17,7 @@ from verify_contact_gap_video import bubble_bottom
 from verify_contact_rotation_video import largest_avatar
 
 
-def verify_contact_motion(video):
+def verify_contact_motion(video, *, check_reversal=False):
     """Track both avatars and the newest bubble for two round trips before the back swipe."""
     def leading_edge(frame, y, left, right):
         row = frame[(669 * y + left) * 3:(669 * y + right) * 3]
@@ -53,6 +53,7 @@ def verify_contact_motion(video):
     travel = set()
     is_open = False
     bottoms = []
+    reversal = None
     for index, (title, contact, bottom) in enumerate(positions):
         assert bottom is not None, f'Newest bubble missing at frame {index}'
         bottoms.append(bottom)
@@ -60,10 +61,15 @@ def verify_contact_motion(video):
             f'Newest bubble moved at frame {index}: {bottoms[0]} -> {bottom} pt')
         # The avatar is inset 6 pt from the capsule. Back ends at x = 68.
         assert title is not None and title - 6 > 68, f'Title missing or overlapping Back at frame {index}: {title}'
+        if reversal is not None:
+            reversal.append(contact)
+            continue
         if is_open:
             if contact is None and title >= positions[0][0] - 4:
                 if len(openings) == 2:
-                    return {'openings': openings, 'bubbleBottomPoints': bottoms}
+                    reversal = []
+                    if not check_reversal:
+                        break
                 is_open = False
                 travel.clear()
         elif contact is not None:
@@ -76,7 +82,13 @@ def verify_contact_motion(video):
                     f'Contact opening {len(openings) + 1} jumped into place at frame {index}: {sorted(travel)}')
                 openings.append(sorted(travel))
                 is_open = True
-    raise AssertionError('Record two complete contact openings and closings')
+    assert reversal is not None, 'Record two complete contact openings and closings'
+    if check_reversal:
+        # The contact avatar enters, retreats offscreen and then settles in its column.
+        first = next((i for i, x in enumerate(reversal) if x is not None), None)
+        assert first is not None and None in reversal[first:], 'Reverse the third opening'
+        assert reversal[-1] is not None and reversal[-1] <= 480, 'Finish with contact open'
+    return {'openings': openings, 'bubbleBottomPoints': bottoms}
 
 
 def main():

@@ -866,7 +866,7 @@ For Slow Animations, start with Alex's conversation open at full width. Record
 at 60 fps with `sim-use record-video`. Tap (334,48), (394,48), (334,48), (175,48)
 six seconds apart. Wait six seconds, then tap (334,48), (195,48), (255,48)
 with 1.1 s and 1.2 s between taps. Wait six seconds before stopping. Run
-`PYTHONPATH=tests python3 -c 'from verify_portrait_contact_coordinates import verify_contact_motion; print(verify_contact_motion("/tmp/slow.mp4"))'`
+`PYTHONPATH=tests python3 -c 'from verify_portrait_contact_coordinates import verify_contact_motion; print(verify_contact_motion("/tmp/slow.mp4", check_reversal=True))'`
 on the recording. Review the first two slides and the interrupted third opening.
 Back must stay fixed, the title must follow the conversation width without
 overlapping Back, and the contact must reverse smoothly and finish open.
