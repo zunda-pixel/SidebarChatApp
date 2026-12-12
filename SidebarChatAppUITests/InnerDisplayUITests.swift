@@ -55,6 +55,7 @@ final class InnerDisplayUITests: SnapshotUITestSupport {
         try #require(app.textViews["Message"].waitForExistence(timeout: timeout))
         try await waitForTransition()
         let list = app.collectionViews.containing(.staticText, identifier: "Jamie Chen").firstMatch
+        #expect(abs(list.frame.width - window.width * 0.42) <= 1, "Respect the requested split width after opening")
         try #require(abs((list.frame.maxY) - (window.maxY)) <= (1), "Extend the list behind the home indicator")
         let composer = app.textViews["Message"]
         try #require(abs((window.maxY - composer.frame.maxY) - (26.5)) <= (2), "Keep the original composer gap without an extra bottom strip")

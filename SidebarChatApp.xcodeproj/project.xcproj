@@ -76,7 +76,7 @@
           "$(inherited)",
           "@executable_path/Frameworks",
         ],
-        "PRODUCT_BUNDLE_IDENTIFIER": "com.example.SidebarChatApp",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.example.SidebarChatApp$(SIDEBAR_CHAT_BUNDLE_SUFFIX)",
         "SDKROOT": "iphoneos",
         "SWIFT_VERSION": "6.0",
         "TARGETED_DEVICE_FAMILY": "1,2",

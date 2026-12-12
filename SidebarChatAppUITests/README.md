@@ -124,6 +124,9 @@ xcodebuild -project SidebarChatApp.xcodeproj -scheme SidebarChatApp \
 
 Every test gets a fresh suite instance. `SnapshotUITestSupport` launches the app in
 English, and each test terminates it with `defer`, including after a failed requirement.
+The simulator runner builds the app with the `.uitests` bundle suffix so that UIKit
+does not restore a divider position dragged in the ordinary app. Run the ordinary
+scheme again before installing a development build from the same DerivedData directory.
 `UITestAppConfiguration` supplies the 42% split-list width used by the reference screenshots
 and animation checks as a launch argument. The minimum-width selection test launches with
 a smaller fraction and verifies the 280 pt limit.

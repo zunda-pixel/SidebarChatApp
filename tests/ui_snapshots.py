@@ -240,7 +240,8 @@ def main():
         build = subprocess.run(
             ["xcodebuild", "-project", str(ROOT / "SidebarChatApp.xcodeproj"), "-scheme", "SidebarChatApp",
              "-destination", f"id={args.device[0]}", "-derivedDataPath", str(args.derived_data),
-             *package_arguments, "build-for-testing"], capture_output=True, text=True)
+             # UIKit restores dragged split widths independently of the app's launch arguments.
+             "SIDEBAR_CHAT_BUNDLE_SUFFIX=.uitests", *package_arguments, "build-for-testing"], capture_output=True, text=True)
         require_clean_build(build, args.output / "build.log")
         xctestrun = next(products.glob("*iphonesimulator*.xctestrun"))
         capture_xctestrun = (test_run_for_suite(xctestrun, ANIMATION_SUITE, args.output)
