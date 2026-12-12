@@ -2,6 +2,7 @@
 """Verify the no-conversation Select and Done transitions in a landscape Duo recording."""
 import argparse
 from collections import Counter
+from statistics import median
 
 from verify import require
 from verify_selection_video import HEIGHT, WIDTH, frames
@@ -69,6 +70,20 @@ def require_slide(positions, settled_x, action):
             f"The selection summary must travel horizontally during {action}: observed offsets {sorted(offsets)}")
 
 
+def verify_divider_exit(video):
+    # Median brightness down the last column isolates the vertical line from row separators.
+    edge = [median(frame[(y * WIDTH + WIDTH - 1) * 3] for y in range(103, HEIGHT - 90, 17))
+            for frame in frames(video, fps=60)]
+    require(len(edge) >= 30 and max(edge[:6] + edge[-6:]) < 6,
+            "Record the dark selection screen through the settled list")
+    peak = max(edge)
+    require(peak >= 20, "The divider must reach the rightmost pixel")
+    visible = [i for i, value in enumerate(edge) if value >= peak * 0.75]
+    require(visible[-1] - visible[0] <= 2,
+            f"Divider lingered at the right edge from frame {visible[0]} to {visible[-1]}")
+    print(f"Divider exited at the right edge without lingering ({len(visible)} full-contrast frames).")
+
+
 def verify_sidebar_entry(video):
     # The blue Done capsule follows the trailing edge of the resizing list.
     positions = [done_x(frame) for frame in frames(video, fps=60)]
@@ -120,12 +135,16 @@ if __name__ == "__main__":
     phase = parser.add_mutually_exclusive_group()
     phase.add_argument("--opening-only", action="store_true")
     phase.add_argument("--closing-only", action="store_true")
+    phase.add_argument("--divider-exit", action="store_true",
+                       help="Check Done from the list without an open conversation in dark Slow Animations")
     phase.add_argument("--from-sidebar", action="store_true",
                        help="Check the end of Select from the open tiled sidebar on a dark Duo")
     parser.add_argument("--controls", action="store_true",
                         help="Also verify the divider and Done in a light Slow Animations recording with the sidebar closed")
     args = parser.parse_args()
-    if args.from_sidebar:
+    if args.divider_exit:
+        verify_divider_exit(args.video)
+    elif args.from_sidebar:
         verify_sidebar_entry(args.video)
     else:
         verify(args.video, not args.closing_only, not args.opening_only, args.controls)

@@ -15,8 +15,8 @@ struct ChatColumnLayout {
     var boundsWidth: CGFloat
     /// Whether the detail column is on screen: a conversation or the multiple selection summary.
     var showsDetailColumn: Bool
-    /// Whether the detail has content moving to or from the edge behind the toolbar.
-    var keepsDetailOffscreen: Bool
+    /// Extra space beyond the toolbar for the departing divider, or nil at rest.
+    var offscreenDividerWidth: CGFloat?
     /// The selection count adapts to the width UIKit gives the secondary column.
     var hasSelectionSummary: Bool
     /// How far the split extends past the trailing edge for a sliding contact inspector.
@@ -58,7 +58,10 @@ struct ChatColumnLayout {
 
     /// While the full-width list hides a leaving conversation, the list reaches past the vertical
     /// toolbar by this much so the detail exits behind it.
-    var outgoingInset: CGFloat { !showsDetailColumn && keepsDetailOffscreen ? toolbarInset : 0 }
+    var outgoingInset: CGFloat {
+        guard !showsDetailColumn, let offscreenDividerWidth else { return 0 }
+        return toolbarInset + offscreenDividerWidth
+    }
 
     var splitTrailing: CGFloat { showsDetailColumn ? contactInspectorOffset : splitDetailWidth + outgoingInset }
 

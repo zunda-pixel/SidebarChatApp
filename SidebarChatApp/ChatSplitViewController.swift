@@ -451,7 +451,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             toolbarInset: view.safeAreaInsets.right,
             boundsWidth: view.bounds.width,
             showsDetailColumn: showsDetailColumn,
-            keepsDetailOffscreen: detailConversationID != nil || selectionSummaryTransition != nil,
+            offscreenDividerWidth: selectionSummaryTransition != nil ? separator.bounds.width
+                : (detailConversationID != nil ? 0 : nil),
             // The summary has no fixed message layout. Keeping its old secondary minimum
             // can briefly collapse the primary column as UIKit replaces the conversation.
             hasSelectionSummary: hasSelectionSummary,

@@ -170,6 +170,8 @@ On the landscape Duo inner display in dark mode, use default text size, 42% list
 
 On the dark landscape Duo inner display at default text size and 42% list width, start with Chat at the top and the tiled sidebar open. Start `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output sidebar-select.mp4`. Tap Select and stop after Done and the count settle. Run `python3 -B tests/verify_selection_summary_video.py --from-sidebar sidebar-select.mp4`. Repeat with Slow Animations. Keep both recordings and review consecutive frames for smooth deceleration of Done, the divider, the count and trash.
 
+On the dark landscape Duo inner display, start with no conversation open and enter selection mode. After the count settles, enable Slow Animations and run `sim-use record-video --device "$SIM_USE_DEVICE" --fps 60 --output divider-exit.mp4`. Tap Done and stop after the list settles. Run `python3 -B tests/verify_selection_summary_video.py --divider-exit divider-exit.mp4`. Keep this recording and a normal-speed repeat. Review the last frames for continuous travel through the right edge with no stationary line or reappearance.
+
 ### Row motion with Slow Animations
 
 1. On the open iPhone Duo inner display in landscape, open Chat with a conversation selected, the tiled sidebar closed, and the first conversation row visible.
