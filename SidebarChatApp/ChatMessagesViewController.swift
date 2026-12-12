@@ -474,6 +474,7 @@ final class ChatMessagesViewController: UICollectionViewController,
         if conversation == nil { composer.endEditing(false) }
         composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
         messages = conversation.map { messageSession.history(for: $0) } ?? []
+        measurer.discardDeletedMessages(in: messageSession)
         if isViewLoaded {
             collectionView.reloadData()
             collectionView.setContentOffset(
@@ -614,8 +615,7 @@ final class ChatMessagesViewController: UICollectionViewController,
         // Measure before scrolling so the flipped content extent stays fixed as cells appear.
         let width = max(1, collectionView.bounds.width - Self.horizontalInset)
         let item = message(at: indexPath)
-        let input = ChatMessageMeasurer.Input(
-            message: item.id,
+        let rowLayout = ChatMessageMeasurer.Layout(
             width: width,
             maximumBubbleWidth: maximumBubbleWidth,
             trailingInset: trailingBubbleInset,
@@ -624,8 +624,8 @@ final class ChatMessagesViewController: UICollectionViewController,
             layoutDirection: traitCollection.layoutDirection
         )
         let measurement = measurer.size(
-            for: input,
-            text: item.text,
+            for: item,
+            layout: rowLayout,
             hasAction: item.opensMeetingPlace && onMeetingPlaceTap != nil,
             traitCollection: traitCollection
         )
@@ -746,6 +746,7 @@ final class ChatMessagesViewController: UICollectionViewController,
         messageSession.deleteMessage(id, in: conversationID)
         collectionView.performBatchUpdates {
             messages.remove(at: index)
+            measurer.discard(id)
             collectionView.deleteItems(at: [row])
         }
     }

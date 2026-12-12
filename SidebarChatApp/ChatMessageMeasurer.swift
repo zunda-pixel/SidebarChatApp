@@ -4,8 +4,7 @@ import UIKit
 /// message, pane width, bubble constraints, font, display scale and layout direction.
 @MainActor
 final class ChatMessageMeasurer {
-    struct Input: Hashable {
-        let message: ChatMessage.ID
+    struct Layout: Equatable {
         let width: CGFloat
         let maximumBubbleWidth: CGFloat
         let trailingInset: CGFloat
@@ -16,51 +15,56 @@ final class ChatMessageMeasurer {
 
     private let label = UILabel()
     private lazy var sizingCell = ChatMessageCell()
-    private var measurements: [Input: CGSize] = [:]
+    private var measurements = MessageMeasurementCache<Layout>()
+
+    func discard(_ message: ChatMessage.ID) {
+        measurements.discard(message)
+    }
+
+    func discardDeletedMessages(in session: ChatMessageSession) {
+        measurements.discardDeletedMessages(in: session)
+    }
 
     func size(
-        for input: Input,
-        text: String,
+        for message: ChatMessage,
+        layout: Layout,
         hasAction: Bool,
         traitCollection: UITraitCollection
     ) -> CGSize {
-        if let cached = measurements[input] {
-            return cached
+        measurements.size(for: message.id, layout: layout) {
+            AppInstrumentation.shared.measure(
+                "message.size",
+                input: [
+                    "message": message.id.uuidString,
+                    "width": "\(layout.width)",
+                    "maximumBubbleWidth": "\(layout.maximumBubbleWidth)",
+                    "trailingInset": "\(layout.trailingInset)",
+                    "contentSize": traitCollection.preferredContentSizeCategory.rawValue,
+                    "font": layout.font.fontName,
+                    "pointSize": "\(layout.font.pointSize)",
+                    "scale": "\(layout.scale)",
+                    "layoutDirection": "\(layout.layoutDirection.rawValue)",
+                ]
+            ) {
+                label.numberOfLines = 0
+                label.font = layout.font
+                label.text = message.text
+                let width = layout.maximumBubbleWidth > 0 ? min(
+                    layout.width,
+                    layout.maximumBubbleWidth
+                ) : layout.width
+                let textWidth = max(1, width - 2 * ChatMessageCell.textInset)
+                let textHeight = label.sizeThatFits(CGSize(
+                    width: textWidth,
+                    height: .greatestFiniteMagnitude
+                )).height
+                let height = max(
+                    textHeight + 2 * ChatMessageCell.verticalInset,
+                    hasAction ? ChatMessageCell.minimumActionHeight : 0
+                )
+                return CGSize(width: layout.width, height: ceil(height * layout.scale) / layout.scale)
+            }
         }
-        let measurement = AppInstrumentation.shared.measure(
-            "message.size",
-            input: [
-                "message": input.message.uuidString,
-                "width": "\(input.width)",
-                "maximumBubbleWidth": "\(input.maximumBubbleWidth)",
-                "trailingInset": "\(input.trailingInset)",
-                "contentSize": traitCollection.preferredContentSizeCategory.rawValue,
-                "font": input.font.fontName,
-                "pointSize": "\(input.font.pointSize)",
-                "scale": "\(input.scale)",
-                "layoutDirection": "\(input.layoutDirection.rawValue)",
-            ]
-        ) {
-            label.numberOfLines = 0
-            label.font = input.font
-            label.text = text
-            let width = input.maximumBubbleWidth > 0 ? min(
-                input.width,
-                input.maximumBubbleWidth
-            ) : input.width
-            let textWidth = max(1, width - 2 * ChatMessageCell.textInset)
-            let textHeight = label.sizeThatFits(CGSize(
-                width: textWidth,
-                height: .greatestFiniteMagnitude
-            )).height
-            let height = max(
-                textHeight + 2 * ChatMessageCell.verticalInset,
-                hasAction ? ChatMessageCell.minimumActionHeight : 0
-            )
-            return CGSize(width: input.width, height: ceil(height * input.scale) / input.scale)
-        }
-        measurements[input] = measurement
-        return measurement
     }
 
     /// The bubble's frame in a row of `size`. A cache hit may leave the sizing cell configured for a
@@ -81,7 +85,7 @@ final class ChatMessageMeasurer {
 
     #if ANIMATION_TESTING_DEFECTS
     func discardAll() {
-        measurements.removeAll()
+        measurements = MessageMeasurementCache()
     }
     #endif
 }

@@ -60,6 +60,8 @@ final class ChatMessageSession: NSObject {
     ].map { Conversation(title: $0) }
     private var histories: [Conversation.ID: [ChatMessage]] = [:]
     var drafts: [Conversation.ID: String] = [:]
+    private(set) var deletionGeneration = 0
+    var messageIDs: Set<ChatMessage.ID> { Set(histories.values.joined().lazy.map(\.id)) }
 
     func conversation(withID id: Conversation.ID) -> Conversation? {
         conversations.first { $0.id == id }
@@ -88,6 +90,7 @@ final class ChatMessageSession: NSObject {
     func deleteMessage(_ messageID: ChatMessage.ID, in id: Conversation.ID) {
         guard let index = histories[id]?.firstIndex(where: { $0.id == messageID }) else { return }
         histories[id]?.remove(at: index)
+        deletionGeneration += 1
         notifyMessagesChanged(in: id)
     }
 
@@ -156,7 +159,7 @@ final class ChatMessageSession: NSObject {
     func deleteConversations(_ ids: Set<Conversation.ID>) {
         conversations.removeAll { ids.contains($0.id) }
         for id in ids {
-            histories.removeValue(forKey: id)
+            if histories.removeValue(forKey: id) != nil { deletionGeneration += 1 }
             drafts.removeValue(forKey: id)
         }
     }
