@@ -1,6 +1,5 @@
 import AnimationTesting
 import UIKit
-import UIKitCorePrivate
 
 final class ChatListViewController: UICollectionViewController, UISearchBarDelegate, UISearchControllerDelegate {
     var separatorsExtendToTrailingEdge = false {
@@ -80,60 +79,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     private var selectionAwaitsSearchDismissal = false
 
-    private lazy var searchScopeControl: UISegmentedControl = {
-        let control = UISegmentedControl(items: ConversationSearch.Scope.allCases.map(\.title))
-        control.accessibilityIdentifier = "Conversation Search Scope"
-        control.selectedSegmentIndex = search.scope.rawValue
-        control.addAction(UIAction { [weak self, weak control] _ in
-            guard let self, let index = control?.selectedSegmentIndex,
-                  let scope = ConversationSearch.Scope(rawValue: index) else { return }
-            setSearch(ConversationSearch(text: search.text, scope: scope))
-        }, for: .valueChanged)
-        return control
-    }()
-
-    private lazy var searchScopePalette: (UIView & NavigationBarPalette)? = {
-        let content = UIView()
-        let control = searchScopeControl
-        let topInset: CGFloat = 4
-        let bottomInset: CGFloat = 12
-        let height = Double(topInset + 44 + bottomInset)
-        content.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20)
-        content.insetsLayoutMarginsFromSafeArea = false
-        let margins = content.layoutMarginsGuide
-        let safeArea = content.safeAreaLayoutGuide
-        control.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(control)
-        let leading = control.leadingAnchor.constraint(equalTo: margins.leadingAnchor)
-        let trailing = control.trailingAnchor.constraint(equalTo: margins.trailingAnchor)
-        leading.priority = .defaultHigh
-        trailing.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            leading,
-            trailing,
-            control.leadingAnchor.constraint(greaterThanOrEqualTo: safeArea.leadingAnchor),
-            control.trailingAnchor.constraint(lessThanOrEqualTo: safeArea.trailingAnchor),
-            control.topAnchor.constraint(equalTo: content.topAnchor, constant: topInset),
-            control.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -bottomInset)
-        ])
-        let palette = makeNavigationBarPalette(contentView: content)
-        palette?.preferredHeight = height
-        palette?.minimumHeight = height
-        palette?._displaysWhenSearchActive = true
-        return palette
-    }()
-
-    private lazy var searchController: UISearchController = {
-        let controller = UISearchController(searchResultsController: nil)
-        controller.obscuresBackgroundDuringPresentation = false
-        // Below the title, the focused search bar takes the navigation bar's place as UIKit does by default.
-        controller.hidesNavigationBarDuringPresentation = presentation == .compact
-        controller.searchBar.delegate = self
-        controller.delegate = self
-        controller.searchBar.placeholder = "Search"
-        controller.searchBar.searchTextField.accessibilityLabel = "Search Conversations"
-        return controller
-    }()
+    private lazy var searchControls = ConversationSearchControls(presentation: presentation, delegate: self) {
+        [weak self] scope in
+        guard let self else { return }
+        setSearch(ConversationSearch(text: search.text, scope: scope))
+    }
 
     private(set) var search = ConversationSearch()
     private var matchingMessagePreviews: [Conversation.ID: String] = [:]
@@ -141,10 +91,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     func setSearch(_ search: ConversationSearch) {
         guard self.search != search else { return }
         self.search = search
-        if searchController.searchBar.text != search.text {
-            searchController.searchBar.text = search.text
-        }
-        searchScopeControl.selectedSegmentIndex = search.scope.rawValue
+        searchControls.update(search)
         filterConversations()
     }
 
@@ -158,11 +105,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     func willPresentSearchController(_ searchController: UISearchController) {
         onSearchPresentationChange?(true)
-        selectionHost?.navigationItem._bottomPalette = searchScopePalette
+        searchControls.setScopeVisible(true, on: selectionHost?.navigationItem)
     }
 
     func willDismissSearchController(_ searchController: UISearchController) {
-        selectionHost?.navigationItem._bottomPalette = nil
+        searchControls.setScopeVisible(false, on: selectionHost?.navigationItem)
     }
 
     func didDismissSearchController(_ searchController: UISearchController) {
@@ -227,7 +174,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     func suspendSelectionToolbar() {
         guard let host = selectionHost else { return }
         host.setToolbarItems([], animated: false)
-        removeSearch(from: host.navigationItem)
+        searchControls.remove(from: host.navigationItem)
     }
 
     func updateSelectionToolbar(animated: Bool) {
@@ -238,8 +185,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         trashItem.identifier = toolbarTransitionIdentifier
         if !selectingConversations {
             item.searchBarPlacementAllowsToolbarIntegration = presentation == .split
-            item.searchController = searchController
-            searchController.searchBar.text = search.text
+            item.searchController = searchControls.controller
+            searchControls.controller.searchBar.text = search.text
         }
         let toolbarItems: [UIBarButtonItem] = switch presentation {
         case .compact: []
@@ -247,15 +194,8 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         }
         // Keep the outgoing search view attached until UIKit matches the toolbar items.
         host.setToolbarItems(toolbarItems, animated: animated)
-        if selectingConversations { removeSearch(from: item) }
+        if selectingConversations { searchControls.remove(from: item) }
         host.navigationController?.setToolbarHidden(toolbarItems.isEmpty, animated: animated)
-    }
-
-    private func removeSearch(from item: UINavigationItem) {
-        // Removing the controller before changing integration keeps search out of the header.
-        item._bottomPalette = nil
-        item.searchController = nil
-        item.searchBarPlacementAllowsToolbarIntegration = false
     }
 
     func setSelectingConversations(_ selecting: Bool) {
@@ -266,7 +206,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
                 collectionView.deselectItem(at: row, animated: false)
             }
         }
-        if selecting { searchController.isActive = false }
+        if selecting { searchControls.controller.isActive = false }
         updateTrashItem()
         collectionView.layoutIfNeeded()
         let update = { (updatesToolbar: Bool) in
@@ -395,9 +335,9 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             return
         }
         setSelectedConversationID(selectedConversationID == id ? nil : id)
-        if searchController.isActive {
+        if searchControls.controller.isActive {
             selectionAwaitsSearchDismissal = true
-            searchController.isActive = false
+            searchControls.controller.isActive = false
         } else {
             onSelectionChange?(selectedConversationID)
         }
@@ -531,7 +471,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let top = -collectionView.contentInset.top
         if collectionView.contentOffset.y <= top {
             collectionView.setContentOffset(
-                CGPoint(x: collectionView.contentOffset.x, y: top + searchController.searchBar.frame.height),
+                CGPoint(x: collectionView.contentOffset.x, y: top + searchControls.controller.searchBar.frame.height),
                 animated: false
             )
         }
