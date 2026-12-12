@@ -29,9 +29,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var isTransitioningSize = false
     /// The divider resizing last applied to the split.
     private var appliedListResize = false
-    lazy var list = ChatListViewController(messageSession: messageSession)
+    lazy var list = ChatListViewController(presentation: .split, messageSession: messageSession)
     private let edgeScrollIndicator = ChatEdgeScrollIndicator()
-    let messages = ChatMessagesViewController(keepsComposerInOffscreenPane: true)
+    let messages: ChatMessagesViewController
     let detail = ChatDetailViewController()
     var detailNavigation: ChatDetailNavigationController?
     lazy var titleAligner = DetailTitleAligner(
@@ -85,7 +85,17 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
     private lazy var transitionControl = ConversationTransitionControl(chat: self)
 
-    var messageSession: ChatMessageSession { messages.messageSession }
+    let messageSession: ChatMessageSession
+
+    init(messageSession: ChatMessageSession) {
+        self.messageSession = messageSession
+        messages = ChatMessagesViewController(presentation: .split, messageSession: messageSession)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
     var search: ConversationSearch { list.search }
 
     func setSearch(_ search: ConversationSearch) {
@@ -158,7 +168,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         listColumn.setContentScrollView(list.collectionView, for: .top)
         listColumn.setContentScrollView(list.collectionView, for: .bottom)
         list.didMove(toParent: listColumn)
-        list.installSelectionControls(in: listColumn, usesSeparateSelectBar: true)
+        list.installSelectionControls(in: listColumn)
         // The detail exits behind the toolbar. Keep Select anchored to the visible list edge.
         let selectBar = list.selectBar
         guard let bar = listColumn.navigationController?.navigationBar else { return }
@@ -1089,7 +1099,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
 }
 
 #Preview("Conversation in Split View", traits: .landscapeLeft) {
-    let chat = ChatSplitViewController()
+    let chat = ChatSplitViewController(messageSession: ChatMessageSession())
     let navigation = UINavigationController(rootViewController: chat)
     chat.restoreConversation(chat.messageSession.conversations[4].id)
     return navigation

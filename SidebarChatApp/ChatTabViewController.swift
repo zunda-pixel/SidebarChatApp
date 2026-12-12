@@ -1,12 +1,18 @@
 import UIKit
 import UIKitCorePrivate
 
+enum ChatPresentation {
+    case compact
+    case split
+}
+
 final class ChatTabViewController: UINavigationController, UITabBarController.Sidebar.Delegate,
     UINavigationControllerDelegate
 {
-    private let chat = ChatSplitViewController()
-    private lazy var compactList = ChatListViewController(searchAtTop: true, messageSession: chat.messageSession)
-    private let compactMessages = ChatMessagesViewController()
+    private let messageSession = ChatMessageSession()
+    private lazy var chat = ChatSplitViewController(messageSession: messageSession)
+    private lazy var compactList = ChatListViewController(presentation: .compact, messageSession: messageSession)
+    private lazy var compactMessages = ChatMessagesViewController(presentation: .compact, messageSession: messageSession)
     private lazy var compactListPane = ChatInputPane(content: compactList)
     private lazy var compactDetailPane = ChatInputPane(content: compactMessages, inputBar: compactMessages.composer)
     private var compactInspector: CompactContactInspectorViewController?
@@ -46,9 +52,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             guard let id else { return }
             self?.openCompactConversation(id)
         }
-        compactMessages.sizesBubblesToView = true
         compactDetailPane.navigationItem.backButtonDisplayMode = .minimal
-        compactMessages.messageSession = chat.messageSession
         compactMessages.onOpenMeetingPlace = { [weak self] in
             guard let self, topViewController === compactDetailDestination, transitionCoordinator == nil else { return }
             let destination = MeetingPlaceViewController()
@@ -169,7 +173,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let adaptsCompactContact = compact && usesCompactStack && hasInspector != wantsInspector
         guard compact != usesCompactStack || adaptsCompactContact else { return nil }
         let contactName = (chat.isContactVisible || compactContactIsVisible)
-            ? chat.messageSession.conversation(withID: conversation)?.title : nil
+            ? messageSession.conversation(withID: conversation)?.title : nil
         return { [weak self] in
             guard let self else { return }
             if !compact || adaptsCompactContact, compactContactIsVisible { compactDetailPane.dismiss(animated: false) }
@@ -264,7 +268,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
     private func configureCompactConversation(_ id: Conversation.ID, size: CGSize) {
         compactDetailPane.navigationItem.setConversationTitle(
-            chat.messageSession.conversation(withID: id)?.title
+            messageSession.conversation(withID: id)?.title
         ) { [weak self] name in
             self?.showCompactContact(named: name)
         }

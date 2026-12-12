@@ -38,7 +38,6 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         Set((collectionView.indexPathsForSelectedItems ?? []).compactMap { dataSource.itemIdentifier(for: $0) })
     }
     private weak var selectionHost: UIViewController?
-    private var usesSeparateSelectBar = false
     private(set) lazy var selectBar: UINavigationBar = {
         let bar = UINavigationBar()
         let appearance = UINavigationBarAppearance()
@@ -147,7 +146,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         let controller = UISearchController(searchResultsController: nil)
         controller.obscuresBackgroundDuringPresentation = false
         // Below the title, the focused search bar takes the navigation bar's place as UIKit does by default.
-        controller.hidesNavigationBarDuringPresentation = searchAtTop
+        controller.hidesNavigationBarDuringPresentation = presentation == .compact
         controller.searchBar.delegate = self
         controller.delegate = self
         controller.searchBar.placeholder = "Search"
@@ -238,12 +237,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         return currentIDs != ids
     }
 
-    func installSelectionControls(in host: UIViewController, usesSeparateSelectBar: Bool = false) {
+    func installSelectionControls(in host: UIViewController) {
         selectionHost = host
-        self.usesSeparateSelectBar = usesSeparateSelectBar
         host.definesPresentationContext = true
-        host.navigationItem.preferredSearchBarPlacement = searchAtTop ? .stacked : .integrated
-        host.navigationItem.hidesSearchBarWhenScrolling = searchAtTop
+        host.navigationItem.preferredSearchBarPlacement = presentation == .compact ? .stacked : .integrated
+        host.navigationItem.hidesSearchBarWhenScrolling = presentation == .compact
         updateNavigationItems(animated: false)
     }
 
@@ -251,12 +249,11 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         guard let host = selectionHost else { return }
         let item = host.navigationItem
         if updatesToolbar { updateSelectionToolbar(animated: animated) }
-        if usesSeparateSelectBar {
+        if presentation == .split {
             item.setRightBarButtonItems([selectBarSpace], animated: false)
             selectBar.topItem?.setRightBarButton(selectingConversations ? doneItem : selectItem, animated: animated)
         } else {
-            let doneItems = searchAtTop ? [trashItem, doneItem] : [doneItem]
-            item.setRightBarButtonItems(selectingConversations ? doneItems : [selectItem], animated: animated)
+            item.setRightBarButtonItems(selectingConversations ? [trashItem, doneItem] : [selectItem], animated: animated)
         }
     }
 
@@ -273,12 +270,12 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
         item.searchBarPlacementBarButtonItem.identifier = toolbarTransitionIdentifier
         trashItem.identifier = toolbarTransitionIdentifier
         if !selectingConversations {
-            item.searchBarPlacementAllowsToolbarIntegration = !searchAtTop
+            item.searchBarPlacementAllowsToolbarIntegration = presentation == .split
             item.searchController = searchController
             searchController.searchBar.text = search.text
         }
         var toolbarItems: [UIBarButtonItem] = []
-        if !searchAtTop {
+        if presentation == .split {
             toolbarItems = selectingConversations
                 ? [.flexibleSpace(), trashItem]
                 : [item.searchBarPlacementBarButtonItem]
@@ -483,17 +480,17 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     ) { [weak self] collectionView, indexPath, id in
         guard let self else { return nil }
         let cell = collectionView.dequeueConfiguredReusableCell(using: cellRegistration, for: indexPath, item: id)
-        if searchAtTop { cell.setFullWidthMargins(trailingInset: fullWidthTrailingInset) }
+        if presentation == .compact { cell.setFullWidthMargins(trailingInset: fullWidthTrailingInset) }
         cell.setSeparatorExtendsToTrailingEdge(separatorsExtendToTrailingEdge)
         updateSelection(of: cell, at: indexPath)
         return cell
     }
 
-    private let searchAtTop: Bool
+    private let presentation: ChatPresentation
     private var fullWidthTrailingInset: CGFloat = 20
 
-    init(searchAtTop: Bool = false, messageSession: ChatMessageSession = ChatMessageSession()) {
-        self.searchAtTop = searchAtTop
+    init(presentation: ChatPresentation, messageSession: ChatMessageSession) {
+        self.presentation = presentation
         self.messageSession = messageSession
         let configuration = UICollectionLayoutListConfiguration(appearance: .plain)
         super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: configuration))
@@ -526,7 +523,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
             if indexPath.item == 0 {
                 separator.topSeparatorVisibility = .hidden
             }
-            if let self, searchAtTop {
+            if let self, presentation == .compact {
                 let trailing = fullWidthTrailingInset
                 separator.topSeparatorInsets.trailing = trailing
                 separator.bottomSeparatorInsets.trailing = trailing
@@ -569,7 +566,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard searchAtTop, !hasCollapsedSearch else { return }
+        guard presentation == .compact, !hasCollapsedSearch else { return }
         hasCollapsedSearch = true
         // UIKit leaves the bar open over a list that manages its own top inset.
         let top = -collectionView.contentInset.top
@@ -597,7 +594,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         collectionView.reserveBottomSpace()
-        if searchAtTop {
+        if presentation == .compact {
             // The collection already sits inside the pane's safe area. Avoid
             // adding the standard trailing margin a second time beside its bar.
             let trailing = max(0, 20 - (navigationController?.view.safeAreaInsets.right ?? 0))
@@ -680,7 +677,7 @@ final class ChatListViewController: UICollectionViewController, UISearchBarDeleg
 }
 
 #Preview("Conversations") {
-    let list = ChatListViewController(searchAtTop: true)
+    let list = ChatListViewController(presentation: .compact, messageSession: ChatMessageSession())
     let pane = ChatInputPane(content: list)
     pane.title = "Conversations"
     return UINavigationController(rootViewController: pane)

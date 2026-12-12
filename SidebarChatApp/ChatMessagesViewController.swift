@@ -20,7 +20,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// on the way to the new width, and each pass can move the row being read.
     private var resizingScrollPosition: ScrollPosition?
     private(set) var conversationID: Conversation.ID?
-    private let keepsComposerInOffscreenPane: Bool
+    private let presentation: ChatPresentation
+    private let messageSession: ChatMessageSession
     private var messages: [ChatMessage] = []
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
     private var maximumBubbleWidth: CGFloat = 0
@@ -40,7 +41,6 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private var timestampReveal: CGFloat = 0
     private var timestampRevealAtDragStart: CGFloat = 0
     private var timestampReturn: UIViewPropertyAnimator?
-    var sizesBubblesToView = false
     var onOpenMeetingPlace: (() -> Void)?
     var onScroll: (() -> Void)?
 
@@ -105,13 +105,12 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         setTimestampReveal(0)
     }
 
-    var messageSession = ChatMessageSession()
     private(set) lazy var composer: ChatComposerView = {
         let composer = ChatComposerView()
         composer.onTextChanged = { [weak self] in self?.updateDraft() }
         composer.onLayout = { [weak self, weak composer] in
             guard let self, isViewLoaded else { return }
-            if keepsComposerInOffscreenPane, conversationID == nil, let composer {
+            if presentation == .split, conversationID == nil, let composer {
                 updateComposerVisibility(composer)
             }
             updateMessageInsets()
@@ -195,8 +194,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         cell.setTrailingBubbleInset(trailingBubbleInset)
     }
 
-    init(keepsComposerInOffscreenPane: Bool = false) {
-        self.keepsComposerInOffscreenPane = keepsComposerInOffscreenPane
+    init(presentation: ChatPresentation, messageSession: ChatMessageSession) {
+        self.presentation = presentation
+        self.messageSession = messageSession
         let layout = ChatMessageLayout()
         layout.minimumLineSpacing = 8
         layout.sectionInset = .init(top: 16, left: Self.horizontalInset, bottom: 16, right: 0)
@@ -440,7 +440,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateMessageInsets()
-        if sizesBubblesToView {
+        if presentation == .compact {
             updatePaneWidth(view.safeAreaLayoutGuide.layoutFrame.width)
         }
         if let pendingScrollPosition {
@@ -519,7 +519,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     private func updateComposerVisibility(_ composer: ChatComposerView) {
         let hasConversation = conversationID != nil
-        if keepsComposerInOffscreenPane {
+        if presentation == .split {
             // Lay out the glass below the window until a conversation is selected.
             // Translating the live view preserves the effect's rendering and avoids
             // UIKit's synchronous visibility update on the selection path.
@@ -731,10 +731,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 }
 
 #Preview("Message") {
-    let messages = ChatMessagesViewController()
-    let conversation = messages.messageSession.conversations[0]
-    messages.sizesBubblesToView = true
-    messages.messageSession.drafts[conversation.id] = "Message draft"
+    let session = ChatMessageSession()
+    let messages = ChatMessagesViewController(presentation: .compact, messageSession: session)
+    let conversation = session.conversations[0]
+    session.drafts[conversation.id] = "Message draft"
     messages.showConversation(conversation.id)
     let pane = ChatInputPane(content: messages, inputBar: messages.composer)
     pane.title = conversation.title
