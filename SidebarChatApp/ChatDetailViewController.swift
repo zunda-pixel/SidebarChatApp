@@ -16,8 +16,8 @@ final class ChatDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.configureConversationTitleAppearance()
-        // Construct the native glass control while setting up the offscreen pane.
-        _ = titleButton
+        titleButton.isHidden = true
+        navigationItem.titleView = titleButton
     }
 
     override func updateProperties() {
@@ -25,17 +25,10 @@ final class ChatDetailViewController: UIViewController {
         if navigationItem.title != conversationTitle {
             navigationItem.title = conversationTitle
         }
-        guard let conversationTitle else {
-            if navigationItem.titleView != nil { navigationItem.titleView = nil }
-            return
-        }
-        if titleButton.name != conversationTitle {
-            titleButton.name = conversationTitle
-            titleButton.sizeToFit()
-        }
-        if navigationItem.titleView !== titleButton {
-            navigationItem.titleView = titleButton
-        }
+        titleButton.isHidden = conversationTitle == nil
+        guard let conversationTitle, titleButton.name != conversationTitle else { return }
+        titleButton.name = conversationTitle
+        titleButton.sizeToFit()
     }
 
     override func contentScrollView(for edge: NSDirectionalRectEdge) -> UIScrollView? {

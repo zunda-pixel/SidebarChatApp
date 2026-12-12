@@ -3,10 +3,17 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from measurement import callback_suite, validate_pair, merge_results, combine_report
+from measurement import callback_suite, validate_pair, merge_results, combine_report, selection_latency_ms
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_selection_latency_excludes_previous_frame_and_markers(self):
+        trace = dict(events=[dict(name='scenario.step', time=.4)],
+                     frames=[dict(time=.38), dict(time=.41, label='marker'), dict(time=.48)])
+        self.assertAlmostEqual(selection_latency_ms(trace), 80)
+        trace['frames'].pop()
+        self.assertIsNone(selection_latency_ms(trace))
+
     def fixture(self):
         geometry = dict(runKind='functional', scenario=dict(id='open', steps=[dict(action='select')],
                         parameters=dict(measurementMode='geometry', defect='none', timeScale='1.0')),

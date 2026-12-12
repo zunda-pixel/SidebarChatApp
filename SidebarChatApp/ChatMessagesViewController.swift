@@ -591,7 +591,10 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             font: .preferredFont(forTextStyle: .body, compatibleWith: traitCollection),
             scale: traitCollection.displayScale, layoutDirection: traitCollection.layoutDirection
         )
-        let measurement = measurer.size(for: input, traitCollection: traitCollection) { configure($0, for: item) }
+        let measurement = measurer.size(
+            for: input, text: item.text, hasAction: item.opensMeetingPlace && onOpenMeetingPlace != nil,
+            traitCollection: traitCollection
+        )
         if indexPath.item == 0, let layout = layout as? ChatMessageLayout, layout.sendSourceFrame != nil {
             layout.sendBubbleFrame = measurer.bubbleFrame(inRowOf: measurement, traitCollection: traitCollection) {
                 configure($0, for: item)

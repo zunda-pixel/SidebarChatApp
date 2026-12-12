@@ -14,6 +14,8 @@ from pathlib import Path
 import statistics
 import sys
 
+from measurement import selection_latency_ms
+
 
 def interval(events, name):
     begin = next((e["time"] for e in events if e["name"] == name and e["kind"] == "begin"), None)
@@ -73,6 +75,8 @@ for directory in sys.argv[1:]:
     for path in sorted(Path(directory).glob("run-*/trace.json")):
         result = metrics(json.loads(path.read_text()))
         if result:
+            cadence = path.parent / "cadence" / "trace.json"
+            result["selectionToCallbackMs"] = selection_latency_ms(json.loads(cadence.read_text())) if cadence.exists() else None
             rows.append(result)
     print(f"{directory}: {len(rows)} traces")
     for key in rows[0] if rows else []:

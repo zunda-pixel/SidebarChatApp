@@ -59,6 +59,12 @@ python3 tests/animation/run.py --device "$SIM_USE_DEVICE" --scenario open-conver
 python3 tests/animation/metrics.py /tmp/animation/open
 ```
 
+For first-open latency, compare `selectionToCallbackMs` across repeated launches of each
+build on the same simulator, alternating builds to limit drift. This measures from the
+selection step to the next display-link callback in the separate cadence trace. It
+excludes the preceding frame and does not measure pixel presentation. A missing cadence
+trace yields no latency sample. Check the sample count alongside the original pass criteria.
+
 Use the inner display in landscape, as in the verification skill. The app hides the sidebar
 itself before a scenario, because choosing Chat leaves it open. Each run
 leaves `trace.json`, `suite.json`, `report.json`, `report.txt` and, with `--record`,

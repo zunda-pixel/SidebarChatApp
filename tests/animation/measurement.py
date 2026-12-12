@@ -3,6 +3,15 @@ import copy
 import json
 
 
+def selection_latency_ms(cadence):
+    """Elapsed time to the next display callback, using only the cadence trace clock."""
+    step = next((e['time'] for e in cadence['events'] if e['name'] == 'scenario.step'), None)
+    if step is None:
+        return None
+    return next(((f['time'] - step) * 1000 for f in cadence['frames']
+                 if f.get('label') is None and f['time'] > step), None)
+
+
 def callback_suite(suite):
     return dict(id=suite['id'], checks=copy.deepcopy([c for c in suite['checks'] if c['type'] == 'callbackGaps']))
 

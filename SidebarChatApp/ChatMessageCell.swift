@@ -2,7 +2,9 @@ import AnimationTesting
 import UIKit
 
 final class ChatMessageCell: UICollectionViewCell {
-    private static let textInset: CGFloat = 14
+    static let textInset: CGFloat = 14
+    static let verticalInset: CGFloat = 9
+    static let minimumActionHeight: CGFloat = 44
     private let bubble = UIView()
     /// A zero-width view on the bubble's fixed side: leading for incoming, trailing for outgoing.
     /// It holds the background, so a width set while the cell is resizing grows from that side
@@ -10,7 +12,7 @@ final class ChatMessageCell: UICollectionViewCell {
     private let bubbleEdge = UIView()
     private let bubbleBackground = UIView()
     private let messageLabel = UILabel()
-    private let actionButton = UIButton(type: .custom)
+    private var actionButton: UIButton?
     private var timestamp: Date?
     private lazy var timestampViewport: UIView = {
         let viewport = UIView()
@@ -22,8 +24,7 @@ final class ChatMessageCell: UICollectionViewCell {
     private var timestampLabel: UILabel?
     private var timestampReveal: CGFloat = 0
     private var timestampTravel: CGFloat = 0
-    private var action: (() -> Void)?
-    private lazy var actionHeight = bubble.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+    private lazy var actionHeight = bubble.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.minimumActionHeight)
     private lazy var animatedLabel: UILabel = {
         let label = UILabel()
         label.numberOfLines = 0
@@ -86,18 +87,8 @@ final class ChatMessageCell: UICollectionViewCell {
             bubble.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             messageLabel.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: Self.textInset),
             messageLabel.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -Self.textInset),
-            messageLabel.topAnchor.constraint(equalTo: bubble.topAnchor, constant: 9),
-            messageLabel.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -9)
-        ])
-
-        actionButton.translatesAutoresizingMaskIntoConstraints = false
-        actionButton.addAction(UIAction { [weak self] _ in self?.action?() }, for: .primaryActionTriggered)
-        bubble.addSubview(actionButton)
-        NSLayoutConstraint.activate([
-            actionButton.leadingAnchor.constraint(equalTo: bubble.leadingAnchor),
-            actionButton.trailingAnchor.constraint(equalTo: bubble.trailingAnchor),
-            actionButton.topAnchor.constraint(equalTo: bubble.topAnchor),
-            actionButton.bottomAnchor.constraint(equalTo: bubble.bottomAnchor)
+            messageLabel.topAnchor.constraint(equalTo: bubble.topAnchor, constant: Self.verticalInset),
+            messageLabel.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -Self.verticalInset)
         ])
     }
 
@@ -334,9 +325,16 @@ final class ChatMessageCell: UICollectionViewCell {
             (isOutgoing ? backgroundTrailing : backgroundLeading).isActive = true
         }
         updateBubbleColor()
-        self.action = action
-        actionButton.isHidden = action == nil
-        actionButton.accessibilityLabel = action == nil ? nil : text
+        actionButton?.removeFromSuperview()
+        actionButton = nil
+        if let action {
+            let button = UIButton(type: .custom, primaryAction: UIAction { _ in action() })
+            button.frame = bubble.bounds
+            button.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            button.accessibilityLabel = text
+            bubble.addSubview(button)
+            actionButton = button
+        }
         actionHeight.isActive = action != nil
         messageLabel.text = text
         messageLabel.textColor = isOutgoing ? .white : (action == nil ? .label : .link)
