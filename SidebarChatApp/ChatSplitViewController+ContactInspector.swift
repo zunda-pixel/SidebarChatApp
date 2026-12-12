@@ -170,7 +170,7 @@ extension ChatSplitViewController {
             view.layoutIfNeeded()
             messages.animateTrailingEdge(from: previousTrailingEdge)
         }
-        if selection.isSelected, detailNavigation.topViewController === detail {
+        if isConversationOnTop {
             showDetailSizeControl()
         }
     }
