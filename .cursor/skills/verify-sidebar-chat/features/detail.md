@@ -523,6 +523,33 @@ Slow Animations, relaunch, reopen Avery Brooks and capture a screenshot. The gri
 within 1 pt of the recorded final width. Drag from there to the original width and confirm the
 divider follows immediately.
 
+### Repeated divider drags
+
+On an unfolded, landscape-left Duo in dark appearance at default text size, open Jamie Chen.
+Note the original width and drag the grip to the maximum (475.5 pt). The last drag below
+starts 20 pt inside the detail so it uses the extended hit area rather than the native grip.
+
+```sh
+delay=0.72
+sim-use record-video --fps 60 --output /tmp/repeated.mp4 & recorder=$!
+sleep 1
+sim-use ios batch \
+  --step 'swipe 475,335 845,335 --duration 0.8 --delta 5 --post-delay 0' --step "sleep $delay" \
+  --step 'swipe 475,335 90,335 --duration 0.68 --delta 5 --post-delay 0' --step "sleep $delay" \
+  --step 'swipe 280,335 25,335 --duration 0.68 --delta 5 --post-delay 0' --step "sleep $delay" \
+  --step 'swipe 300,335 915,335 --duration 1.1 --delta 5 --post-delay 0' --step "sleep $delay"
+sleep 0.5
+kill -INT "$recorder"; wait "$recorder"
+python3 tests/verify_divider_drag_video.py /tmp/repeated.mp4 --repeat
+```
+
+Repeat with Slow Animations, `delay=3.1`, a separate recording and `--slow` on the video check.
+Keep both videos and review the releases: the list must neither cover the conversation nor
+disappear. The title must stay beside the divider and the latest outgoing bubble must not dim.
+Turn off Slow Animations, relaunch and reopen Jamie Chen. Save a screenshot and `sim-use ui`
+outline with the list still at half width and the title and composer to its right. Restore
+the original width.
+
 ### Divider grip
 
 On the unfolded Duo in landscape-left at default text size, with Home and the tiled sidebar

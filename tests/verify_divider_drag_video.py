@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Measure the two outward drags and releases on the unfolded, landscape Duo."""
+"""Measure outward drags and releases on the unfolded, landscape Duo."""
 import argparse
+from statistics import median
 
 from verify import require
-from verify_selection_video import HEIGHT, WIDTH, frames
+from verify_selection_video import CONTENT_RIGHT, HEIGHT, WIDTH, frames
 
 FPS = 60
 
@@ -16,17 +17,39 @@ def divider_width(frame):
         index = center + column * 3
         if abs(frame[index] - frame[index - 24]) < 20 or abs(frame[index] - frame[index + 24]) < 20:
             continue
-        score = 0
+        contrasts = []
         for row in rows:
             index = (row * WIDTH + column) * 3
             left = frame[index] - frame[index - 18]
             right = frame[index] - frame[index + 18]
             if left * right > 0 and min(abs(left), abs(right)) >= 6:
-                score += 1
-        candidates.append((score, column))
-    score, column = max(candidates, default=(0, 0))
+                contrasts.append(min(abs(left), abs(right)))
+        if contrasts:
+            candidates.append((len(contrasts), median(contrasts), column))
+    score, _, column = max(candidates, default=(0, 0, 0))
     require(score >= len(rows) * 0.3, "Cannot locate the divider and grip together")
-    return (column + 0.5) * 951 / WIDTH + 0.5
+    line = [(position, contrast) for coverage, contrast, position in candidates
+            if abs(position - column) <= 1 and coverage >= len(rows) * 0.3]
+    center_column = sum(position * weight for position, weight in line) / sum(weight for _, weight in line)
+    return (center_column + 0.5) * 951 / WIDTH + 0.5
+
+
+def tiled_width(frame, index):
+    trailing = CONTENT_RIGHT - 28
+    bubble = [(row * WIDTH + trailing) * 3 for row in range(395, 475)]
+    require(any(frame[pixel] < 80 and frame[pixel + 2] >= 200 for pixel in bubble),
+            f"Detail dimmed behind the list at frame {index}")
+    width = divider_width(frame)
+    edge = round(width * WIDTH / 951)
+    avatar = 0
+    for column in range(edge, min(edge + 100, CONTENT_RIGHT)):
+        for row in range(29, 48, 3):
+            pixel = (row * WIDTH + column) * 3
+            red, green, blue = frame[pixel:pixel + 3]
+            if red < 110 and green - red > 20 and blue - red > 25 and abs(blue - green) < 45:
+                avatar += 1
+    require(avatar >= 10, f"Missing conversation title beside the list at frame {index}")
+    return width
 
 
 def check_return(widths, limit, direction, scale):
@@ -65,14 +88,21 @@ def check_regrab(widths):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video")
+    parser.add_argument("--repeat", action="store_true", help="Check Jamie Chen's split through right, left, left, right drags")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--slow", action="store_true")
     mode.add_argument("--regrab", action="store_true")
     args = parser.parse_args()
-    track = [divider_width(frame) for frame in frames(args.video, fps=FPS)]
+    if args.repeat and args.regrab:
+        parser.error("--repeat and --regrab use different recordings")
+    track = [tiled_width(frame, index) if args.repeat else divider_width(frame)
+             for index, frame in enumerate(frames(args.video, fps=FPS))]
     if args.regrab:
         check_regrab(track)
     else:
         scale = 10 if args.slow else 1
         remaining = check_return(track, 475.5, 1, scale)
-        check_return(remaining, 280, -1, scale)
+        remaining = check_return(remaining, 280, -1, scale)
+        if args.repeat:
+            remaining = check_return(remaining, 280, -1, scale)
+            check_return(remaining, 475.5, 1, scale)
