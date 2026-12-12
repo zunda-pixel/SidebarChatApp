@@ -2,7 +2,7 @@ import AnimationTesting
 import UIKit
 import UIKitCorePrivate
 
-final class ChatMessagesViewController: UICollectionViewController, UICollectionViewDelegateFlowLayout, UIGestureRecognizerDelegate,
+final class ChatMessagesViewController: UICollectionViewController, UICollectionViewDelegateFlowLayout,
     UIKitCorePrivateContextMenuInteractionDelegate
 {
     static let horizontalInset: CGFloat = 20
@@ -33,85 +33,18 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     /// The pane's width on screen when the current resize began, and the width it is moving to.
     private var resizingPaneWidths: (start: CGFloat, end: CGFloat) = (0, 0)
     private var composerTrailingConstraint: NSLayoutConstraint?
-    private lazy var timestampPan: UIPanGestureRecognizer = {
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(dragTimestamps(_:)))
-        pan.maximumNumberOfTouches = 1
-        pan.delegate = self
-        return pan
-    }()
-    private enum TimestampInteraction {
-        case idle
-        case dragging(from: CGFloat)
-        case returning(UIViewPropertyAnimator)
-    }
-
-    private var timestampInteraction = TimestampInteraction.idle
-    private var timestampReveal: CGFloat = 0 {
-        didSet {
-            for cell in visibleMessageCells { cell.revealTimestamp(timestampReveal) }
-        }
-    }
+    private lazy var timestamps = ChatMessageTimestamps(
+        canBegin: { [weak self] in
+            guard let self else { return false }
+            return !messages.isEmpty && resizingScrollPosition == nil && !menuLift.isPresenting
+        },
+        visibleCells: { [weak self] in self?.visibleMessageCells ?? [] }
+    )
     var onOpenMeetingPlace: (() -> Void)?
     var onScroll: (() -> Void)?
 
     override func scrollViewDidScroll(_ scrollView: UIScrollView) {
         onScroll?()
-    }
-
-    private var timestampDragDirection: CGFloat {
-        view.effectiveUserInterfaceLayoutDirection == .leftToRight ? -1 : 1
-    }
-
-    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === timestampPan, !messages.isEmpty,
-              resizingScrollPosition == nil, !menuLift.isPresenting else { return false }
-        let velocity = timestampPan.velocity(in: view)
-        return velocity.x * timestampDragDirection > abs(velocity.y)
-    }
-
-    @objc private func dragTimestamps(_ pan: UIPanGestureRecognizer) {
-        switch pan.state {
-        case .began:
-            let start = visibleMessageCells.first?.visibleTimestampReveal ?? timestampReveal
-            stopTimestampReturn()
-            timestampInteraction = .dragging(from: start)
-            fallthrough
-        case .changed:
-            guard case let .dragging(start) = timestampInteraction else { return }
-            let distance = pan.translation(in: view).x * timestampDragDirection
-            timestampReveal = min(1, max(0, start + distance / 60))
-        case .ended, .cancelled, .failed:
-            guard timestampReveal > 0, !UIAccessibility.isReduceMotionEnabled else {
-                timestampInteraction = .idle
-                timestampReveal = 0
-                return
-            }
-            let animator = UIViewPropertyAnimator(duration: 0.22, curve: .easeOut) { [weak self] in
-                self?.timestampReveal = 0
-            }
-            animator.addCompletion { [weak self] _ in self?.timestampInteraction = .idle }
-            timestampInteraction = .returning(animator)
-            animator.startAnimation()
-        default:
-            break
-        }
-    }
-
-    private func stopTimestampReturn() {
-        if case let .returning(animator) = timestampInteraction {
-            animator.stopAnimation(true)
-        }
-    }
-
-    private func resetTimestampReveal() {
-        if case .idle = timestampInteraction { return }
-        if case .dragging = timestampInteraction {
-            timestampPan.isEnabled = false
-            timestampPan.isEnabled = true
-        }
-        stopTimestampReturn()
-        timestampInteraction = .idle
-        timestampReveal = 0
     }
 
     private(set) lazy var composer: ChatComposerView = {
@@ -138,7 +71,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         guard let conversationID else { return }
         let text = composer.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, let message = messageSession.send(text, in: conversationID) else { return }
-        resetTimestampReveal()
+        timestamps.reset()
         AppInstrumentation.shared.event("message.send")
         collectionView.layoutIfNeeded()
         let previousOffset = collectionView.contentOffset
@@ -188,7 +121,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private lazy var messageCell = UICollectionView.CellRegistration<ChatMessageCell, ChatMessage> { [weak self] cell, _, message in
         guard let self else { return }
         configure(cell, for: message)
-        cell.setTimestamp(message.sentAt, reveal: timestampReveal)
+        cell.setTimestamp(message.sentAt, reveal: timestamps.progress)
     }
 
     private func configure(_ cell: ChatMessageCell, for message: ChatMessage) {
@@ -338,7 +271,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     /// Call before the animation that resizes the pane, so the swap to the resizing text is not animated.
     func beginBubbleResize() {
-        resetTimestampReveal()
+        timestamps.reset()
         resizingScrollPosition = scrollPosition()
         messageLayout.clearResize()
         if case .oldest? = resizingScrollPosition {
@@ -400,7 +333,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        resetTimestampReveal()
+        timestamps.reset()
         finishBubbleResize()
     }
 
@@ -421,8 +354,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         collectionView.alwaysBounceVertical = true
         collectionView.keyboardDismissMode = .interactive
         collectionView.allowsSelection = false
-        collectionView.addGestureRecognizer(timestampPan)
-        collectionView.panGestureRecognizer.require(toFail: timestampPan)
+        timestamps.install(in: collectionView, relativeTo: view)
         // The collection view's own menu offers no way to choose the menu's edge.
         collectionView.addInteraction(UIContextMenuInteraction(delegate: self))
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
@@ -485,7 +417,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     func showConversation(_ id: Conversation.ID?) {
         let conversation = id.flatMap { messageSession.conversation(withID: $0) }
         guard conversation?.id != conversationID else { return }
-        resetTimestampReveal()
+        timestamps.reset()
         conversationID = conversation?.id
         pendingScrollPosition = nil
         resizingScrollPosition = nil
