@@ -14,9 +14,10 @@ uses UIKit private API for this; the probe reads public presentation layers and 
 starts the probe, shows a magenta sync marker, performs the scenario's steps in-process, waits for
 the end condition, shows a second marker and writes `tmp/AnimationTesting/<scenario>.json` and
 `<scenario>.suite.json` in the app container. Without the variable nothing runs.
-Scenario steps live in `AnimationScenario.swift`, their check suites in
-`AnimationScenario+Checks.swift`, thresholds in `AnimationThresholds.swift` and the experimental
-defects in `ExperimentalDefects.swift`.
+Scenario steps live in `AnimationScenario.swift`, with suite dispatch and shared checks in
+`AnimationScenario+Checks.swift`. The other `AnimationScenario+*Checks.swift` files group the
+checks by interaction (opening, animator control, sidebar, expansion, history, contact and composer).
+Thresholds live in `AnimationThresholds.swift` and experimental defects in `ExperimentalDefects.swift`.
 
 The open animation is a `UIViewPropertyAnimator` started through
 `AppInstrumentation.animators`. With no scenario driver the hub starts it unchanged; the scrub and
