@@ -3,6 +3,9 @@ import UIKit
 /// Reveals timestamps during a horizontal drag and returns the bubbles on release.
 @MainActor
 final class ChatMessageTimestamps: NSObject, UIGestureRecognizerDelegate {
+    private static let revealDistance: CGFloat = 60
+    private static let returnDuration: TimeInterval = 0.22
+
     private let canBegin: () -> Bool
     private let visibleCells: () -> [ChatMessageCell]
     // Measure drags in the pane's coordinates even when the collection is flipped.
@@ -58,14 +61,17 @@ final class ChatMessageTimestamps: NSObject, UIGestureRecognizerDelegate {
         case .changed:
             guard case let .dragging(start) = interaction else { return }
             let distance = pan.translation(in: coordinateView).x * dragDirection
-            progress = min(1, max(0, start + distance / 60))
+            progress = min(1, max(0, start + distance / Self.revealDistance))
         case .ended, .cancelled, .failed:
             guard progress > 0, !UIAccessibility.isReduceMotionEnabled else {
                 interaction = .idle
                 progress = 0
                 return
             }
-            let animator = UIViewPropertyAnimator(duration: 0.22, curve: .easeOut) { [weak self] in
+            let animator = UIViewPropertyAnimator(
+                duration: Self.returnDuration,
+                curve: .easeOut
+            ) { [weak self] in
                 self?.progress = 0
             }
             animator.addCompletion { [weak self] _ in self?.interaction = .idle }

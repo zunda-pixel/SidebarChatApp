@@ -7,6 +7,7 @@ final class ChatMessagesViewController: UICollectionViewController,
     UIKitCorePrivateContextMenuInteractionDelegate
 {
     static let horizontalInset: CGFloat = 20
+    private static let sendDuration: TimeInterval = 0.5
 
     enum ScrollPosition {
         case latest
@@ -99,7 +100,7 @@ final class ChatMessagesViewController: UICollectionViewController,
                 animated: false
             )
             let animation = CASpringAnimation()
-            let response = 0.5
+            let response = Self.sendDuration
             animation.mass = 1
             animation.stiffness = pow(2 * .pi / response, 2)
             animation.damping = 4 * .pi / response
@@ -121,7 +122,7 @@ final class ChatMessagesViewController: UICollectionViewController,
         )
         messageLayout.sendSourceFrame = draftFrame
         UIView.animate(
-            withDuration: 0.5,
+            withDuration: Self.sendDuration,
             delay: 0,
             usingSpringWithDamping: 0.85,
             initialSpringVelocity: 0,

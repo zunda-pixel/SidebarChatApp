@@ -445,7 +445,8 @@ final class ChatListViewController: UICollectionViewController,
     }
 
     private let presentation: ChatPresentation
-    private var fullWidthTrailingInset: CGFloat = 20
+    private static let fullWidthMargin: CGFloat = 20
+    private var fullWidthTrailingInset = ChatListViewController.fullWidthMargin
 
     init(presentation: ChatPresentation, messageSession: ChatMessageSession) {
         self.presentation = presentation
@@ -564,7 +565,10 @@ final class ChatListViewController: UICollectionViewController,
         if presentation == .stack {
             // The collection already sits inside the pane's safe area. Avoid
             // adding the standard trailing margin a second time beside its bar.
-            let trailing = max(0, 20 - (navigationController?.view.safeAreaInsets.right ?? 0))
+            let trailing = max(
+                0,
+                Self.fullWidthMargin - (navigationController?.view.safeAreaInsets.right ?? 0)
+            )
             if trailing != fullWidthTrailingInset {
                 fullWidthTrailingInset = trailing
                 for case let cell as ConversationTitleCell in collectionView.visibleCells {

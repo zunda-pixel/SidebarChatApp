@@ -16,7 +16,7 @@ func installChatInputBar(
     NSLayoutConstraint.activate([
         bar.leadingAnchor.constraint(equalTo: guide.leadingAnchor, constant: inset),
         trailing,
-        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        bar.heightAnchor.constraint(greaterThanOrEqualToConstant: ChatComposerView.minimumHeight)
     ])
 
     // Leave space for the most recent message as the composer grows.
@@ -24,8 +24,8 @@ func installChatInputBar(
     topLimit.priority = UILayoutPriority(999)
     topLimit.isActive = true
 
-    // The glass ends 1.5 pt inside the composer, so its visible gap is 28 pt.
-    let bottomInset: CGFloat = 26.5
+    let visibleBottomGap: CGFloat = 28
+    let bottomInset = visibleBottomGap - ChatComposerView.glassInset
     let keyboard = host.keyboardLayoutGuide
     keyboard.usesBottomSafeArea = false
     let restingPosition = bar.bottomAnchor.constraint(

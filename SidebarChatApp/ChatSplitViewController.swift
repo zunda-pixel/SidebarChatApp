@@ -62,6 +62,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         equalTo: listColumn.view.trailingAnchor
     )
     private var selectTrailing: NSLayoutConstraint?
+    private static let paneTransitionDuration: TimeInterval = 0.3
     private let selectTrailingMargin: CGFloat = 20
     /// UIKit moves the tiled sidebar with a critically damped spring of stiffness 341,
     /// which is a 0.34 s perceptual duration.
@@ -134,7 +135,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         split.presentsWithGesture = false
         split.preferredPrimaryColumnWidthFraction = 1
         // UIKit's automatic minimum can leave only 280 pt for contact content.
-        split.minimumInspectorColumnWidth = 320
+        split.minimumInspectorColumnWidth = ChatColumnLayout.minimumInspectorWidth
         split.minimumSecondaryColumnWidth = 0
         split.minimumPrimaryColumnWidth = 0
         split.maximumPrimaryColumnWidth = .greatestFiniteMagnitude
@@ -542,7 +543,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         ExperimentalDefects.didBeginOpening(messages: messages)
         #endif
         let animator = UIViewPropertyAnimator.runningPropertyAnimator(
-            withDuration: 0.3,
+            withDuration: Self.paneTransitionDuration,
             delay: 0,
             options: [.curveEaseInOut, .allowUserInteraction]
         ) {
@@ -682,7 +683,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             return
         }
         UIView.animate(
-            withDuration: 0.3,
+            withDuration: Self.paneTransitionDuration,
             delay: 0,
             options: options.union(.curveEaseInOut),
             animations: animations,

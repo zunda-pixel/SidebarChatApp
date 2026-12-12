@@ -1,10 +1,15 @@
 import UIKit
 
 final class ChatComposerView: UIView, UITextViewDelegate {
+    static let minimumHeight: CGFloat = 44
+    static let glassInset: CGFloat = 1.5
+
     private let editor = UITextView()
     private let placeholder = UILabel()
     private let background = UIVisualEffectView()
-    private lazy var preferredHeight = heightAnchor.constraint(equalToConstant: 44)
+    private lazy var preferredHeight = heightAnchor.constraint(
+        equalToConstant: Self.minimumHeight
+    )
     private let sendButton = UIButton(type: .system)
 
     var onTextChanged: (() -> Void)?
@@ -64,11 +69,11 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         sendButton.configuration = sendStyle
         sendButton.accessibilityLabel = "Send"
         sendButton.isHidden = true
-        let sendWidth = sendButton.widthAnchor.constraint(equalToConstant: 44)
+        let sendWidth = sendButton.widthAnchor.constraint(equalToConstant: Self.minimumHeight)
         sendWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
             sendWidth,
-            sendButton.heightAnchor.constraint(equalToConstant: 44)
+            sendButton.heightAnchor.constraint(equalToConstant: Self.minimumHeight)
         ])
         sendButton.addAction(
             UIAction { [weak self] _ in self?.onSend?() },
@@ -84,12 +89,11 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         background.translatesAutoresizingMaskIntoConstraints = false
         insertSubview(background, at: 0)
         // Keep the 44 pt controls tappable around the 41 pt glass capsule.
-        let glassInset: CGFloat = 1.5
         NSLayoutConstraint.activate([
             background.leadingAnchor.constraint(equalTo: leadingAnchor),
             background.trailingAnchor.constraint(equalTo: trailingAnchor),
-            background.topAnchor.constraint(equalTo: topAnchor, constant: glassInset),
-            background.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -glassInset)
+            background.topAnchor.constraint(equalTo: topAnchor, constant: Self.glassInset),
+            background.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.glassInset)
         ])
         let content = UIStackView(arrangedSubviews: [editor, sendButton])
         content.alignment = .bottom
@@ -120,7 +124,7 @@ final class ChatComposerView: UIView, UITextViewDelegate {
         let fittingHeight = ceil(editor.sizeThatFits(
             CGSize(width: editor.bounds.width, height: .greatestFiniteMagnitude)
         ).height)
-        preferredHeight.constant = max(44, fittingHeight)
+        preferredHeight.constant = max(Self.minimumHeight, fittingHeight)
         onLayout?()
     }
 

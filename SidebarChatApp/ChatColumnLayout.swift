@@ -58,6 +58,11 @@ struct ChatColumnLayout {
     static let defaultListFraction: CGFloat = 0.42
     /// The native sidebar's width, which is also the narrowest list beside a conversation.
     static let minimumListWidth: CGFloat = 280
+    static let minimumInspectorWidth: CGFloat = 320
+
+    // Initial drag response and asymptotic travel beyond either divider limit.
+    private static let overscrollResponse: CGFloat = 0.55
+    private static let overscrollLimit: CGFloat = 320
 
     /// The widest list beside a conversation: half the window, leaving the other half to the detail
     /// and the vertical toolbar.
@@ -71,8 +76,8 @@ struct ChatColumnLayout {
         let lower = min(start, Self.minimumListWidth)
         let upper = max(start, maximumListWidth)
         let anchor = min(max(width, lower), upper)
-        let distance = (width - anchor) * 0.55
-        return anchor + distance / (1 + abs(distance) / 320)
+        let distance = (width - anchor) * Self.overscrollResponse
+        return anchor + distance / (1 + abs(distance) / Self.overscrollLimit)
     }
 
     /// The list column's width beside a conversation. On the folded Duo, the list ends at the hinge.

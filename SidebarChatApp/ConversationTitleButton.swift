@@ -4,6 +4,12 @@ import UIKit
 /// contact's picture, name and a disclosure chevron that opens the contact details.
 final class ConversationTitleButton: UIButton {
     static let avatarDiameter: CGFloat = 36
+    private static let padding = NSDirectionalEdgeInsets(
+        top: 6,
+        leading: 6,
+        bottom: 6,
+        trailing: 14
+    )
     private let avatar = ConversationAvatarView(diameter: ConversationTitleButton.avatarDiameter)
     private let nameLabel = UILabel()
     private let chevron = UIImageView()
@@ -53,10 +59,22 @@ final class ConversationTitleButton: UIButton {
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            content.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
+            content.leadingAnchor.constraint(
+                equalTo: leadingAnchor,
+                constant: Self.padding.leading
+            ),
+            content.trailingAnchor.constraint(
+                equalTo: trailingAnchor,
+                constant: -Self.padding.trailing
+            ),
+            content.topAnchor.constraint(
+                equalTo: topAnchor,
+                constant: Self.padding.top
+            ),
+            content.bottomAnchor.constraint(
+                equalTo: bottomAnchor,
+                constant: -Self.padding.bottom
+            )
         ])
         isAccessibilityElement = true
         accessibilityTraits = [.button, .header]
@@ -81,7 +99,10 @@ final class ConversationTitleButton: UIButton {
 
     override var intrinsicContentSize: CGSize {
         let size = content.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-        return CGSize(width: size.width + 20, height: size.height + 12)
+        return CGSize(
+            width: size.width + Self.padding.leading + Self.padding.trailing,
+            height: size.height + Self.padding.top + Self.padding.bottom
+        )
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize {
