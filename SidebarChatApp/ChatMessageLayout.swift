@@ -6,7 +6,26 @@ final class ChatMessageLayout: UICollectionViewFlowLayout {
     enum PinnedEdge { case latest, oldest }
 
     var pinnedEdge: PinnedEdge?
-    var resizeStartAttributes: [IndexPath: UICollectionViewLayoutAttributes] = [:]
+    private var resizeStartAttributes: [IndexPath: UICollectionViewLayoutAttributes] = [:]
+
+    func clearResize() {
+        pinnedEdge = nil
+        resizeStartAttributes.removeAll()
+    }
+
+    /// Newly visible rows also need their starting frames. For a reversal use
+    /// the position currently on screen wherever a live cell exists.
+    func pinOldestMessage(rowCount: Int) {
+        pinnedEdge = .oldest
+        resizeStartAttributes = Dictionary(uniqueKeysWithValues: (0..<rowCount).compactMap { item in
+            let row = IndexPath(item: item, section: 0)
+            guard let attributes = layoutAttributesForItem(at: row)?.copy() as? UICollectionViewLayoutAttributes else { return nil }
+            if let frame = collectionView?.cellForItem(at: row)?.layer.presentation()?.frame {
+                attributes.frame = frame
+            }
+            return (row, attributes)
+        })
+    }
 
     override func targetContentOffset(forProposedContentOffset proposedContentOffset: CGPoint) -> CGPoint {
         guard let pinnedEdge, let collectionView else {

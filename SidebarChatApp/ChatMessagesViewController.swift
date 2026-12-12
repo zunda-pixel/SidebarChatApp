@@ -26,6 +26,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     private static let verticalFlip = CGAffineTransform(scaleX: 1, y: -1)
     private var maximumBubbleWidth: CGFloat = 0
     private var trailingBubbleInset = ChatMessagesViewController.horizontalInset
+    private let messageLayout = ChatMessageLayout()
     private let measurer = ChatMessageMeasurer()
     private let menuLift = ChatMessageMenuLift()
     private var bubbleDisplayLink: CADisplayLink?
@@ -38,9 +39,18 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         pan.delegate = self
         return pan
     }()
-    private var timestampReveal: CGFloat = 0
-    private var timestampRevealAtDragStart: CGFloat = 0
-    private var timestampReturn: UIViewPropertyAnimator?
+    private enum TimestampInteraction {
+        case idle
+        case dragging(from: CGFloat)
+        case returning(UIViewPropertyAnimator)
+    }
+
+    private var timestampInteraction = TimestampInteraction.idle
+    private var timestampReveal: CGFloat = 0 {
+        didSet {
+            for cell in visibleMessageCells { cell.revealTimestamp(timestampReveal) }
+        }
+    }
     var onOpenMeetingPlace: (() -> Void)?
     var onScroll: (() -> Void)?
 
@@ -62,47 +72,46 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     @objc private func dragTimestamps(_ pan: UIPanGestureRecognizer) {
         switch pan.state {
         case .began:
-            timestampRevealAtDragStart = visibleMessageCells.first?.visibleTimestampReveal ?? timestampReveal
-            timestampReturn?.stopAnimation(true)
-            timestampReturn = nil
+            let start = visibleMessageCells.first?.visibleTimestampReveal ?? timestampReveal
+            stopTimestampReturn()
+            timestampInteraction = .dragging(from: start)
             fallthrough
         case .changed:
+            guard case let .dragging(start) = timestampInteraction else { return }
             let distance = pan.translation(in: view).x * timestampDragDirection
-            setTimestampReveal(min(1, max(0, timestampRevealAtDragStart + distance / 60)))
+            timestampReveal = min(1, max(0, start + distance / 60))
         case .ended, .cancelled, .failed:
             guard timestampReveal > 0, !UIAccessibility.isReduceMotionEnabled else {
-                setTimestampReveal(0)
+                timestampInteraction = .idle
+                timestampReveal = 0
                 return
             }
             let animator = UIViewPropertyAnimator(duration: 0.22, curve: .easeOut) { [weak self] in
-                self?.setTimestampReveal(0)
+                self?.timestampReveal = 0
             }
-            animator.addCompletion { [weak self] _ in self?.timestampReturn = nil }
-            timestampReturn = animator
+            animator.addCompletion { [weak self] _ in self?.timestampInteraction = .idle }
+            timestampInteraction = .returning(animator)
             animator.startAnimation()
         default:
             break
         }
     }
 
-    private func setTimestampReveal(_ progress: CGFloat) {
-        timestampReveal = progress
-        for cell in visibleMessageCells {
-            cell.revealTimestamp(progress)
+    private func stopTimestampReturn() {
+        if case let .returning(animator) = timestampInteraction {
+            animator.stopAnimation(true)
         }
     }
 
     private func resetTimestampReveal() {
-        guard isViewLoaded else { return }
-        let isDragging = timestampPan.state == .began || timestampPan.state == .changed
-        guard isDragging || timestampReveal > 0 || timestampReturn != nil else { return }
-        if isDragging {
+        if case .idle = timestampInteraction { return }
+        if case .dragging = timestampInteraction {
             timestampPan.isEnabled = false
             timestampPan.isEnabled = true
         }
-        timestampReturn?.stopAnimation(true)
-        timestampReturn = nil
-        setTimestampReveal(0)
+        stopTimestampReturn()
+        timestampInteraction = .idle
+        timestampReveal = 0
     }
 
     private(set) lazy var composer: ChatComposerView = {
@@ -165,8 +174,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         collectionView.setContentOffset(
             CGPoint(x: previousOffset.x, y: -collectionView.adjustedContentInset.top), animated: false
         )
-        let layout = collectionView.collectionViewLayout as! ChatMessageLayout
-        layout.sendSourceFrame = draftFrame
+        messageLayout.sendSourceFrame = draftFrame
         UIView.animate(withDuration: 0.5, delay: 0, usingSpringWithDamping: 0.85, initialSpringVelocity: 0,
                        options: [.beginFromCurrentState, .allowUserInteraction]) {
             self.collectionView.performBatchUpdates {
@@ -197,10 +205,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     init(presentation: ChatPresentation, messageSession: ChatMessageSession) {
         self.presentation = presentation
         self.messageSession = messageSession
-        let layout = ChatMessageLayout()
-        layout.minimumLineSpacing = 8
-        layout.sectionInset = .init(top: 16, left: Self.horizontalInset, bottom: 16, right: 0)
-        super.init(collectionViewLayout: layout)
+        messageLayout.minimumLineSpacing = 8
+        messageLayout.sectionInset = .init(top: 16, left: Self.horizontalInset, bottom: 16, right: 0)
+        super.init(collectionViewLayout: messageLayout)
     }
 
     func alignComposerTrailing(_ constraint: NSLayoutConstraint) {
@@ -217,7 +224,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         for cell in visibleMessageCells {
             cell.setTrailingBubbleInset(inset)
         }
-        collectionView.collectionViewLayout.invalidateLayout()
+        messageLayout.invalidateLayout()
     }
 
     var trailingEdge: CGFloat { collectionView.bounds.width - trailingBubbleInset }
@@ -250,7 +257,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         } else {
             collectionView.reloadData()
         }
-        collectionView.collectionViewLayout.invalidateLayout()
+        messageLayout.invalidateLayout()
         applyScrollPosition(position)
     }
 
@@ -280,10 +287,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         let position = scrollPosition()
         // UIKit chooses a visible row as its scroll target when the text wraps.
         // Pin the flipped list before it creates the inspector's offset animation.
-        let layout = collectionView.collectionViewLayout as! ChatMessageLayout
-        let previousPin = layout.pinnedEdge
-        if case .latest? = position { layout.pinnedEdge = .latest }
-        defer { layout.pinnedEdge = previousPin }
+        let previousPin = messageLayout.pinnedEdge
+        if case .latest? = position { messageLayout.pinnedEdge = .latest }
+        defer { messageLayout.pinnedEdge = previousPin }
 
         resize()
         restoreScrollPosition(position)
@@ -334,20 +340,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
     func beginBubbleResize() {
         resetTimestampReveal()
         resizingScrollPosition = scrollPosition()
-        let layout = collectionView.collectionViewLayout as! ChatMessageLayout
-        layout.resizeStartAttributes.removeAll()
+        messageLayout.clearResize()
         if case .oldest? = resizingScrollPosition {
-            layout.pinnedEdge = .oldest
-            layout.resizeStartAttributes = Dictionary(uniqueKeysWithValues: (0..<messages.count).compactMap { item in
-                let row = IndexPath(item: item, section: 0)
-                guard let attributes = layout.layoutAttributesForItem(at: row)?.copy() as? UICollectionViewLayoutAttributes else { return nil }
-                if let cell = collectionView.cellForItem(at: row), let frame = cell.layer.presentation()?.frame {
-                    attributes.frame = frame
-                }
-                return (row, attributes)
-            })
-        } else {
-            layout.pinnedEdge = nil
+            messageLayout.pinOldestMessage(rowCount: messages.count)
         }
         resizingPaneWidths = (visiblePaneWidth, visiblePaneWidth)
         for cell in visibleMessageCells {
@@ -373,7 +368,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         for cell in visibleMessageCells {
             cell.resizeBubble(toMaximumWidth: limit)
         }
-        collectionView.collectionViewLayout.invalidateLayout()
+        messageLayout.invalidateLayout()
     }
 
     @objc private func updateAnimatedBubbleText() {
@@ -393,8 +388,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         bubbleDisplayLink?.invalidate()
         bubbleDisplayLink = nil
         guard isViewLoaded else { return }
-        (collectionView.collectionViewLayout as? ChatMessageLayout)?.pinnedEdge = nil
-        (collectionView.collectionViewLayout as? ChatMessageLayout)?.resizeStartAttributes.removeAll()
+        messageLayout.clearResize()
         if let position = resizingScrollPosition {
             resizingScrollPosition = nil
             applyScrollPosition(position)
@@ -432,7 +426,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         // The collection view's own menu offers no way to choose the menu's edge.
         collectionView.addInteraction(UIContextMenuInteraction(delegate: self))
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
-            self.collectionView.collectionViewLayout.invalidateLayout()
+            self.messageLayout.invalidateLayout()
         }
         _ = messageCell
     }
@@ -443,12 +437,9 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         if presentation == .compact {
             updatePaneWidth(view.safeAreaLayoutGuide.layoutFrame.width)
         }
-        if let pendingScrollPosition {
-            self.pendingScrollPosition = nil
-            applyScrollPosition(pendingScrollPosition)
-        } else if let resizingScrollPosition {
-            applyScrollPosition(resizingScrollPosition)
-        }
+        let position = pendingScrollPosition ?? resizingScrollPosition
+        pendingScrollPosition = nil
+        applyScrollPosition(position)
     }
 
     private func updateMessageInsets() {
@@ -498,10 +489,7 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
         conversationID = conversation?.id
         pendingScrollPosition = nil
         resizingScrollPosition = nil
-        if isViewLoaded, let layout = collectionView.collectionViewLayout as? ChatMessageLayout {
-            layout.pinnedEdge = nil
-            layout.resizeStartAttributes.removeAll()
-        }
+        messageLayout.clearResize()
         updateComposerVisibility(composer)
         if conversation == nil { composer.endEditing(false) }
         composer.text = conversation.flatMap { messageSession.drafts[$0.id] } ?? ""
@@ -621,8 +609,8 @@ final class ChatMessagesViewController: UICollectionViewController, UICollection
             for: input, text: item.text, hasAction: item.opensMeetingPlace && onOpenMeetingPlace != nil,
             traitCollection: traitCollection
         )
-        if indexPath.item == 0, let layout = layout as? ChatMessageLayout, layout.sendSourceFrame != nil {
-            layout.sendBubbleFrame = measurer.bubbleFrame(inRowOf: measurement, traitCollection: traitCollection) {
+        if indexPath.item == 0, messageLayout.sendSourceFrame != nil {
+            messageLayout.sendBubbleFrame = measurer.bubbleFrame(inRowOf: measurement, traitCollection: traitCollection) {
                 configure($0, for: item)
             }
         }
