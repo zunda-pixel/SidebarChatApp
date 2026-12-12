@@ -3,13 +3,13 @@ import UIKit
 /// Keeps a wide portrait conversation and its contact in native split columns.
 final class CompactContactInspectorViewController: UIViewController, UINavigationControllerDelegate, UISplitViewControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
-    private let onClosed: (CompactContactInspectorViewController) -> Void
+    private let onClosed: () -> Void
     private var isClosingContact = false
     private let messages: ChatMessagesViewController
     let conversationNavigation: UINavigationController
     private(set) var isContactVisible = false
 
-    init(conversation: UIViewController, messages: ChatMessagesViewController, onClosed: @escaping (CompactContactInspectorViewController) -> Void) {
+    init(conversation: UIViewController, messages: ChatMessagesViewController, name: String, onClosed: @escaping () -> Void) {
         self.onClosed = onClosed
         self.messages = messages
         conversationNavigation = UINavigationController(rootViewController: conversation)
@@ -22,17 +22,28 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
         split.minimumSecondaryColumnWidth = 0
         split.minimumInspectorColumnWidth = 320
         conversationNavigation.barContainerBehavior = .local
+        // Back belongs to the outer stack. A lone fixed-space item is ignored when
+        // the status area pushes the local title to the leading edge.
+        let backSpace = UIView(frame: CGRect(x: 0, y: 0, width: 48, height: 48))
+        backSpace.isUserInteractionEnabled = false
+        let spacer = UIBarButtonItem(customView: backSpace)
+        spacer.hidesSharedBackground = true
+        conversation.navigationItem.setLeftBarButton(spacer, animated: false)
+        #if DEBUG
+        // Reproduce the leading placement used with a crowded device status area.
+        if ProcessInfo.processInfo.environment["TEST_LEADING_CONTACT_TITLE"] == "1" {
+            conversation.navigationItem.style = .editor
+        }
+        #endif
         split.setViewController(UIViewController(), for: .primary)
         split.setViewController(conversationNavigation, for: .secondary)
+        let contact = ContactDetailViewController(name: name) { [weak self] in self?.closeContact() }
+        split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
+        // UIKit remembers the last inspector visibility even across launches.
+        split.hide(.inspector)
         conversationNavigation.delegate = self
         split.delegate = self
-        let appearance = UINavigationBarAppearance()
-        appearance.configureWithTransparentBackground()
-        navigationItem.standardAppearance = appearance
-        navigationItem.scrollEdgeAppearance = appearance
-        navigationItem.compactAppearance = appearance
-        navigationItem.compactScrollEdgeAppearance = appearance
-
+        navigationItem.configureConversationTitleAppearance()
     }
 
     override func viewDidLoad() {
@@ -52,12 +63,16 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func toggleContact(named name: String) {
+    func toggleContact() {
         if isContactVisible {
             closeContact()
         } else {
-            let contact = ContactDetailViewController(name: name) { [weak self] in self?.closeContact() }
-            split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
+            // Lay out the contact before UIKit animates the column, so its header doesn't
+            // animate from empty frames on the first presentation.
+            if let inspector = split.viewController(for: .inspector), inspector.viewIfLoaded?.window == nil {
+                inspector.view.frame.size = CGSize(width: split.minimumInspectorColumnWidth, height: view.bounds.height)
+                inspector.view.layoutIfNeeded()
+            }
             (conversationNavigation.viewControllers.first?.navigationItem.titleView as? ConversationTitleButton)?.showsContact = true
             isClosingContact = false
             isContactVisible = true
@@ -101,11 +116,14 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
         isClosingContact = false
         DispatchQueue.main.async { [weak self] in
             guard let self, !isContactVisible else { return }
-            onClosed(self)
+            onClosed()
         }
     }
 
     func releaseConversation() {
+        let item = conversationNavigation.viewControllers.first?.navigationItem
+        item?.setLeftBarButton(nil, animated: false)
+        (item?.titleView as? ConversationTitleButton)?.showsContact = false
         conversationNavigation.setViewControllers([], animated: false)
     }
 }

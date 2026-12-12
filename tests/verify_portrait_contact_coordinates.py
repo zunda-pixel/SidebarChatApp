@@ -16,6 +16,56 @@ import time
 from verify_contact_rotation_video import largest_avatar
 
 
+def verify_contact_motion(video):
+    """Track both teal avatars through two complete round trips before the back swipe."""
+    def leading_edge(frame, y, left, right):
+        row = frame[(669 * y + left) * 3:(669 * y + right) * 3]
+        # Require a run of teal pixels to exclude antialiased edges of blue bubbles.
+        run = 0
+        for index, (r, g, b) in enumerate(zip(row[::3], row[1::3], row[2::3])):
+            if 15 < r < 70 and 72 < g < 130 and 85 < b < 140 and g - r > 35 and abs(b - g) < 25:
+                run += 1
+                if run == 4:
+                    return left + index - 3
+            else:
+                run = 0
+        return None
+
+    # Sample the title and contact avatar center lines on the 669 x 951 pt inner display.
+    command = ['ffmpeg', '-v', 'error', '-i', str(video), '-vf',
+               'scale=669:951,crop=669:152:0:0:exact=1,format=rgb24',
+               '-enc_time_base', 'demux', '-fps_mode', 'passthrough', '-f', 'rawvideo', 'pipe:1']
+    positions = []
+    with subprocess.Popen(command, stdout=subprocess.PIPE) as decoder:
+        while frame := decoder.stdout.read(669 * 152 * 3):
+            positions.append((leading_edge(frame, 48, 0, 320), leading_edge(frame, 132, 430, 669)))
+        assert decoder.wait() == 0, 'Decode contact recording'
+
+    openings = []
+    travel = set()
+    is_open = False
+    for index, (title, contact) in enumerate(positions):
+        # The avatar is inset 6 pt from the capsule. Back ends at x = 68.
+        assert title is not None and title - 6 > 68, f'Title missing or overlapping Back at frame {index}: {title}'
+        if is_open:
+            if contact is None and title >= positions[0][0] - 4:
+                if len(openings) == 2:
+                    return openings
+                is_open = False
+                travel.clear()
+        elif contact is not None:
+            # The 84 pt contact avatar settles at x = 467. Require visible travel
+            # from the trailing edge before it reaches the resting column.
+            if contact > 490:
+                travel.add(contact)
+            elif contact <= 480:
+                assert len(travel) >= 3 and max(travel) - min(travel) >= 40, (
+                    f'Contact opening {len(openings) + 1} jumped into place at frame {index}: {sorted(travel)}')
+                openings.append(sorted(travel))
+                is_open = True
+    raise AssertionError('Record two complete contact openings and closings')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--device', required=True)
@@ -105,6 +155,8 @@ def main():
                 recording.send_signal(signal.SIGINT)
             recording.wait(timeout=45)
         assert recording.returncode == 0
+    travel = verify_contact_motion(video)
+    (args.output / 'contact-motion.json').write_text(json.dumps(travel) + '\n')
     print(f'Portrait contact / native back check passed: {args.output}')
 
 

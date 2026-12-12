@@ -855,7 +855,21 @@ Use Light, default Dynamic Type, inner portrait (669 × 951 pt), normal speed.
 The first script captures both title/Close round trips and a four-second native
 back swipe. It requires a visible contact avatar when open, none when closed,
 Chat tab tint absent midway through the swipe and restored after completion.
-The second rotates an already open contact through both landscapes and portrait;
+For both openings it checks at least three intermediate contact avatar positions
+spanning 40 pt and checks that the title capsule clears Back throughout both round
+trips. Keep `contact-motion.json` and the recording. Repeat after relaunching
+with the contact left open. The conversation must initially fill the screen.
+
+For Slow Animations, start with Alex's conversation open at full width. Record
+at 60 fps with `sim-use record-video`. Tap (334,48), (394,48), (334,48), (175,48)
+six seconds apart. Wait six seconds, then tap (334,48), (195,48), (255,48)
+with 1.1 s and 1.2 s between taps. Wait six seconds before stopping. Run
+`PYTHONPATH=tests python3 -c 'from verify_portrait_contact_coordinates import verify_contact_motion; print(verify_contact_motion("/tmp/slow.mp4"))'`
+on the recording. Review the first two slides and the interrupted third opening.
+Back must stay fixed, the title must follow the conversation width without
+overlapping Back, and the contact must reverse smoothly and finish open.
+
+The rotation script rotates an already open contact through both landscapes and portrait;
 the original all-frame avatar classifier must find no missing interval. Review
 the recordings themselves, including consecutive frames around opening/closing
 and rotation, not only the settled screenshots.
