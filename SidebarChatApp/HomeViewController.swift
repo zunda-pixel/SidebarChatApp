@@ -1,22 +1,14 @@
 import UIKit
 
-private struct HomeItem: Hashable, Sendable {
-    let label: String
-}
-
 final class HomeViewController: UICollectionViewController {
-    private enum Section {
-        case items
-    }
-
-    private lazy var dataSource: UICollectionViewDiffableDataSource<Section, HomeItem> = {
-        let registration = UICollectionView.CellRegistration<UICollectionViewListCell, HomeItem> { cell, _, item in
+    private lazy var dataSource: UICollectionViewDiffableDataSource<Int, String> = {
+        let registration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { cell, _, item in
             var content = cell.defaultContentConfiguration()
-            content.text = item.label
+            content.text = item
             cell.contentConfiguration = content
         }
         return UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, item in
-            return collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: item)
+            collectionView.dequeueConfiguredReusableCell(using: registration, for: indexPath, item: item)
         }
     }()
 
@@ -40,10 +32,9 @@ final class HomeViewController: UICollectionViewController {
         super.viewDidLoad()
         collectionView.topEdgeEffect.style = .soft
 
-        let initialItems = (1...20).map { HomeItem(label: "Item \($0)") }
-        var snapshot = NSDiffableDataSourceSnapshot<Section, HomeItem>()
-        snapshot.appendSections([.items])
-        snapshot.appendItems(initialItems, toSection: .items)
+        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
+        snapshot.appendSections([0])
+        snapshot.appendItems((1...20).map { "Item \($0)" })
         dataSource.apply(snapshot, animatingDifferences: false)
     }
 
@@ -57,8 +48,7 @@ final class HomeViewController: UICollectionViewController {
 
     private func addItem() {
         var snapshot = dataSource.snapshot()
-        let item = HomeItem(label: "Item \(snapshot.numberOfItems + 1)")
-        snapshot.appendItems([item], toSection: .items)
+        snapshot.appendItems(["Item \(snapshot.numberOfItems + 1)"])
         dataSource.apply(snapshot, animatingDifferences: true)
     }
 
@@ -69,7 +59,7 @@ final class HomeViewController: UICollectionViewController {
 
         let detail = UIViewController()
         detail.view.backgroundColor = .systemBackground
-        detail.navigationItem.title = item.label
+        detail.navigationItem.title = item
         detail.preferredTransition = .zoom { [weak self] _ in
             guard let self, let row = dataSource.indexPath(for: item) else { return nil }
             return self.collectionView.cellForItem(at: row)
@@ -79,5 +69,5 @@ final class HomeViewController: UICollectionViewController {
 }
 
 #Preview("Home List") {
-    HomeTabViewController()
+    HomeTabViewController(rootViewController: HomeViewController())
 }

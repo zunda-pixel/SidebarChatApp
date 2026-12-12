@@ -36,7 +36,7 @@ final class ConversationTabBarController: UITabBarController {
                 image: UIImage(systemName: "house"),
                 identifier: "home"
             ) { _ in
-                HomeTabViewController()
+                HomeTabViewController(rootViewController: HomeViewController())
             },
             UITab(
                 title: "Chat",
