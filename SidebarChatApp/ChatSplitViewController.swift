@@ -78,11 +78,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private var showsDetailColumn: Bool { selection.isSelected || hasSelectionSummary }
     var isConversationOnTop: Bool { selection.isSelected && detailNavigation.topViewController === detail }
 
-    var showsContact = false {
+    enum ContactOrigin { case split, expanded }
+
+    var contactOrigin: ContactOrigin? {
         didSet { (detail.navigationItem.titleView as? ConversationTitleButton)?.showsContact = showsContact }
     }
-    /// Whether the conversation was expanded when the contact opened, to restore it on close.
-    var contactEndedExpansion = false
+    var showsContact: Bool { contactOrigin != nil }
+
     /// How far the split extends past the trailing edge while the contact inspector slides in or out
     /// beside an expanded conversation.
     var contactInspectorOffset: CGFloat = 0

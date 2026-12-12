@@ -5,23 +5,23 @@ import UIKit
 extension ChatSplitViewController {
     /// The contact inspector's content. UIKit keeps its column inside the visible area as the split
     /// widens, so the slide moves the content instead.
-    var contactInspectorColumn: UIView? {
+    private var contactInspectorColumn: UIView? {
         split.viewController(for: .inspector)?.view
     }
-    var contactInspectorWidth: CGFloat {
+    private var contactInspectorWidth: CGFloat {
         contactInspectorColumn?.superview?.frame.width ?? 0
     }
 
     /// Has UIKit size the inspector for the split's current width. UIKit sizes the inspector relative
     /// to the split and otherwise keeps that width until one of its width settings changes.
-    func resizeContactInspector() {
+    private func resizeContactInspector() {
         split.preferredInspectorColumnWidth = contactInspectorWidth + 1
         split.preferredInspectorColumnWidth = UISplitViewController.automaticDimension
     }
 
     /// Widens the split past the trailing edge until the gain equals the width UIKit gives the
     /// inspector, which places the inspector just off screen, and returns that offset.
-    func moveContactInspectorOffscreen() -> CGFloat {
+    private func moveContactInspectorOffscreen() -> CGFloat {
         var offset = contactInspectorWidth
         for _ in 0..<8 {
             contactInspectorOffset = offset
@@ -34,25 +34,18 @@ extension ChatSplitViewController {
         return offset
     }
 
-    var isContactVisible: Bool { showsContact }
-
-    func restoreContact(named name: String) {
-        guard !showsContact else { return }
-        showContact(named: name)
-    }
-
     /// Shows the contact beside the conversation, as Messages does with its inspector column.
     func showContact(named name: String) {
+        guard !showsContact else { return }
         let contact = ContactDetailViewController(name: name) { [weak self] in
             self?.hideContact()
         }
-        showsContact = true
+        contactOrigin = detailIsExpanded ? .expanded : .split
         navigationItem.setRightBarButton(nil, animated: false)
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         searchBarAligner.list = list.view
         searchBarAligner.start(contact: true)
         split.setViewController(UINavigationController(rootViewController: contact), for: .inspector)
-        contactEndedExpansion = detailIsExpanded
         guard detailIsExpanded, hingePosition == nil else {
             setDetailExpanded(false)
             startTitleAlignment(followingPane: true)
@@ -86,7 +79,7 @@ extension ChatSplitViewController {
 
     /// Keeps the conversation clear of the vertical toolbar's safe area, which the inspector takes
     /// from it, so the conversation does not widen as the contact starts or finishes sliding.
-    func setContactToolbarMargin(_ visible: Bool) {
+    private func setContactToolbarMargin(_ visible: Bool) {
         let inset = visible ? view.safeAreaInsets.right : 0
         if detailNavigation.additionalSafeAreaInsets.right != inset {
             detailNavigation.additionalSafeAreaInsets.right = inset
@@ -109,7 +102,7 @@ extension ChatSplitViewController {
 
     /// Slides the contact inspector, which stays at the split's trailing edge, by moving that edge,
     /// so the conversation narrows or widens as the contact enters or leaves.
-    func animateContactInspector(
+    private func animateContactInspector(
         _ transition: UUID, offset: CGFloat, toolbarMargin: Bool, paneWidth: CGFloat,
         completion: (() -> Void)? = nil
     ) {
@@ -129,9 +122,8 @@ extension ChatSplitViewController {
 
     func hideContact() {
         searchBarAligner.start(contact: true)
-        showsContact = false
-        let restoresExpansion = contactEndedExpansion && selection.isSelected
-        contactEndedExpansion = false
+        let restoresExpansion = contactOrigin == .expanded && selection.isSelected
+        contactOrigin = nil
         if restoresExpansion && hingePosition == nil {
             // The reverse: push the split's trailing edge out until the inspector is off screen so the contact
             // slides away while the conversation widens, then return to the expanded layout, which

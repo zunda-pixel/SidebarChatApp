@@ -4,10 +4,11 @@ import UIKit
 final class CompactContactInspectorViewController: UIViewController, UINavigationControllerDelegate, UISplitViewControllerDelegate {
     private let split = UISplitViewController(style: .doubleColumn)
     private let onClosed: () -> Void
-    private var isClosingContact = false
+    private enum ContactState { case hidden, visible, closing }
+    private var contactState = ContactState.hidden
     private let messages: ChatMessagesViewController
     let conversationNavigation: UINavigationController
-    private(set) var isContactVisible = false
+    var isContactVisible: Bool { contactState == .visible }
 
     init(conversation: UIViewController, messages: ChatMessagesViewController, name: String, onClosed: @escaping () -> Void) {
         self.onClosed = onClosed
@@ -73,23 +74,21 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
                 inspector.view.frame.size = CGSize(width: split.minimumInspectorColumnWidth, height: view.bounds.height)
                 inspector.view.layoutIfNeeded()
             }
-            (conversationNavigation.viewControllers.first?.navigationItem.titleView as? ConversationTitleButton)?.showsContact = true
-            isClosingContact = false
-            isContactVisible = true
-            messages.preserveReadingPosition {
-                split.show(.inspector)
-                view.layoutIfNeeded()
-            }
+            setContactVisible(true)
         }
     }
 
     func closeContact() {
         guard isContactVisible else { return }
-        isContactVisible = false
-        isClosingContact = true
-        (conversationNavigation.viewControllers.first?.navigationItem.titleView as? ConversationTitleButton)?.showsContact = false
+        setContactVisible(false)
+    }
+
+    private func setContactVisible(_ visible: Bool) {
+        contactState = visible ? .visible : .closing
+        let title = conversationNavigation.viewControllers.first?.navigationItem.titleView as? ConversationTitleButton
+        title?.showsContact = visible
         messages.preserveReadingPosition {
-            split.hide(.inspector)
+            if visible { split.show(.inspector) } else { split.hide(.inspector) }
             view.layoutIfNeeded()
         }
     }
@@ -108,8 +107,8 @@ final class CompactContactInspectorViewController: UIViewController, UINavigatio
     }
 
     func splitViewController(_ splitViewController: UISplitViewController, didHide column: UISplitViewController.Column) {
-        guard column == .inspector, isClosingContact, !isContactVisible else { return }
-        isClosingContact = false
+        guard column == .inspector, contactState == .closing else { return }
+        contactState = .hidden
         DispatchQueue.main.async { [weak self] in
             guard let self, !isContactVisible else { return }
             onClosed()

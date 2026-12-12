@@ -172,7 +172,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         let hasInspector = compactInspector != nil
         let adaptsCompactContact = compact && usesCompactStack && hasInspector != wantsInspector
         guard compact != usesCompactStack || adaptsCompactContact else { return nil }
-        let contactName = (chat.isContactVisible || compactContactIsVisible)
+        let contactName = (chat.showsContact || compactContactIsVisible)
             ? messageSession.conversation(withID: conversation)?.title : nil
         return { [weak self] in
             guard let self else { return }
@@ -233,7 +233,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             chat.restoreConversation(conversation, scrollPosition: scrollPosition)
             prepareDestination(chat, size: destinationSize)
             if let contactName {
-                UIView.animate(withDuration: 0) { self.chat.restoreContact(named: contactName) }
+                UIView.animate(withDuration: 0) { self.chat.showContact(named: contactName) }
             }
             setViewControllers([chat], animated: false)
             tabBarController?.setTabBarHidden(false, animated: false)
