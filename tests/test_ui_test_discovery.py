@@ -8,6 +8,7 @@ class UITestDiscoveryTests(unittest.TestCase):
         suites = ui_snapshots.test_classes()
         self.assertIn('testLandscapePanesReachTheBottomEdge()', suites['InnerDisplayUITests'])
         self.assertEqual(suites['PortraitContactInspectorUITests'], [
+            'testPortraitLeadingTitleClearsBack()',
             'testPortraitContactTilesBesideConversation()'])
         self.assertEqual(suites['ComposerMaterialUITests'], [
             'testComposerMatchesMessagesMaterial()'])
