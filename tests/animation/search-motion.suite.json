@@ -1,0 +1,71 @@
+{
+  "checks": [
+    {
+      "container": "list",
+      "containerAxes": "horizontal",
+      "elements": "search",
+      "id": "search-stays-in-list-0",
+      "maximumLeadingGap": 0.25,
+      "maximumNotFoundFraction": 0.1,
+      "minimumFrames": 3,
+      "minimumOpacity": 0.99,
+      "required": true,
+      "requirements": {
+        "device": "any",
+        "slowAnimations": "any"
+      },
+      "tolerance": 1,
+      "type": "visibility",
+      "window": {
+        "end": {
+          "event": "transition.sidebar",
+          "kind": "end",
+          "occurrence": 0,
+          "offset": 0,
+          "reference": "event"
+        },
+        "start": {
+          "event": "transition.sidebar",
+          "kind": "begin",
+          "occurrence": 0,
+          "offset": 0,
+          "reference": "event"
+        }
+      }
+    },
+    {
+      "container": "list",
+      "containerAxes": "horizontal",
+      "elements": "search",
+      "id": "search-stays-in-list-1",
+      "maximumLeadingGap": 0.25,
+      "maximumNotFoundFraction": 0.1,
+      "minimumFrames": 3,
+      "minimumOpacity": 0.99,
+      "required": true,
+      "requirements": {
+        "device": "any",
+        "slowAnimations": "any"
+      },
+      "tolerance": 1,
+      "type": "visibility",
+      "window": {
+        "end": {
+          "event": "transition.sidebar",
+          "kind": "end",
+          "occurrence": 1,
+          "offset": 0,
+          "reference": "event"
+        },
+        "start": {
+          "event": "transition.sidebar",
+          "kind": "begin",
+          "occurrence": 1,
+          "offset": 0,
+          "reference": "event"
+        }
+      }
+    }
+  ],
+  "id": "search-motion"
+}

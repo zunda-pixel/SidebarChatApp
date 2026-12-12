@@ -1,0 +1,81 @@
+{
+  "id": "divider-motion",
+  "checks": [
+    {
+      "expected": {
+        "value": {
+          "_0": 0
+        }
+      },
+      "id": "divider-follows-detail-closing",
+      "maximumLeadingGap": 0.25,
+      "minimumCoverage": 0.9,
+      "minimumFrames": 3,
+      "reference": "detail",
+      "referenceEdge": "minX",
+      "required": true,
+      "requirements": {
+        "device": "any",
+        "slowAnimations": "any"
+      },
+      "subject": "divider",
+      "subjectEdge": "maxX",
+      "tolerance": 1,
+      "type": "relativePosition",
+      "window": {
+        "start": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "begin",
+          "occurrence": 0,
+          "offset": 0
+        },
+        "end": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "end",
+          "occurrence": 0,
+          "offset": 0
+        }
+      }
+    },
+    {
+      "expected": {
+        "value": {
+          "_0": 0
+        }
+      },
+      "id": "divider-follows-detail-reopening",
+      "maximumLeadingGap": 0.25,
+      "minimumCoverage": 0.9,
+      "minimumFrames": 3,
+      "reference": "detail",
+      "referenceEdge": "minX",
+      "required": true,
+      "requirements": {
+        "device": "any",
+        "slowAnimations": "any"
+      },
+      "subject": "divider",
+      "subjectEdge": "maxX",
+      "tolerance": 1,
+      "type": "relativePosition",
+      "window": {
+        "start": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "begin",
+          "occurrence": 1,
+          "offset": 0
+        },
+        "end": {
+          "reference": "event",
+          "event": "transition.sidebar",
+          "kind": "end",
+          "occurrence": 1,
+          "offset": 0
+        }
+      }
+    }
+  ]
+}

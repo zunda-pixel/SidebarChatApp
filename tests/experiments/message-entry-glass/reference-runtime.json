@@ -1,0 +1,49 @@
+{
+  "runtime": "iOS 27.3 (24C64)",
+  "model": "iPhone19,4",
+  "classAndSelectorsAvailable": true,
+  "nativeEffectEqualsPublicRegularInteractive": true,
+  "references": {
+    "portrait-light": {
+      "sha256": "9b1ed6ae3ff984ca1d4978b399de0f5c045cb5d991108ff3ab2ab15d206f86b6",
+      "nativeField": {
+        "y": 882,
+        "w": 629,
+        "x": 20,
+        "h": 41,
+        "scale": 3
+      }
+    },
+    "portrait-dark": {
+      "sha256": "8b0d145ac203bdb62c7be7c25ec0980596280049cd0f2d80919111c9593cf809",
+      "nativeField": {
+        "y": 882,
+        "w": 629,
+        "x": 20,
+        "h": 41,
+        "scale": 3
+      }
+    },
+    "landscape-light": {
+      "sha256": "dd2d1bdaae3100d73ace55c753253a22bd5fc16572d2411e1445e736db220b15",
+      "nativeField": {
+        "y": 600,
+        "w": 827,
+        "x": 20,
+        "h": 41,
+        "scale": 3
+      }
+    },
+    "landscape-dark": {
+      "sha256": "a8e33f1f2d17ca05620cc90edd5643c9ae0b3ed8eebcc724e8064b73015a8794",
+      "nativeField": {
+        "y": 600,
+        "w": 827,
+        "x": 20,
+        "h": 41,
+        "scale": 3
+      }
+    }
+  },
+  "alignment": "first solid blue pixel outside glass + 2 pt; vertical field origin - 1.5 pt"
+}
