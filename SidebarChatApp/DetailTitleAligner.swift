@@ -26,6 +26,16 @@ final class DetailTitleAligner: NSObject {
         var window: UIWindow
     }
 
+    private enum Settling {
+        static let paneTolerance: CGFloat = 0.5
+        static let frameTolerance: CGFloat = 0.25
+        static let hostToleranceInPixels: CGFloat = 0.25
+        static let confirmationFrames = 3
+        static let nativeSpringFrames = 18
+        static let nativeSpringDelay: CFTimeInterval = 0.3
+        static let listTrackingTimeout: CFTimeInterval = 1
+    }
+
     private let titleInset: CGFloat = 20
     private let geometry: () -> Geometry?
     private let onSettle: () -> Void
@@ -46,7 +56,7 @@ final class DetailTitleAligner: NSObject {
     }
     private var paneAnimations: [String: PaneAnimationState] = [:]
     private var titleParent: UIView?
-    private var titleFrame = CGRect.zero
+    private var titleOrigin = CGPoint.zero
     private var titleTop: CGFloat = 0
     private var titleIndex = 0
     private var titleConstraints: [NSLayoutConstraint] = []
@@ -57,7 +67,7 @@ final class DetailTitleAligner: NSObject {
     var isActive: Bool { link != nil || contactLink != nil }
     var blocksDividerDrag: Bool { isActive && handoff != .divider }
 
-    /// `onSettle` runs when the correction ends on its own after `finish()`.
+    /// `onSettle` runs only when the correction ends on its own.
     init(geometry: @escaping () -> Geometry?, onSettle: @escaping () -> Void) {
         self.geometry = geometry
         self.onSettle = onSettle
@@ -71,8 +81,9 @@ final class DetailTitleAligner: NSObject {
         self.handoff = handoff
         alignsOutgoingTitle = outgoing
         followsPane = followingPane
-        // A new transition takes over a correction that was waiting for the title to settle.
-        finishing = followingPane ? (CACurrentMediaTime(), 0) : nil
+        // A conversation has an explicit animator completion. A paused or reversing
+        // opening must not hand the title back just because the pane stopped moving.
+        finishing = followingPane && handoff != .conversation ? (CACurrentMediaTime(), 0) : nil
         guard !isActive else { return false }
         if followingPane, let view = geometry()?.pane {
             let update = UIUpdateLink(view: view)
@@ -95,10 +106,9 @@ final class DetailTitleAligner: NSObject {
         return true
     }
 
-    /// UIKit's own title animation can outlast the panes. Keep correcting until it settles,
-    /// so the title does not fall back to an intermediate position when the panes stop.
-    func finish() {
-        guard link != nil else { return }
+    /// The pane has finished opening. Its native title host may still be moving.
+    func finishOpening() {
+        guard isActive, handoff == .conversation else { return }
         finishing = (CACurrentMediaTime(), 0)
     }
 
@@ -127,7 +137,7 @@ final class DetailTitleAligner: NSObject {
                 titleParent.insertSubview(control, at: min(titleIndex, titleParent.subviews.count))
                 control.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
                 control.translatesAutoresizingMaskIntoConstraints = titleTranslates
-                control.frame = titleFrame
+                control.frame.origin = titleOrigin
                 NSLayoutConstraint.activate(titleConstraints)
                 // Settle the native host before committing the reparented control.
                 titleParent.layoutIfNeeded()
@@ -164,7 +174,7 @@ final class DetailTitleAligner: NSObject {
         // Keep the live control in its own bar, outside UIKit's independently moving title host.
         if followsPane, let control, titleParent == nil, let parent = control.superview {
             titleParent = parent
-            titleFrame = control.frame
+            titleOrigin = control.frame.origin
             let barFrame = control.convert(control.bounds, to: geometry.navigationBar)
             titleTop = barFrame.minY
             titleIndex = parent.subviews.firstIndex(of: control) ?? 0
@@ -216,7 +226,7 @@ final class DetailTitleAligner: NSObject {
         let sampledTitleX: CGFloat
         if followsPane, let parent = titleParent {
             let layer = parent.layer.presentation() ?? parent.layer
-            sampledTitleX = layer.convert(titleFrame.origin, to: windowLayer).x
+            sampledTitleX = layer.convert(titleOrigin, to: windowLayer).x
         } else {
             sampledTitleX = titleX
         }
@@ -224,20 +234,25 @@ final class DetailTitleAligner: NSObject {
             let paneLayer = geometry.pane.layer.presentation() ?? geometry.pane.layer
             let renderedPane = paneLayer.convert(paneLayer.bounds, to: windowLayer)
             let finalPane = geometry.pane.convert(geometry.pane.bounds, to: geometry.window)
-            let paneFinished = !followsPane || (abs(renderedPane.minX - finalPane.minX) < 0.5
-                && abs(renderedPane.width - finalPane.width) < 0.5)
+            let paneFinished = !followsPane
+                || (abs(renderedPane.minX - finalPane.minX) < Settling.paneTolerance
+                    && abs(renderedPane.width - finalPane.width) < Settling.paneTolerance)
             // Slow native inset springs can move less than 0.25 pt per frame while
             // still being visibly offset. Hand back only when both placements match.
-            let handoffTolerance = 0.25 / max(1, geometry.window.traitCollection.displayScale)
+            let handoffTolerance = Settling.hostToleranceInPixels
+                / max(1, geometry.window.traitCollection.displayScale)
             let nativeTitleAligned = !followsPane
                 || abs(sampledTitleX - paneX - titleInset) <= handoffTolerance
-            let settled = paneFinished && nativeTitleAligned && abs(paneX - previous.paneX) < 0.25
-                && abs(sampledTitleX - previous.titleX) < 0.25
+            let settled = paneFinished && nativeTitleAligned
+                && abs(paneX - previous.paneX) < Settling.frameTolerance
+                && abs(sampledTitleX - previous.titleX) < Settling.frameTolerance
             let settledFrames = settled ? finishing.settledFrames + 1 : 0
             self.finishing = (finishing.since, settledFrames)
             let elapsed = CACurrentMediaTime() - finishing.since
-            if (settledFrames >= (followsPane ? 18 : 3) && (!followsPane || elapsed > 0.3))
-                || (!followsPane && elapsed > 1) {
+            let ready = handoff == .conversation
+                ? settledFrames >= Settling.confirmationFrames
+                : settledFrames >= Settling.nativeSpringFrames && elapsed > Settling.nativeSpringDelay
+            if ready || (!followsPane && elapsed > Settling.listTrackingTimeout) {
                 stop()
                 onSettle()
                 return
@@ -258,12 +273,10 @@ final class DetailTitleAligner: NSObject {
                 CGPoint(x: modelPaneX + titleInset, y: 0),
                 from: geometry.window
             ).x
-            control.frame = CGRect(
-                x: target,
-                y: titleTop,
-                width: titleFrame.width,
-                height: titleFrame.height
-            )
+            // A row tap during opening may already have fitted the button to a new name.
+            // Only its position belongs to the transition.
+            let origin = CGPoint(x: target, y: titleTop)
+            if control.frame.origin != origin { control.frame.origin = origin }
             followPaneAnimation(geometry.pane.layer, with: control.layer)
         } else {
             control.layer.sublayerTransform = CATransform3DTranslate(

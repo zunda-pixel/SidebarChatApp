@@ -15,6 +15,7 @@ struct AnimationIntegrationTests {
 
     @Test(arguments: [
         "open-conversation",
+        "switch-during-open",
         "contact-title",
         "contact-title-expanded",
         "reselect-during-close"
@@ -140,6 +141,19 @@ struct AnimationIntegrationTests {
             contactHandoffs.count == expectedContactHandoffs,
             "Keep the contact check anchors tied to its two handoffs"
         )
+        if scenario == "switch-during-open" {
+            let opened = try #require(trace.events.first {
+                $0.name == "transition.open" && $0.kind == .end
+            })
+            let restorations = trace.events.filter {
+                $0.name == "title.openHostRestore" && $0.kind == .begin
+            }
+            #expect(restorations.count == 1)
+            let restored = try #require(restorations.first)
+            #expect(restored.time >= opened.time)
+            let finalState = try #require(trace.events.last { $0.name == "state" })
+            #expect(finalState.input["titleAlignmentActive"] == "false")
+        }
         if scenario == "open-conversation" {
             let selection = try #require(
                 suite.checks.first { $0.id == "main-thread-during-selection" }

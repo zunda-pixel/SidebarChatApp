@@ -554,7 +554,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         animator.addCompletion { [weak self] _ in
             AppInstrumentation.shared.end(interval)
-            self?.titleAligner.finish()
+            self?.titleAligner.finishOpening()
             self?.updateScrollIndicator()
             #if ANIMATION_TESTING_DEFECTS
             if let self {

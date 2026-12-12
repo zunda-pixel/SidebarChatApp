@@ -33,7 +33,8 @@ class UITestDiscoveryTests(unittest.TestCase):
 
     def test_keeps_the_original_native_animation_scenarios(self):
         source = (ui_snapshots.ROOT / 'SidebarChatAppUITests/AnimationIntegrationTests.swift').read_text()
-        required = {'open-conversation', 'contact-title', 'contact-title-expanded', 'reselect-during-close'}
+        required = {'open-conversation', 'switch-during-open', 'contact-title',
+                    'contact-title-expanded', 'reselect-during-close'}
         self.assertEqual(required - recorded_animation_scenarios(source), set())
 
     def test_recorded_scenarios_allow_wrapped_attributes(self):

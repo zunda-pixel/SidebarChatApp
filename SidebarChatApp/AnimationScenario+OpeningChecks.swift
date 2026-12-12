@@ -202,6 +202,14 @@ extension AnimationScenario.Checks {
                     window: settled
                 ))
             ),
+            Check(
+                "title-still-after-switch",
+                .quiescence(Quiescence(
+                    stillElements: "title.detail",
+                    tolerance: 0.5,
+                    window: settled
+                ))
+            ),
         ]
     }
 
