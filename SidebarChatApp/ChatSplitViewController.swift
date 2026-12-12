@@ -236,6 +236,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// as in Messages. That toolbar spans the split view, which extends past the window while
     /// the detail waits offscreen, so the list keeps its own toolbar there and otherwise.
     private func updateListBarContainer(searchIsActive: Bool) {
+        // Focused search includes a close button and no longer uses the resting field width.
+        if searchIsActive { searchBarAligner.stop() }
         guard let primary = listColumn.navigationController else { return }
         let behavior: UIBarContainerBehavior = searchIsActive && showsDetailColumn ? .automatic : .local
         guard primary.barContainerBehavior != behavior else { return }

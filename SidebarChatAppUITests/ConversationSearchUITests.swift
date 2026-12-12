@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 import Testing
 import XCUIAutomation
 
@@ -43,6 +43,34 @@ final class ConversationSearchUITests: SnapshotUITestSupport {
         try #require(!(app.staticTexts["No Results"].exists))
         search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "Alex".count))
         try checkSearchScopes(in: search)
+    }
+
+    @Test
+    func testLandscapeCloseSearchWithTiledSidebar() async throws {
+        defer { app.terminate() }
+        let window = app.windows.firstMatch.frame
+        guard isLandscape, min(window.width, window.height) >= 600 else { return }
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", UIContentSizeCategory.extraSmall.rawValue]
+        app.launch()
+        try await openConversation("Taylor Reed")
+        try tap(app.buttons["Toggle sidebar"])
+        try #require(app.cells["Home"].waitForExistence(timeout: timeout))
+        try await waitForTransition()
+        let list = conversationRow("Alex Morgan").frame
+        let field = app.searchFields.firstMatch
+        try tap(field.exists ? field : app.textFields.firstMatch)
+        let keyboard = app.keyboards.firstMatch
+        try #require(keyboard.waitForExistence(timeout: timeout))
+        try await waitForTransition()
+        let close = app.buttons["close"]
+        Attachment.record(try #require(screenshot().pngData()), named: "sidebar-search.png")
+        try #require(close.exists)
+        try #require(close.frame.maxX <= list.maxX + 1, "Keep Close inside the list: \(close.frame) vs \(list)")
+        try #require(close.isHittable)
+        close.tap()
+        try #require(keyboard.waitForNonExistence(timeout: timeout))
+        try #require(!app.buttons["Messages"].exists)
     }
 
     /// Beside an open conversation, UIKit presents focused search as Messages does: centered in
