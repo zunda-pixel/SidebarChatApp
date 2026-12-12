@@ -26,6 +26,8 @@ struct ChatColumnLayout {
     /// Whether the settled split lets the person drag the divider. UIKit then resizes the columns
     /// within `minimumListWidth...maximumListWidth`.
     var allowsListResize = false
+    var draggedWidth: CGFloat?
+    var keepsDividerWidth = false
 
     static let defaultListFraction: CGFloat = 0.42
     /// The native sidebar's width, which is also the narrowest list beside a conversation.
@@ -35,10 +37,21 @@ struct ChatColumnLayout {
     /// and the vertical toolbar.
     var maximumListWidth: CGFloat { max(Self.minimumListWidth, fullWidth / 2) }
 
+    func limitedListWidth(_ width: CGFloat) -> CGFloat {
+        min(max(width, Self.minimumListWidth), maximumListWidth)
+    }
+
+    func resistedListWidth(_ width: CGFloat, startingAt start: CGFloat) -> CGFloat {
+        let lower = min(start, Self.minimumListWidth)
+        let upper = max(start, maximumListWidth)
+        let anchor = min(max(width, lower), upper)
+        let distance = (width - anchor) * 0.55
+        return anchor + distance / (1 + abs(distance) / 320)
+    }
+
     /// The list column's width beside a conversation. On the folded Duo, the list ends at the hinge.
     var listWidth: CGFloat {
-        let preferredWidth = min(max(fullWidth * listFraction, Self.minimumListWidth), maximumListWidth)
-        return hingePosition ?? preferredWidth
+        hingePosition ?? draggedWidth ?? limitedListWidth(fullWidth * listFraction)
     }
 
     var splitDetailWidth: CGFloat { max(0, fullWidth - listWidth - toolbarInset) }
@@ -48,12 +61,13 @@ struct ChatColumnLayout {
     /// Reserve room for the widest list. Requiring both panes to fit exactly
     /// can make UIKit collapse the list when the divider is at its minimum.
     var minimumSecondaryWidth: CGFloat {
-        if hasSelectionSummary || (hingePosition != nil && showsDetailColumn) { return 0 }
+        if draggedWidth != nil || hasSelectionSummary || (hingePosition != nil && showsDetailColumn) { return 0 }
         return max(0, fullWidth - maximumListWidth - toolbarInset)
     }
 
     var maximumPrimaryWidth: CGFloat {
-        allowsListResize ? maximumListWidth : .greatestFiniteMagnitude
+        if draggedWidth != nil || keepsDividerWidth { return listWidth }
+        return allowsListResize ? maximumListWidth : .greatestFiniteMagnitude
     }
 
     /// While the full-width list hides a leaving conversation, the list reaches past the vertical
@@ -68,7 +82,8 @@ struct ChatColumnLayout {
     // UIKit can restore a dragged width instead of the preferred width.
     // Fill the list-only window even when that saved width is narrower.
     var minimumPrimaryWidth: CGFloat {
-        showsDetailColumn ? min(Self.minimumListWidth, listWidth) : max(0, boundsWidth - toolbarInset + outgoingInset)
+        if draggedWidth != nil || keepsDividerWidth { return listWidth }
+        return showsDetailColumn ? min(Self.minimumListWidth, listWidth) : max(0, boundsWidth - toolbarInset + outgoingInset)
     }
 
     /// The list's trailing constraint inside its column.

@@ -483,6 +483,46 @@ The `divider-visible-reversing` and `divider-visible-reopening` checks require a
 99% opacity throughout their measured transitions, and the settled reselection requires
 a visible divider. Use `--time-scale 10` when Slow Animations is enabled.
 
+### Divider drag limits
+
+On the fully open Duo in landscape-left at default text size, open Avery Brooks in split Chat.
+Note the initial grip position and swipe from its center to `645,335` to start at the maximum
+width (475.5 pt). With `SIM_USE_DEVICE` exported, record both releases:
+
+```sh
+delay=0.65
+sim-use record-video --fps 60 --output /tmp/limits.mp4 & recorder=$!
+sleep 1
+sim-use ios batch --step 'swipe 475,335 772,335 --duration 1.1 --delta 5 --post-delay 0.3' \
+  --step "sleep $delay" --step 'swipe 475,335 65,335 --duration 1.3 --delta 5 --post-delay 0.3' \
+  --step "sleep $delay"
+kill -INT "$recorder"; wait "$recorder"
+python3 tests/verify_divider_drag_video.py /tmp/limits.mp4
+```
+
+Swipe from `280,335` to `535,335` to reset to maximum. Repeat with Slow Animations enabled,
+`delay=3`, a separate recording and `--slow` on the video check. Keep both videos. The grip
+and line must move together with increasing resistance beyond each limit and ease back to
+475.5 or 280 pt without crossing it. Review consecutive frames: both panes resize and messages
+reflow while the outside edges and right toolbar stay still.
+
+Reset to maximum again. Still in Slow Animations, interrupt the return:
+
+```sh
+sim-use record-video --fps 60 --output /tmp/regrab.mp4 & recorder=$!
+sleep 1
+sim-use ios batch --step 'swipe 475,335 772,335 --duration 0.8 --delta 5 --post-delay 0' \
+  --step 'sleep 0.22' --step 'swipe 546,335 345,335 --duration 0.6 --delta 5 --post-delay 0'
+sleep 3
+kill -INT "$recorder"; wait "$recorder"
+python3 tests/verify_divider_drag_video.py /tmp/regrab.mp4 --regrab
+```
+
+The second drag must pick up the moving grip without jumping to the previous limit. Turn off
+Slow Animations, relaunch, reopen Avery Brooks and capture a screenshot. The grip must remain
+within 1 pt of the recorded final width. Drag from there to the original width and confirm the
+divider follows immediately.
+
 ### Divider grip
 
 On the unfolded Duo in landscape-left at default text size, with Home and the tiled sidebar
