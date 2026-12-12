@@ -132,7 +132,7 @@ struct AnimationIntegrationTests {
         )
         let report = try AnimationMeasurements.evaluate(suite, geometry: trace, cadence: cadence)
         let contactHandoffs = trace.events.filter {
-            $0.name == "title.hostRestore" && $0.kind == .begin
+            $0.name == ChatEvent.contactHostRestore.name && $0.kind == .begin
         }
         let expectedContactHandoffs = scenario == "contact-title" || scenario == "contact-title-expanded"
             ? 2
@@ -143,16 +143,16 @@ struct AnimationIntegrationTests {
         )
         if scenario == "switch-during-open" {
             let opened = try #require(trace.events.first {
-                $0.name == "transition.open" && $0.kind == .end
+                $0.name == ChatEvent.open.name && $0.kind == .end
             })
             let restorations = trace.events.filter {
-                $0.name == "title.openHostRestore" && $0.kind == .begin
+                $0.name == ChatEvent.openHostRestore.name && $0.kind == .begin
             }
             #expect(restorations.count == 1)
             let restored = try #require(restorations.first)
             #expect(restored.time >= opened.time)
             let finalState = try #require(trace.events.last { $0.name == "state" })
-            #expect(finalState.input["titleAlignmentActive"] == "false")
+            #expect(finalState.input[ChatStateKey.titleAlignmentActive.rawValue] == "false")
         }
         if scenario == "open-conversation" {
             let selection = try #require(
@@ -163,7 +163,7 @@ struct AnimationIntegrationTests {
                 selection.kind == .callbackGaps(CallbackGaps(
                     window: TimeWindow(
                         from: .event("scenario.step", .instant),
-                        to: .event("transition.open", .begin, offset: 0.1)
+                        to: .event(ChatEvent.open.name, .begin, offset: 0.1)
                     ),
                     maximumInterval: 0.05,
                     includesPrecedingInterval: false,
@@ -187,7 +187,7 @@ struct AnimationIntegrationTests {
                             expected: .value(20),
                             tolerance: 3,
                             window: TimeWindow(
-                                from: .event("transition.sidebar", .begin, occurrence: 1),
+                                from: .event(ChatEvent.sidebar.name, .begin, occurrence: 1),
                                 to: .traceEnd
                             )
                         ).sampling(leadingGap: 0.25))
@@ -199,8 +199,8 @@ struct AnimationIntegrationTests {
         }
         if scenario == "close-then-reopen" {
             let window = TimeWindow(
-                from: .event("transition.sidebar", .begin),
-                to: .event("transition.sidebar", .end, offset: 0.3)
+                from: .event(ChatEvent.sidebar.name, .begin),
+                to: .event(ChatEvent.sidebar.name, .end, offset: 0.3)
             )
             let motion = CheckSuite(
                 id: "select-deselect",
@@ -245,8 +245,12 @@ struct AnimationIntegrationTests {
                             expected: .value(0),
                             tolerance: 1,
                             window: TimeWindow(
-                                from: .event("transition.sidebar", .begin, occurrence: occurrence),
-                                to: .event("transition.sidebar", .end, occurrence: occurrence)
+                                from: .event(
+                                    ChatEvent.sidebar.name,
+                                    .begin,
+                                    occurrence: occurrence
+                                ),
+                                to: .event(ChatEvent.sidebar.name, .end, occurrence: occurrence)
                             )
                         ).sampling(leadingGap: 0.25))
                     )
@@ -261,8 +265,12 @@ struct AnimationIntegrationTests {
                         .visibility(Visibility(
                             elements: "search",
                             window: TimeWindow(
-                                from: .event("transition.sidebar", .begin, occurrence: occurrence),
-                                to: .event("transition.sidebar", .end, occurrence: occurrence)
+                                from: .event(
+                                    ChatEvent.sidebar.name,
+                                    .begin,
+                                    occurrence: occurrence
+                                ),
+                                to: .event(ChatEvent.sidebar.name, .end, occurrence: occurrence)
                             ),
                             container: "list",
                             containerAxes: .horizontal,
@@ -273,7 +281,7 @@ struct AnimationIntegrationTests {
             )
             AnimationSwiftTesting.expectPasses(Evaluator.evaluate(search, on: trace))
             let closed = try #require(trace.events.first {
-                $0.name == "transition.sidebar" && $0.kind == .end
+                $0.name == ChatEvent.sidebar.name && $0.kind == .end
             })
             let lastVisible = try #require(trace.frames.last {
                 $0.time < closed.time && $0.observation("divider")?.isVisible == true

@@ -15,6 +15,12 @@ struct ChatMessage: Identifiable, Sendable {
 
 final class ChatMessageSession: NSObject {
     static let didChangeMessages = Notification.Name("ChatMessageSession.didChangeMessages")
+    private static let conversationIDKey = "conversationID"
+
+    static func changedConversationID(in notification: Notification) -> Conversation.ID? {
+        notification.userInfo?[conversationIDKey] as? Conversation.ID
+    }
+
     private static let sampleLatestMessage = "See you at two!"
     private(set) var conversations = [
         "Alex Morgan",
@@ -98,7 +104,7 @@ final class ChatMessageSession: NSObject {
         NotificationCenter.default.post(
             name: Self.didChangeMessages,
             object: self,
-            userInfo: ["conversationID": id]
+            userInfo: [Self.conversationIDKey: id]
         )
     }
 

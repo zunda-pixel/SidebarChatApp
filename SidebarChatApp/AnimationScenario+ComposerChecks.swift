@@ -3,11 +3,11 @@ import AnimationTesting
 extension AnimationScenario.Checks {
     static var sendMessage: [Check] {
         let sending = TimeWindow(
-            from: .event("message.send", .instant),
+            from: .event(ChatEvent.messageSend.name, .instant),
             to: .traceEnd
         )
         let sent = TimeWindow(
-            from: .event("message.send", .instant, offset: 1.2),
+            from: .event(ChatEvent.messageSend.name, .instant, offset: 1.2),
             to: .traceEnd
         )
         return [
@@ -16,7 +16,7 @@ extension AnimationScenario.Checks {
                 .finalState(FinalState(
                     at: .traceEnd,
                     state: Self.openedState("Alex Morgan").merging([
-                        "messages": "\(AnimationThresholds.sampleMessageCount + 1)"
+                        ChatStateKey.messages.rawValue: "\(AnimationThresholds.sampleMessageCount + 1)"
                     ]) { $1 },
                     stableFor: 0.8
                 ))
@@ -75,7 +75,7 @@ extension AnimationScenario.Checks {
             Check(
                 "typing-leaves-rows-alone",
                 .quiescence(Quiescence(
-                    events: ["list.row.*", "message.size"],
+                    events: ["list.row.*", ChatEvent.messageSize.selector],
                     window: TimeWindow(
                         from: .event("scenario.step", .instant, occurrence: 1),
                         to: .traceEnd

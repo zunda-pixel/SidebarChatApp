@@ -1,6 +1,10 @@
 import UIKit
 import UIKitCorePrivate
 
+enum AppTab: String {
+    case home, chat
+}
+
 final class ConversationTabBarController: UITabBarController {
     private var maximumDragOffsetY: CGFloat?
     private var rotatingPlacement: UITabBarController.Sidebar.Placement?
@@ -35,14 +39,14 @@ final class ConversationTabBarController: UITabBarController {
             UITab(
                 title: "Home",
                 image: UIImage(systemName: "house"),
-                identifier: "home"
+                identifier: AppTab.home.rawValue
             ) { _ in
                 HomeTabViewController(rootViewController: HomeViewController())
             },
             UITab(
                 title: "Chat",
                 image: UIImage(systemName: "bubble.left"),
-                identifier: "chat"
+                identifier: AppTab.chat.rawValue
             ) { _ in
                 ChatTabViewController()
             }

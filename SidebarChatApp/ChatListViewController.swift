@@ -521,7 +521,7 @@ final class ChatListViewController: UICollectionViewController,
             reloadConversations()
             return
         }
-        guard let id = notification.userInfo?["conversationID"] as? Conversation.ID,
+        guard let id = ChatMessageSession.changedConversationID(in: notification),
               let cell = visibleCell(for: id) else { return }
         cell.updatePreview(messageSession.latestMessage(for: id))
     }

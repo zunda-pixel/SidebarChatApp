@@ -11,12 +11,17 @@ extension AnimationScenario.Checks {
                 occurrence == 0 ? "opening" : "closing",
                 TimeWindow(
                     from: .event(
-                        "title.hostRestore",
+                        ChatEvent.contactHostRestore.name,
                         .begin,
                         occurrence: occurrence,
                         offset: -0.05
                     ),
-                    to: .event("title.hostRestore", .end, occurrence: occurrence, offset: 0.8)
+                    to: .event(
+                        ChatEvent.contactHostRestore.name,
+                        .end,
+                        occurrence: occurrence,
+                        offset: 0.8
+                    )
                 )
             )
         }
@@ -25,7 +30,10 @@ extension AnimationScenario.Checks {
                 "contact-opened",
                 .finalState(FinalState(
                     at: Self.step(closing, offset: -0.05),
-                    state: ["contactShown": "true", "titleAlignmentActive": "false"],
+                    state: [
+                        ChatStateKey.contactShown.rawValue: "true",
+                        ChatStateKey.titleAlignmentActive.rawValue: "false",
+                    ],
                     stableFor: 0.3
                 ))
             ),
@@ -37,8 +45,8 @@ extension AnimationScenario.Checks {
                         "Alex Morgan",
                         expanded: expanded
                     ).merging([
-                        "contactShown": "false",
-                        "titleAlignmentActive": "false"
+                        ChatStateKey.contactShown.rawValue: "false",
+                        ChatStateKey.titleAlignmentActive.rawValue: "false"
                     ]) { $1 },
                     stableFor: 0.8
                 ))
@@ -59,7 +67,7 @@ extension AnimationScenario.Checks {
                 "closing",
                 TimeWindow(
                     from: Self.step(closing),
-                    to: .event("title.hostRestore", .begin, occurrence: 1)
+                    to: .event(ChatEvent.contactHostRestore.name, .begin, occurrence: 1)
                 )
             ),
         ]

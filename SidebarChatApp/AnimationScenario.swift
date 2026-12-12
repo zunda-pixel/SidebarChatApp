@@ -49,12 +49,12 @@ enum AnimationScenario: String, CaseIterable {
         func driven(_ mode: PropertyAnimatorDriver.Mode) -> [ScenarioRunner.Step] {
             [.init("select Alex Morgan with a driven animator", at: 0) {
                 let driver = PropertyAnimatorDriver(
-                    name: "transition.open",
+                    name: ChatEvent.open.name,
                     mode: mode,
                     instrumentation: AppInstrumentation.shared,
                     probe: probe
                 )
-                AppInstrumentation.animators.claim("transition.open", by: driver)
+                AppInstrumentation.animators.claim(ChatEvent.open.name, by: driver)
                 chat.toggleRowForTesting(0)
             }]
         }
@@ -161,13 +161,13 @@ enum AnimationScenario: String, CaseIterable {
     var end: ScenarioRunner.EndCondition {
         switch self {
         case .openConversation: .quietAfter(
-                event: "transition.open",
+                event: ChatEvent.open.name,
                 kind: .end,
                 quiet: 1.0,
                 timeout: 5
             )
         case .openThenClose: .quietAfter(
-                event: "transition.sidebar",
+                event: ChatEvent.sidebar.name,
                 kind: .end,
                 quiet: 1.0,
                 timeout: 5

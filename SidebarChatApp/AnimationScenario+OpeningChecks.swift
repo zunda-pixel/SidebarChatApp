@@ -2,7 +2,7 @@ import AnimationTesting
 
 extension AnimationScenario.Checks {
     private static let settled = TimeWindow(
-        from: .event("transition.open", .end, offset: 0.05),
+        from: .event(ChatEvent.open.name, .end, offset: 0.05),
         to: .traceEnd
     )
 
@@ -41,8 +41,8 @@ extension AnimationScenario.Checks {
                     maximumSpeed: AnimationThresholds.messageVerticalSpeed,
                     allowance: AnimationThresholds.messageVerticalAllowance,
                     window: TimeWindow(
-                        from: .event("transition.open", .begin),
-                        to: .event("transition.open", .end, offset: 0.3)
+                        from: .event(ChatEvent.open.name, .begin),
+                        to: .event(ChatEvent.open.name, .end, offset: 0.3)
                     )
                 ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))
             ),
@@ -74,7 +74,7 @@ extension AnimationScenario.Checks {
                 .noOverlap(NoOverlap(
                     elements: "message.*",
                     window: TimeWindow(
-                        from: .event("transition.open", .begin),
+                        from: .event(ChatEvent.open.name, .begin),
                         to: .traceEnd
                     )
                 ).sampling(leadingGap: AnimationThresholds.leadingSampleDelay))
@@ -82,7 +82,7 @@ extension AnimationScenario.Checks {
             Check(
                 "sizing-no-repeats",
                 .eventBudget(EventBudget(
-                    name: "message.size",
+                    name: ChatEvent.messageSize.selector,
                     window: .wholeTrace,
                     maximumDuplicates: 0,
                     minimumCount: 1
@@ -91,7 +91,7 @@ extension AnimationScenario.Checks {
             Check(
                 "no-work-after-open",
                 .quiescence(Quiescence(
-                    events: ["message.size", "list.row.*"],
+                    events: [ChatEvent.messageSize.selector, "list.row.*"],
                     window: settled
                 ))
             ),
@@ -115,7 +115,7 @@ extension AnimationScenario.Checks {
                 .callbackGaps(CallbackGaps(
                     window: TimeWindow(
                         from: .event("scenario.step", .instant),
-                        to: .event("transition.open", .begin, offset: 0.1)
+                        to: .event(ChatEvent.open.name, .begin, offset: 0.1)
                     ),
                     maximumInterval: AnimationThresholds.callbackInterval
                 ))
@@ -133,7 +133,7 @@ extension AnimationScenario.Checks {
                 "open-duration",
                 requirements: Requirements(slowAnimations: .disabled),
                 .intervalDuration(IntervalDuration(
-                    name: "transition.open",
+                    name: ChatEvent.open.name,
                     maximum: AnimationThresholds.openDuration
                 ))
             ),
@@ -147,12 +147,12 @@ extension AnimationScenario.Checks {
                 .finalState(FinalState(
                     at: .traceEnd,
                     state: [
-                        "listSelection": "none",
-                        "detailConversation": "none",
-                        "conversationSelected": "false",
-                        "pendingConversation": "none",
-                        "sidebar": "visible",
-                        "detailTitle": "none",
+                        ChatStateKey.listSelection.rawValue: "none",
+                        ChatStateKey.detailConversation.rawValue: "none",
+                        ChatStateKey.conversationSelected.rawValue: "false",
+                        ChatStateKey.pendingConversation.rawValue: "none",
+                        ChatStateKey.sidebar.rawValue: "visible",
+                        ChatStateKey.detailTitle.rawValue: "none",
                     ],
                     // A title that cannot be found is not evidence that it is gone, so the
                     // closed title is judged from app state above.
@@ -163,10 +163,10 @@ extension AnimationScenario.Checks {
             Check(
                 "no-work-after-close",
                 .quiescence(Quiescence(
-                    events: ["message.size", "list.row.*", "transition.*"],
+                    events: [ChatEvent.messageSize.selector, "list.row.*", "transition.*"],
                     window: TimeWindow(
                         from: .event(
-                            "transition.sidebar",
+                            ChatEvent.sidebar.name,
                             .end,
                             occurrence: -1,
                             offset: 0.05
@@ -185,11 +185,11 @@ extension AnimationScenario.Checks {
                 .finalState(FinalState(
                     at: .traceEnd,
                     state: [
-                        "listSelection": "Jamie Chen",
-                        "detailConversation": "Jamie Chen",
-                        "detailTitle": "Jamie Chen",
-                        "conversationSelected": "true",
-                        "pendingConversation": "none",
+                        ChatStateKey.listSelection.rawValue: "Jamie Chen",
+                        ChatStateKey.detailConversation.rawValue: "Jamie Chen",
+                        ChatStateKey.detailTitle.rawValue: "Jamie Chen",
+                        ChatStateKey.conversationSelected.rawValue: "true",
+                        ChatStateKey.pendingConversation.rawValue: "none",
                     ],
                     elements: [ElementExpectation(id: "title.detail", visible: true)],
                     stableFor: 0.8
@@ -216,9 +216,9 @@ extension AnimationScenario.Checks {
     static var rotateDuringOpen: [Check] {
         // Only meaningful when the rotation lands while the open is still running.
         let rotatedDuringOpen = EventSequence([
-            .init("transition.open"),
-            .init("state", ["orientation": "portrait"]),
-            .init("transition.open"),
+            .init(ChatEvent.open.name),
+            .init("state", [ChatStateKey.orientation.rawValue: "portrait"]),
+            .init(ChatEvent.open.name),
         ])
         return [
             Check(
@@ -226,7 +226,10 @@ extension AnimationScenario.Checks {
                 requirements: Requirements(precondition: rotatedDuringOpen),
                 .finalState(FinalState(
                     at: .traceEnd,
-                    state: ["placement": "tabBar", "compactDetail": "Alex Morgan"],
+                    state: [
+                        ChatStateKey.placement.rawValue: "tabBar",
+                        ChatStateKey.compactDetail.rawValue: "Alex Morgan",
+                    ],
                     stableFor: 0.8
                 ))
             ),
@@ -246,7 +249,7 @@ extension AnimationScenario.Checks {
                 "open-duration",
                 requirements: device,
                 .intervalDuration(IntervalDuration(
-                    name: "transition.open",
+                    name: ChatEvent.open.name,
                     maximum: AnimationThresholds.openDuration
                 ))
             ),
@@ -262,7 +265,7 @@ extension AnimationScenario.Checks {
                 "sizing-work",
                 requirements: device,
                 .eventBudget(EventBudget(
-                    name: "message.size",
+                    name: ChatEvent.messageSize.selector,
                     window: .wholeTrace,
                     maximumDuplicates: 0,
                     minimumCount: 1

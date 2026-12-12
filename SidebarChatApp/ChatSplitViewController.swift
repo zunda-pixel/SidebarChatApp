@@ -535,7 +535,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private func animateConversationOpening(_ conversation: Conversation) {
         let id = conversation.id
         let interval = AppInstrumentation.shared.begin(
-            "transition.open",
+            ChatEvent.open.signpost,
             animation: true,
             input: ["conversation": conversation.title]
         )
@@ -567,7 +567,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             #endif
         }
         // Scenarios can take over this running animator; otherwise nothing changes.
-        AppInstrumentation.animators.adopt(animator, name: "transition.open")
+        AppInstrumentation.animators.adopt(animator, name: ChatEvent.open.name)
     }
 
     func startTitleAlignment(
@@ -609,7 +609,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateNavigationTitles()
         separator.isHidden = false
         let interval = AppInstrumentation.shared.begin(
-            "transition.detailSize",
+            ChatEvent.detailSize.signpost,
             animation: true,
             input: ["expanded": "\(expanded)"]
         )

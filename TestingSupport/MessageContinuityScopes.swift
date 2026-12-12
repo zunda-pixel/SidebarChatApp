@@ -29,7 +29,7 @@ enum MessageContinuityScopes {
             var began: [String: Double] = [:]
             var spans: [String: [ClosedRange<Double>]] = [:]
             for event in trace.events
-                .filter({ $0.name == "message.display" })
+                .filter({ $0.name == ChatEvent.messageDisplay.name })
                 .sorted(by: { $0.time < $1.time })
             {
                 guard let id = event.input["element"],

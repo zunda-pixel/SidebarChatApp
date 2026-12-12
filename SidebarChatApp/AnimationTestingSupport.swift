@@ -56,7 +56,7 @@ enum AnimationTestingSupport {
         let folder = FileManager.default.temporaryDirectory.appending(path: "AnimationTesting")
         try? FileManager.default.removeItem(at: folder)
         guard let tabs = window.rootViewController as? UITabBarController else { return }
-        tabs.selectedTab = tabs.tabs.first { $0.identifier == "chat" }
+        tabs.selectedTab = tabs.tabs.first { $0.identifier == AppTab.chat.rawValue }
         // The scenarios open the first conversation from the full-width list.
         if tabs.sidebar.preferredPlacement != .tabBar {
             tabs.sidebar.isHidden = true
@@ -163,9 +163,9 @@ enum AnimationTestingSupport {
         probe.trackState {
             var state = chat.animationTestingState
             let stack = chatTab.stackNavigationState
-            state["placement"] = stack.isActive ? "tabBar" : "sidebar"
-            state["compactDetail"] = stack.title ?? "none"
-            state["orientation"] = window.bounds.width > window.bounds.height
+            state[ChatStateKey.placement.rawValue] = stack.isActive ? "tabBar" : "sidebar"
+            state[ChatStateKey.compactDetail.rawValue] = stack.title ?? "none"
+            state[ChatStateKey.orientation.rawValue] = window.bounds.width > window.bounds.height
                 ? "landscape"
                 : "portrait"
             return state

@@ -33,7 +33,7 @@ final class ChatMessageMeasurer {
     ) -> CGSize {
         measurements.size(for: message.id, layout: layout) {
             AppInstrumentation.shared.measure(
-                "message.size",
+                ChatEvent.messageSize.signpost,
                 input: [
                     "message": message.id.uuidString,
                     "width": "\(layout.width)",

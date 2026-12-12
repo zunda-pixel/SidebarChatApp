@@ -333,7 +333,10 @@ final class ChatMessageCell: UICollectionViewCell {
         )
         let font = animatedLabel.font ?? messageLabel.font!
         if overflow > max(0, font.ascender - font.capHeight - 1) {
-            AppInstrumentation.shared.event("message.text.clipped", input: ["by": "\(overflow)"])
+            AppInstrumentation.shared.event(
+                ChatEvent.textClipped.signpost,
+                input: ["by": "\(overflow)"]
+            )
         }
     }
 

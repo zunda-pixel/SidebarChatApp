@@ -156,14 +156,14 @@ enum MessageContinuityFixtures {
     ) -> AnimationTrace {
         var events = [EventRecord(
             time: 0,
-            name: "message.display",
+            name: ChatEvent.messageDisplay.name,
             kind: .instant,
             input: ["element": "message.0", "cell": "stable", "phase": "begin"]
         )]
         if !missingBegin {
             events.append(EventRecord(
                 time: 0.4,
-                name: "message.display",
+                name: ChatEvent.messageDisplay.name,
                 kind: .instant,
                 input: ["element": "message.11", "cell": "transient", "phase": "begin"]
             ))
@@ -171,7 +171,7 @@ enum MessageContinuityFixtures {
         if !missingEnd {
             events.append(EventRecord(
                 time: 1.2,
-                name: "message.display",
+                name: ChatEvent.messageDisplay.name,
                 kind: .instant,
                 input: ["element": "message.11", "cell": "transient", "phase": "end"]
             ))

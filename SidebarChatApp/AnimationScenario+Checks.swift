@@ -34,8 +34,8 @@ extension AnimationScenario {
 
 extension AnimationScenario.Checks {
     static let open = TimeWindow(
-        from: .event("transition.open", .begin),
-        to: .event("transition.open", .end)
+        from: .event(ChatEvent.open.name, .begin),
+        to: .event(ChatEvent.open.name, .end)
     )
 
     static func step(_ index: Int, offset: Double = 0) -> TimeAnchor {
@@ -47,13 +47,13 @@ extension AnimationScenario.Checks {
         expanded: Bool = false
     ) -> [String: String] {
         [
-            "listSelection": title,
-            "detailConversation": title,
-            "detailTitle": title,
-            "conversationSelected": "true",
-            "pendingConversation": "none",
-            "sidebar": "hidden",
-            "detailExpanded": "\(expanded)",
+            ChatStateKey.listSelection.rawValue: title,
+            ChatStateKey.detailConversation.rawValue: title,
+            ChatStateKey.detailTitle.rawValue: title,
+            ChatStateKey.conversationSelected.rawValue: "true",
+            ChatStateKey.pendingConversation.rawValue: "none",
+            ChatStateKey.sidebar.rawValue: "hidden",
+            ChatStateKey.detailExpanded.rawValue: "\(expanded)",
         ]
     }
 
@@ -117,7 +117,7 @@ extension AnimationScenario.Checks {
         Check(
             "sizing-within-baseline",
             .eventBudget(EventBudget(
-                name: "message.size",
+                name: ChatEvent.messageSize.selector,
                 window: .wholeTrace,
                 maximumCount: count,
                 minimumCount: 1

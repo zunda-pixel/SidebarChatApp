@@ -54,16 +54,16 @@ extension ChatSplitViewController {
             id.flatMap { messageSession.conversation(withID: $0)?.title } ?? "none"
         }
         return [
-            "listSelection": title(list.selectedConversationID),
-            "detailConversation": title(selection.detailID),
-            "pendingConversation": title(selection.pendingID),
-            "conversationSelected": "\(selection.isSelected)",
-            "detailTitle": detail.navigationItem.title ?? "none",
-            "detailExpanded": "\(detailIsExpanded)",
-            "messages": "\(messages.messageCount)",
-            "contactShown": "\(showsContact)",
-            "titleAlignmentActive": "\(titleAligner.isActive)",
-            "sidebar": tabBarController.map { $0.sidebar.isHidden
+            ChatStateKey.listSelection.rawValue: title(list.selectedConversationID),
+            ChatStateKey.detailConversation.rawValue: title(selection.detailID),
+            ChatStateKey.pendingConversation.rawValue: title(selection.pendingID),
+            ChatStateKey.conversationSelected.rawValue: "\(selection.isSelected)",
+            ChatStateKey.detailTitle.rawValue: detail.navigationItem.title ?? "none",
+            ChatStateKey.detailExpanded.rawValue: "\(detailIsExpanded)",
+            ChatStateKey.messages.rawValue: "\(messages.messageCount)",
+            ChatStateKey.contactShown.rawValue: "\(showsContact)",
+            ChatStateKey.titleAlignmentActive.rawValue: "\(titleAligner.isActive)",
+            ChatStateKey.sidebar.rawValue: tabBarController.map { $0.sidebar.isHidden
                 ? "hidden"
                 : "visible" } ?? "unavailable",
         ]

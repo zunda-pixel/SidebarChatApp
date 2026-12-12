@@ -43,7 +43,7 @@ extension AnimationScenario.Checks {
             Check(
                 "text-fits-its-bubble",
                 .eventBudget(EventBudget(
-                    name: "message.text.clipped",
+                    name: ChatEvent.textClipped.selector,
                     window: .wholeTrace,
                     maximumCount: 0
                 ))
@@ -115,7 +115,7 @@ extension AnimationScenario.Checks {
             Check(
                 "text-fits-its-bubble",
                 .eventBudget(EventBudget(
-                    name: "message.text.clipped",
+                    name: ChatEvent.textClipped.selector,
                     window: .wholeTrace,
                     maximumCount: 0
                 ))

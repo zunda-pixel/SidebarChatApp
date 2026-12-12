@@ -448,6 +448,6 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
 
 #Preview("Chat Tab") {
     let tabs = ConversationTabBarController.makeDefault()
-    tabs.selectedTab = tabs.tabs.first { $0.identifier == "chat" }
+    tabs.selectedTab = tabs.tabs.first { $0.identifier == AppTab.chat.rawValue }
     return tabs
 }

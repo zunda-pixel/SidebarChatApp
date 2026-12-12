@@ -78,7 +78,7 @@ final class ChatMessagesViewController: UICollectionViewController,
                   in: conversationID
               ) else { return }
         timestamps.reset()
-        AppInstrumentation.shared.event("message.send")
+        AppInstrumentation.shared.event(ChatEvent.messageSend.signpost)
         collectionView.layoutIfNeeded()
         let previousOffset = collectionView.contentOffset
         let previousHeight = collectionView.contentSize.height
@@ -563,7 +563,7 @@ final class ChatMessagesViewController: UICollectionViewController,
               let cell = cell as? ChatMessageCell,
               let index = messageIndex(for: cell) else { return }
         AppInstrumentation.shared.event(
-            "message.display",
+            ChatEvent.messageDisplay.signpost,
             input: [
                 "element": "message.\(index)",
                 "cell": String(describing: ObjectIdentifier(cell)),

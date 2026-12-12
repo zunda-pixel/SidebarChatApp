@@ -3,15 +3,15 @@ import AnimationTesting
 extension AnimationScenario.Checks {
     static var closeThenReopen: [Check] {
         let closing = TimeWindow(
-            from: .event("transition.sidebar", .begin),
-            to: .event("transition.sidebar", .end)
+            from: .event(ChatEvent.sidebar.name, .begin),
+            to: .event(ChatEvent.sidebar.name, .end)
         )
         let reopening = TimeWindow(
-            from: .event("transition.sidebar", .begin, occurrence: 1),
-            to: .event("transition.sidebar", .end, occurrence: 1)
+            from: .event(ChatEvent.sidebar.name, .begin, occurrence: 1),
+            to: .event(ChatEvent.sidebar.name, .end, occurrence: 1)
         )
         let reopened = TimeWindow(
-            from: .event("transition.sidebar", .end, occurrence: 1, offset: 0.05),
+            from: .event(ChatEvent.sidebar.name, .end, occurrence: 1, offset: 0.05),
             to: .traceEnd
         )
         return [
@@ -109,7 +109,7 @@ extension AnimationScenario.Checks {
                     elements: "grip.*",
                     window: TimeWindow(
                         from: closing.start,
-                        to: .event("transition.sidebar", .end, offset: -0.05)
+                        to: .event(ChatEvent.sidebar.name, .end, offset: -0.05)
                     )
                 ).sampling(leadingGap: AnimationThresholds.sidebarLeadingSampleDelay))
             ),
@@ -137,7 +137,7 @@ extension AnimationScenario.Checks {
             Check(
                 "sizing-no-repeats",
                 .eventBudget(EventBudget(
-                    name: "message.size",
+                    name: ChatEvent.messageSize.selector,
                     window: .wholeTrace,
                     maximumDuplicates: 0,
                     minimumCount: 1
@@ -147,7 +147,7 @@ extension AnimationScenario.Checks {
             Check(
                 "no-work-after-reopen",
                 .quiescence(Quiescence(
-                    events: ["message.size", "list.row.*"],
+                    events: [ChatEvent.messageSize.selector, "list.row.*"],
                     window: reopened
                 ))
             ),
@@ -164,13 +164,13 @@ extension AnimationScenario.Checks {
 
     static var reselectDuringClose: [Check] {
         let last = TimeWindow(
-            from: .event("transition.sidebar", .end, occurrence: -1, offset: 0.05),
+            from: .event(ChatEvent.sidebar.name, .end, occurrence: -1, offset: 0.05),
             to: .traceEnd
         )
         // Deselecting and reselecting block the main thread back to back, so the reversal is
         // observed from the second sidebar change.
         let reversing = TimeWindow(
-            from: .event("transition.sidebar", .begin, occurrence: 1),
+            from: .event(ChatEvent.sidebar.name, .begin, occurrence: 1),
             to: .traceEnd
         )
         return [
@@ -231,7 +231,7 @@ extension AnimationScenario.Checks {
             Check(
                 "no-work-after-reselect",
                 .quiescence(Quiescence(
-                    events: ["message.size", "list.row.*"],
+                    events: [ChatEvent.messageSize.selector, "list.row.*"],
                     window: last
                 ))
             ),
@@ -247,12 +247,12 @@ extension AnimationScenario.Checks {
     }
 
     private static let closedState = [
-        "listSelection": "none",
-        "detailConversation": "none",
-        "conversationSelected": "false",
-        "pendingConversation": "none",
-        "sidebar": "visible",
-        "detailTitle": "none",
-        "detailExpanded": "false",
+        ChatStateKey.listSelection.rawValue: "none",
+        ChatStateKey.detailConversation.rawValue: "none",
+        ChatStateKey.conversationSelected.rawValue: "false",
+        ChatStateKey.pendingConversation.rawValue: "none",
+        ChatStateKey.sidebar.rawValue: "visible",
+        ChatStateKey.detailTitle.rawValue: "none",
+        ChatStateKey.detailExpanded.rawValue: "false",
     ]
 }

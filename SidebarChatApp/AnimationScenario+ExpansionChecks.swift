@@ -3,15 +3,15 @@ import AnimationTesting
 extension AnimationScenario.Checks {
     static var expandRestore: [Check] {
         let expanding = TimeWindow(
-            from: .event("transition.detailSize", .begin),
-            to: .event("transition.detailSize", .end)
+            from: .event(ChatEvent.detailSize.name, .begin),
+            to: .event(ChatEvent.detailSize.name, .end)
         )
         let resizing = TimeWindow(
             from: expanding.start,
             to: .traceEnd
         )
         let restored = TimeWindow(
-            from: .event("transition.detailSize", .end, occurrence: 1, offset: 0.05),
+            from: .event(ChatEvent.detailSize.name, .end, occurrence: 1, offset: 0.05),
             to: .traceEnd
         )
         return [
@@ -58,7 +58,7 @@ extension AnimationScenario.Checks {
             Check(
                 "text-fits-its-bubble",
                 .eventBudget(EventBudget(
-                    name: "message.text.clipped",
+                    name: ChatEvent.textClipped.selector,
                     window: .wholeTrace,
                     maximumCount: 0
                 ))
@@ -136,7 +136,7 @@ extension AnimationScenario.Checks {
                 .noOverlap(NoOverlap(
                     elements: "message.*",
                     window: TimeWindow(
-                        from: .event("transition.detailSize", .end, offset: 0.05),
+                        from: .event(ChatEvent.detailSize.name, .end, offset: 0.05),
                         to: Self.step(2, offset: -0.05)
                     )
                 ))
@@ -157,7 +157,7 @@ extension AnimationScenario.Checks {
             Check(
                 "no-work-after-restore",
                 .quiescence(Quiescence(
-                    events: ["message.size", "list.row.*"],
+                    events: [ChatEvent.messageSize.selector, "list.row.*"],
                     window: restored
                 ))
             ),
@@ -166,7 +166,7 @@ extension AnimationScenario.Checks {
 
     static var expandReverse: [Check] {
         let last = TimeWindow(
-            from: .event("transition.detailSize", .end, occurrence: -1, offset: 0.05),
+            from: .event(ChatEvent.detailSize.name, .end, occurrence: -1, offset: 0.05),
             to: .traceEnd
         )
         return [
@@ -194,7 +194,7 @@ extension AnimationScenario.Checks {
             Check(
                 "text-fits-its-bubble",
                 .eventBudget(EventBudget(
-                    name: "message.text.clipped",
+                    name: ChatEvent.textClipped.selector,
                     window: .wholeTrace,
                     maximumCount: 0
                 ))

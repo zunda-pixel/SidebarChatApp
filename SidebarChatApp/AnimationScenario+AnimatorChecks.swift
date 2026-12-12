@@ -6,7 +6,7 @@ extension AnimationScenario.Checks {
             Check(
                 "scrub-display-next-commit",
                 .scrubProgress(ScrubProgress(
-                    animator: "transition.open",
+                    animator: ChatEvent.open.name,
                     element: "divider",
                     edge: .midX,
                     samplePoint: .nextCommit,
@@ -17,7 +17,7 @@ extension AnimationScenario.Checks {
                 "scrub-display-after-flush",
                 required: false,
                 .scrubProgress(ScrubProgress(
-                    animator: "transition.open",
+                    animator: ChatEvent.open.name,
                     element: "divider",
                     edge: .midX,
                     samplePoint: .afterFlush,
@@ -28,7 +28,7 @@ extension AnimationScenario.Checks {
                 "scrub-display-immediate",
                 required: false,
                 .scrubProgress(ScrubProgress(
-                    animator: "transition.open",
+                    animator: ChatEvent.open.name,
                     element: "divider",
                     edge: .midX,
                     samplePoint: .immediate,
@@ -77,7 +77,7 @@ extension AnimationScenario.Checks {
     /// Checks shared by the scenarios that drive the open animator.
     private static var drivenOpenChecks: [Check] {
         let completion = TimeWindow(
-            from: .event("transition.open", .begin),
+            from: .event(ChatEvent.open.name, .begin),
             to: .event("animator.completion", .instant)
         )
         return [

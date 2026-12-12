@@ -11,9 +11,9 @@ final class DetailTitleAligner: NSObject {
 
         var eventName: StaticString {
             switch self {
-            case .conversation: "title.openHostRestore"
-            case .contact: "title.hostRestore"
-            case .divider: "title.dividerHostRestore"
+            case .conversation: ChatEvent.openHostRestore.signpost
+            case .contact: ChatEvent.contactHostRestore.signpost
+            case .divider: ChatEvent.dividerHostRestore.signpost
             }
         }
     }

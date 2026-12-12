@@ -32,7 +32,7 @@ extension ChatSplitViewController {
         let transition = UUID()
         sidebarTransition = transition
         let interval = AppInstrumentation.shared.begin(
-            "transition.sidebar",
+            ChatEvent.sidebar.signpost,
             animation: true,
             input: ["opening": "\(!sidebar.isHidden)"]
         )
