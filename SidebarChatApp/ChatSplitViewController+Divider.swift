@@ -101,7 +101,7 @@ extension ChatSplitViewController: UIGestureRecognizerDelegate {
 
     /// The grip stays with the visible divider beside a conversation in split view, including
     /// while the panes slide to open or close the conversation or its contact, so it never vanishes
-    /// from a moving divider. Beside the contact, the list and divider leave the screen. The tiled
+    /// from a moving divider. On landscape iPad the list stays beside the open contact. The tiled
     /// sidebar also changes this view's size; only a size change without moving panes, such as a
     /// rotation, removes the grip.
     private var showsDividerHandle: Bool {

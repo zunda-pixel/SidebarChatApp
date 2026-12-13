@@ -81,6 +81,32 @@ def check_sidebar_dismissed_contact(entries):
     Journey.element(entries, "Expand Conversation", "Button")
 
 
+def verify_contact_divider(journey):
+    def widths(entries):
+        check_contact_layout(entries, journey.screen)
+        row = journey.element(entries, "Alex Morgan", "StaticText")
+        composer = journey.element(entries, "Message", "TextArea")
+        inspector = next(item["frame"] for item in entries if item.get("uniqueId") == "Contact details")
+        return row["width"], composer["width"], inspector
+
+    original, composer, inspector = journey.wait("contact-before-drag", widths)
+    # Drag toward the minimum unless that would cross the 280 pt limit.
+    target = original - 120 if original - 120 >= 280 else original + 120
+    y = journey.screen["height"] / 2
+    for name, start, end in (("drag", original, target), ("restore", target, original)):
+        journey.run("swipe", f"{start},{y}", f"{end},{y}", "--duration", "0.6")
+
+        def check_drag(entries):
+            current, remaining, contact = widths(entries)
+            require(abs(current - end) <= 1, f"Move the list divider to {end} pt, got {current}")
+            require(abs((remaining - composer) - (original - current)) <= 1,
+                    "Give the conversation the space left by the list")
+            require(all(abs(contact[key] - inspector[key]) <= 1 for key in ("x", "width")),
+                    "Keep contact details in place while dragging")
+
+        journey.wait("contact-divider-" + name, check_drag)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True)
@@ -120,6 +146,8 @@ def main():
 
         close = journey.wait(name + "-contact", contact_close)
         journey.run("screenshot", "--output", str(args.output / f"{name}-contact.png"))
+        if name == "landscape":
+            verify_contact_divider(journey)
         if name == "portrait":
             rotate("landscape-left")
             journey.wait("contact-rotated-landscape", contact_close)

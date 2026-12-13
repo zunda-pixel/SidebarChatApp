@@ -377,8 +377,13 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             draggedWidth: allowsListResize ? divider.draggedWidth : offscreenWidth,
             keepsDividerWidth: showsDetailColumn
                 && hingePosition == nil
-                && (divider.savedWidth.isPinned || hasSelectionSummary)
+                && (divider.savedWidth.isPinned || hasSelectionSummary || resizesBesideContact)
         )
+    }
+
+    // Pin the list to the drag width so the inspector can keep its share of the secondary space.
+    private var resizesBesideContact: Bool {
+        showsContact && isLandscapePad && !detailIsExpanded && split.isShowing(.primary)
     }
 
     /// Both a conversation and the selection count support resizing once the split settles.
@@ -386,7 +391,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         showsDetailColumn
             && !detailIsExpanded
             && hingePosition == nil
-            && !showsContact
+            && (!showsContact || resizesBesideContact)
             && contactInspectorOffset == 0
             && !isMovingPanes
             && !isTransitioningSize
