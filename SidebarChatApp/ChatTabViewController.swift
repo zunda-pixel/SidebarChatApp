@@ -84,7 +84,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
         super.viewWillAppear(animated)
         updatePresentationForTabPlacement()
         tabBarController?.sidebar.delegate = self
-        if hasSelectedSplitConversation { tabBarController?.sidebar.preferredLayout = .overlap }
+        if hasSelectedSplitConversation {
+            tabBarController?.sidebar.preferredLayout = chat.conversationSidebarLayout
+        }
         if let tabs = tabBarController,
            let configuration = visualStyle(of: tabs)?.configuration,
            configuration.responds(
@@ -137,7 +139,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
                   keepSidebarClosed,
                   let sidebar = tabBarController?.sidebar,
                   sidebar.preferredPlacement == .sidebar else { return }
-            sidebar.preferredLayout = .overlap
+            sidebar.preferredLayout = chat.conversationSidebarLayout
             sidebar.isHidden = true
         }
         if !coordinator.animate(
@@ -291,7 +293,7 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
             }
             setViewControllers([chat], animated: false)
             tabBarController?.setTabBarHidden(false, animated: false)
-            sidebar.preferredLayout = state.conversation == nil ? .tile : .overlap
+            sidebar.preferredLayout = state.conversation == nil ? .tile : chat.conversationSidebarLayout
             if state.conversation != nil {
                 sidebar.isHidden = true
                 if destinationSize == nil { chat.refreshRestoredDetailToolbar() }

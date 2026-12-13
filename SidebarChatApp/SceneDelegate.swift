@@ -16,9 +16,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard restoreHiddenChatSidebar else { return }
         restoreHiddenChatSidebar = false
         guard let tabs = window?.rootViewController as? ConversationTabBarController,
-              (tabs.selectedViewController as? ChatTabViewController)?.hasSelectedSplitConversation == true,
+              let chat = tabs.selectedViewController as? ChatTabViewController,
+              chat.hasSelectedSplitConversation,
               tabs.sidebar.preferredPlacement == .sidebar else { return }
-        tabs.sidebar.preferredLayout = .overlap
+        tabs.sidebar.preferredLayout = chat.splitChat.conversationSidebarLayout
         tabs.sidebar.isHidden = true
     }
 

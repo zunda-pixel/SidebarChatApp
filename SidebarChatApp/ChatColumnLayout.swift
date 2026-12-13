@@ -31,7 +31,7 @@ struct SavedListWidth {
 /// Only values are computed here. `ChatSplitViewController.updateColumnGeometry()` applies them to
 /// UIKit in a fixed order, because each split width setter lays out synchronously.
 struct ChatColumnLayout {
-    /// The window's width.
+    /// Chat's available width after accounting for a persistent tiled sidebar.
     var fullWidth: CGFloat
     /// The Duo hinge's midpoint when it divides the window vertically.
     var hingePosition: CGFloat?
@@ -47,7 +47,7 @@ struct ChatColumnLayout {
     var hasSelectionSummary: Bool
     /// How far the split extends past the trailing edge for a sliding contact inspector.
     var contactInspectorOffset: CGFloat
-    /// The list column's share of the window beside a conversation, which dragging the divider changes.
+    /// The list column's share of the available width beside a conversation, which dragging the divider changes.
     var listFraction: CGFloat = Self.defaultListFraction
     /// Whether the settled split lets the person drag the divider. UIKit then resizes the columns
     /// within `minimumListWidth...maximumListWidth`.
@@ -64,7 +64,7 @@ struct ChatColumnLayout {
     private static let overscrollResponse: CGFloat = 0.55
     private static let overscrollLimit: CGFloat = 320
 
-    /// The widest list beside a conversation: half the window, leaving the other half to the detail
+    /// The widest list beside a conversation: half the available width, leaving the other half to the detail
     /// and the vertical toolbar.
     var maximumListWidth: CGFloat { max(Self.minimumListWidth, fullWidth / 2) }
 

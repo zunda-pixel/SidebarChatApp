@@ -51,14 +51,43 @@ def main():
         tap(name + "-contact", "Close")
         journey.wait(name + "-returned", check_header)
 
+    def check_tiled(entries, contact):
+        journey.element(entries, "Hide Sidebar", "Button")
+        sidebar = journey.element(entries, "Chat", "StaticText")
+        journey.element(entries, "Select", "Button")
+        row = journey.element(entries, "Alex Morgan", "StaticText")
+        title = journey.element(entries, contact, "Button")
+        composer = journey.element(entries, "Message", "TextArea")
+        require(sidebar["x"] + sidebar["width"] <= row["x"],
+                "Tile the sidebar beside the list instead of covering it")
+        edge = row["x"] + row["width"]
+        require(edge <= title["x"] and edge <= composer["x"]
+                and composer["x"] + composer["width"] <= journey.screen["width"],
+                "Keep the conversation inside the remaining width")
+        return row["x"]
+
     rotate("landscape-left")
-    if journey.wait("home", lambda entries: any(e.get("label") == "Hide Sidebar" for e in entries)):
-        tap("hide", "Hide Sidebar")
-    tap("chat", "Chat", "RadioButton")
-    tap("list", "Jamie Chen", "StaticText")
+    if journey.wait("home", lambda entries: any(e.get("label") == "Toggle sidebar" for e in entries)):
+        tap("show", "Toggle sidebar")
+    tap("chat", "Chat", "StaticText")
+    for name, contact in (("tiled", "Alex Morgan"), ("switched", "Jamie Chen")):
+        row = journey.wait(name + "-row", lambda entries: journey.element(entries, contact, "StaticText"))
+        journey.tap(row)
+        left = journey.wait(name, lambda entries: check_tiled(entries, contact))
+        require(abs(row["x"] - left) <= 1, "Keep the sidebar stationary across selection")
+    journey.run("screenshot", "--output", str(args.output / "tiled.png"))
+    tap("tiled-select", "Select")
+    tap("tiled-done", "Done")
+    journey.wait("tiled-restored", lambda entries: check_tiled(entries, "Jamie Chen"))
+    tap("hide", "Hide Sidebar")
     verify_controls("landscape")
     rotate("portrait")
     verify_controls("portrait")
+    rotate("landscape-left")
+    tap("reopen", "Toggle sidebar")
+    journey.wait("retiled", lambda entries: check_tiled(entries, "Jamie Chen"))
+    tap("hide-again", "Hide Sidebar")
+    journey.wait("wide-restored", check_header)
     tap("search", "Search Conversations", "TextField")
     journey.wait("scope", lambda entries: journey.element(entries, "Messages", "RadioButton"))
     print(f"iPad Chat controls passed. Evidence in {args.output}")

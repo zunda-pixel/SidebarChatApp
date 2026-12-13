@@ -1,9 +1,32 @@
 import AnimationTesting
 import UIKit
 
-/// The tiled sidebar: opening it clears the conversation, and selecting a row while it moves
-/// reverses it toward the newly selected conversation.
+/// The tiled sidebar can stay beside both Chat columns on a wide iPad.
 extension ChatSplitViewController {
+    /// While hidden, reserve the native sidebar minimum. When tiled, use its actual width.
+    /// A half-width list should leave at least 400 pt for the conversation.
+    var conversationSidebarLayout: UITabBarController.Sidebar.Layout {
+        guard traitCollection.userInterfaceIdiom == .pad,
+              let window = viewIfLoaded?.window else { return .overlap }
+        let availableWidth = min(view.bounds.width, window.bounds.width - ChatColumnLayout.minimumListWidth)
+        return availableWidth >= 800 ? .tile : .overlap
+    }
+
+    var hidesSidebarForDetail: Bool {
+        guard let sidebar = splitSidebar, !sidebar.isHidden else { return false }
+        return sidebar.preferredLayout != .tile || conversationSidebarLayout != .tile
+    }
+
+    func adaptSidebarAfterResize() {
+        guard traitCollection.userInterfaceIdiom == .pad, showsDetailColumn,
+              sidebarTransition == nil, let sidebar = splitSidebar else { return }
+        if sidebar.isHidden {
+            sidebar.preferredLayout = conversationSidebarLayout
+        } else if sidebar.preferredLayout == .tile, conversationSidebarLayout != .tile {
+            sidebar.isHidden = true
+        }
+    }
+
     func conversationRowDuringSidebarTransition(
         at point: CGPoint,
         in window: UIWindow
@@ -41,20 +64,23 @@ extension ChatSplitViewController {
         // detail. Keep the messages at their settled width so the flipped list is not resized
         // inside the animation, which would shift its scroll position and edge effect.
         messagesMinimumWidth.isActive = false
-        if sidebar.isHidden, selection.detailID != nil {
+        if sidebar.isHidden, selection.detailID != nil, conversationSidebarLayout == .overlap {
             messages.view.layoutIfNeeded()
             messagesMinimumWidth.constant = messages.view.bounds.width
             messagesMinimumWidth.isActive = true
         }
+        // The list has already cleared its selected row on an explicit deselection.
+        let keepsSelection = conversationSidebarLayout == .tile
+            && (list.selectedConversationID != nil || hasSelectionSummary)
         // Mount the glass over trash before the sidebar animator captures its starting frame.
-        if !sidebar.isHidden, hasSelectionSummary, !UIAccessibility.isReduceMotionEnabled {
+        if !sidebar.isHidden, !keepsSelection, hasSelectionSummary, !UIAccessibility.isReduceMotionEnabled {
             prepareSelectionToolbarTransition()
         }
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
             if sidebar.isHidden {
                 showPendingConversation()
-            } else if sidebar.preferredLayout == .tile || hasSelectionSummary {
+            } else if !keepsSelection, sidebar.preferredLayout == .tile || hasSelectionSummary {
                 // Clear the retained conversation first so ending selection cannot restore it.
                 clearConversationSelection()
                 if hasSelectionSummary {
@@ -76,7 +102,7 @@ extension ChatSplitViewController {
             messagesMinimumWidth.isActive = false
             if sidebar.isHidden {
                 showPendingConversation()
-                sidebar.preferredLayout = selection.isSelected ? .overlap : .tile
+                sidebar.preferredLayout = selection.isSelected ? conversationSidebarLayout : .tile
             }
             if !selection.isSelected {
                 clearDetailContent()

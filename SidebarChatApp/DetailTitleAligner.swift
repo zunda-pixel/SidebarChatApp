@@ -159,7 +159,7 @@ final class DetailTitleAligner: NSObject {
               let control,
               let geometry = geometry() else { return }
         let leading = CGPoint(x: width + titleInset, y: 0)
-        control.frame.origin.x = geometry.navigationBar.convert(leading, from: geometry.window).x
+        control.frame.origin.x = geometry.navigationBar.convert(leading, from: geometry.listColumn).x
     }
 
     private func correctTitle() {

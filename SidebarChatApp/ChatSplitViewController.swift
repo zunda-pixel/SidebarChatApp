@@ -350,7 +350,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     var columnLayout: ChatColumnLayout {
         ChatColumnLayout(
-            fullWidth: view.window?.bounds.width ?? view.bounds.width,
+            fullWidth: conversationSidebarLayout == .tile
+                ? view.bounds.width : (view.window?.bounds.width ?? view.bounds.width),
             hingePosition: hingePosition,
             toolbarInset: view.safeAreaInsets.right,
             boundsWidth: view.bounds.width,
@@ -392,6 +393,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateListResizing()
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.isTransitioningSize = false
+            self?.adaptSidebarAfterResize()
             self?.updateListResizing()
         }
     }
@@ -477,8 +479,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     private func openConversation(_ id: Conversation.ID) {
         guard let conversation = messageSession.conversation(withID: id) else { return }
-        prepareConversationDetail(conversation)
-        if let sidebar = splitSidebar, sidebarTransition != nil || !sidebar.isHidden {
+        let hidesSidebar = hidesSidebarForDetail
+        prepareConversationDetail(conversation, hidesSidebar: hidesSidebar)
+        if let sidebar = splitSidebar, hidesSidebar || (sidebarTransition != nil && sidebar.isHidden) {
             selection.pendingID = id
             if !sidebar.isHidden { sidebar.isHidden = true }
         } else if selection.isSelected {
@@ -488,13 +491,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
     }
 
-    private func prepareConversationDetail(_ conversation: Conversation) {
+    private func prepareConversationDetail(_ conversation: Conversation, hidesSidebar: Bool) {
         let id = conversation.id
         interruptSummaryDismissal()
-        if let sidebar = tabBarController?.sidebar,
-           sidebarTransition != nil,
-           !sidebar.isHidden,
-           sidebar.preferredLayout == .tile {
+        if hidesSidebar, sidebarTransition != nil, splitSidebar?.preferredLayout == .tile {
             // Resolve the list-only geometry before UIKit reverses the sidebar. Dropping the
             // outgoing inset narrows the column but not the list. Animate it with UIKit's
             // sidebar spring so the list stays inside its column instead of being clipped.
@@ -532,7 +532,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 messages.layoutMessagesBeforeOpening()
             }
             startTitleAlignment(
-                followingPane: sidebarTransition != nil || splitSidebar?.isHidden != false,
+                followingPane: sidebarTransition != nil || !hidesSidebar,
                 handoff: .conversation
             )
         }
@@ -592,7 +592,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         selection.isSelected = true
         if sidebarTransition == nil {
             AppInstrumentation.shared.measure("open.sidebarMode") {
-                tabBarController?.sidebar.preferredLayout = .overlap
+                tabBarController?.sidebar.preferredLayout = conversationSidebarLayout
             }
         }
         updateScrollIndicator()

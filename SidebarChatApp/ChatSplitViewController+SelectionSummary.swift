@@ -52,12 +52,13 @@ extension ChatSplitViewController {
         let summary = count.map(prepareSelectionSummary)
         let animateList = view.window != nil && !UIAccessibility.isReduceMotionEnabled
         let animate = !selection.isSelected && animateList
+        let hidesSidebar = summary != nil && hidesSidebarForDetail
         let update = {
             self.selectionSummary.controller = summary
             self.dividerHandle.attachDetailHalf(to: summary?.view ?? self.detailNavigation.view)
             if summary != nil {
                 self.navigationItem.setRightBarButton(nil, animated: false)
-                self.splitSidebar?.isHidden = true
+                if hidesSidebar { self.splitSidebar?.isHidden = true }
                 self.separator.isHidden = false
             } else {
                 if !animate { self.split.setViewController(self.detailNavigation, for: .secondary) }
@@ -101,7 +102,6 @@ extension ChatSplitViewController {
         if startingFromList {
             selectionSummary.searchCenterOffset -= searchBarAligner.appliedOffset
         }
-        let hidesSidebar = summary != nil && splitSidebar?.isHidden == false
         animatePaneResize(withSidebar: hidesSidebar) {
             update()
             updateList(self.selectionSummary.toolbar == nil)
