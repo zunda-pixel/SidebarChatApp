@@ -84,6 +84,11 @@ extension ChatSplitViewController {
         }
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
+            // Move both columns in UIKit's sidebar animation so the bubbles
+            // track the conversation's trailing edge as the inspector leaves.
+            if !sidebar.isHidden, isLandscapePad, showsContact {
+                hideContact()
+            }
             if sidebar.isHidden {
                 showPendingConversation()
             } else if !keepsSelection, sidebar.preferredLayout == .tile || hasSelectionSummary {

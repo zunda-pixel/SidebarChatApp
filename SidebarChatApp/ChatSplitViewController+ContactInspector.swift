@@ -4,7 +4,7 @@ import UIKit
 /// the inspector in from past the trailing edge, so the conversation narrows only from that edge.
 extension ChatSplitViewController {
     // Use the window, since a tiled sidebar also changes the split's own width.
-    private var isLandscapePad: Bool {
+    var isLandscapePad: Bool {
         guard traitCollection.userInterfaceIdiom == .pad, let window = view.window else { return false }
         return window.bounds.width > window.bounds.height
     }

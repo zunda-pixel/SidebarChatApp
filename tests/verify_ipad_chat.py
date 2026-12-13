@@ -75,6 +75,12 @@ def check_contact_layout(entries, screen, *, expanded=False):
     return Journey.element(entries, "Close", "Button")
 
 
+def check_sidebar_dismissed_contact(entries):
+    require(not any(item.get("uniqueId") == "Contact details" or item.get("label") == "Close"
+                    for item in entries), "Opening the landscape sidebar must dismiss contact details")
+    Journey.element(entries, "Expand Conversation", "Button")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True)
@@ -178,8 +184,16 @@ def main():
     tap("portrait-hide", "Hide Sidebar")
     journey.wait("portrait-returned-from-overlay", check_header)
     rotate("landscape-left")
+    tap("open-contact-before-sidebar", "Jamie Chen")
+    journey.wait("contact-before-sidebar", lambda entries: check_contact_layout(entries, journey.screen))
     tap("reopen", "Toggle sidebar")
-    journey.wait("retiled", lambda entries: check_tiled(entries, "Jamie Chen"))
+
+    def check_retiled(entries):
+        check_sidebar_dismissed_contact(entries)
+        return check_tiled(entries, "Jamie Chen")
+
+    journey.wait("retiled", check_retiled)
+    journey.run("screenshot", "--output", str(args.output / "retiled.png"))
     tap("return-home", "Home", "StaticText")
     journey.wait("home-list", lambda entries: journey.element(entries, "Item 1", "StaticText"))
     tap("return-chat", "Chat", "StaticText")
