@@ -85,8 +85,9 @@ extension ChatSplitViewController {
             messagesMinimumWidth.isActive = true
         }
         // The list has already cleared its selected row on an explicit deselection.
+        // Portrait uses the space beside the sidebar for the list alone.
         let keepsSelection = conversationSidebarLayout == .tile
-            && (list.selectedConversationID != nil || hasSelectionSummary)
+            && (hasSelectionSummary || (isLandscapePad && list.selectedConversationID != nil))
         // Mount the glass over trash before the sidebar animator captures its starting frame.
         if !sidebar.isHidden, !keepsSelection, hasSelectionSummary, !UIAccessibility.isReduceMotionEnabled {
             prepareSelectionToolbarTransition()

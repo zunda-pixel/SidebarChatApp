@@ -206,17 +206,12 @@ def main():
     verify_controls("landscape")
     rotate("portrait")
     verify_controls("portrait")
-    tap("portrait-open", "Toggle sidebar")
-    journey.wait("portrait-conversation", lambda entries: check_tiled(entries, "Jamie Chen"))
-    journey.run("screenshot", "--output", str(args.output / "portrait-conversation.png"))
-    tap("portrait-hide", "Hide Sidebar")
-    journey.wait("portrait-returned", check_header)
-    tap("portrait-deselect", "Jamie Chen", "StaticText")
-    tap("portrait-list-hide", "Hide Sidebar")
-    tap("portrait-list-open", "Toggle sidebar")
 
     def portrait_list(entries):
         check_chat_header(entries, opened=True)
+        require(not any(e["role"] == "Button" and e.get("label") in ("Jamie Chen", "Expand Conversation")
+                        or e["role"] == "TextArea" and e.get("label") == "Message" for e in entries),
+                "Clear the active conversation when opening the portrait sidebar")
         sidebar = journey.element(entries, "Chat", "StaticText")
         search = journey.element(entries, "Search Conversations", "TextField")
         row = journey.element(entries, "Jamie Chen", "StaticText")
@@ -226,6 +221,12 @@ def main():
                 "Fill the remaining portrait width with the list")
         return row
 
+    tap("portrait-open", "Toggle sidebar")
+    journey.wait("portrait-deselected", portrait_list)
+    journey.run("screenshot", "--output", str(args.output / "portrait-deselected.png"))
+    tap("portrait-list-hide", "Hide Sidebar")
+    journey.wait("portrait-list-closed", lambda entries: journey.list_only(entries, sidebar=False))
+    tap("portrait-list-open", "Toggle sidebar")
     row = journey.wait("portrait-list", portrait_list)
     journey.run("screenshot", "--output", str(args.output / "portrait-list.png"))
     journey.tap(row)
