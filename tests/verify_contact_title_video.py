@@ -64,7 +64,6 @@ def verify_ipad_expanded(path):
     ]
     data = subprocess.check_output(command)
     positions = []
-    sidebar_overlap = 0
     size = width * height * 3
     for start in range(0, len(data), size):
         # Use the center strip so a compressed edge pixel can't change the diameter.
@@ -76,16 +75,11 @@ def verify_ipad_expanded(path):
         left = min(avatar)
         diameter = max(avatar) - left + 1
         if abs(diameter - 36) > 2:
-            # The moving gray sidebar can overlap the rim. A white cut inside
-            # the conversation is a different defect from that native overlap.
-            neighbor = pixel(strip, width * (height // 2) + left - 5, 0)
-            if not (left > 26 and 18 <= diameter < 34 and 205 <= min(neighbor) <= 240):
-                raise ValueError(f"Avatar clipped inside the conversation at frame {len(positions)}")
-            sidebar_overlap += 1
+            raise ValueError(f"Expanded conversation avatar is {diameter} pt wide at frame {len(positions)}")
         positions.append(left)
     if len(positions) < 30 or positions[0] < 300 or min(positions) > 28:
         raise ValueError("Record from the expanded conversation beside the sidebar through contact opening")
-    print(f"No white band across {len(positions)} frames, sidebar touched avatar in {sidebar_overlap}")
+    print(f"Expanded conversation avatar stayed visible across {len(positions)} frames")
 
 
 def verify(path, tolerance):

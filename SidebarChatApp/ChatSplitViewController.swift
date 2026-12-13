@@ -356,7 +356,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     var columnLayout: ChatColumnLayout {
-        ChatColumnLayout(
+        // Keep the hidden list and its negative leading offset fixed as the sidebar moves.
+        let offscreenWidth = detailIsExpanded && isLandscapePad ? split.primaryColumnWidth : nil
+        return ChatColumnLayout(
             fullWidth: conversationSidebarLayout == .tile
                 ? view.bounds.width : (view.window?.bounds.width ?? view.bounds.width),
             hingePosition: hingePosition,
@@ -372,7 +374,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             contactInspectorOffset: contactInspectorOffset,
             listFraction: divider.savedWidth.fraction,
             allowsListResize: allowsListResize,
-            draggedWidth: allowsListResize ? divider.draggedWidth : nil,
+            draggedWidth: allowsListResize ? divider.draggedWidth : offscreenWidth,
             keepsDividerWidth: showsDetailColumn
                 && hingePosition == nil
                 && (divider.savedWidth.isPinned || hasSelectionSummary)
