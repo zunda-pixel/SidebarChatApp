@@ -54,6 +54,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         greaterThanOrEqualToConstant: 0
     )
     private(set) var detailSizeTransition: UUID?
+    private var usesTopRow = false
+    private lazy var splitBelowTabs = split.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(
         equalTo: view.trailingAnchor
@@ -153,14 +155,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         addChild(split)
         split.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(split.view)
-        // Keep scrolling content inside the columns, below the iPad tab strip.
-        let belowTabs = traitCollection.userInterfaceIdiom == .pad
-        let top = belowTabs ? view.safeAreaLayoutGuide.topAnchor : view.topAnchor
-        if belowTabs { split.view.clipsToBounds = true }
+        let isPad = traitCollection.userInterfaceIdiom == .pad
+        if isPad { split.view.clipsToBounds = true }
         NSLayoutConstraint.activate([
             splitLeading,
             splitTrailing,
-            split.view.topAnchor.constraint(equalTo: top),
+            isPad ? splitBelowTabs : split.view.topAnchor.constraint(equalTo: view.topAnchor),
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
@@ -297,11 +297,38 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
     }
 
+    // An expansion item in the outer bar makes UIKit route accessibility hits
+    // on Select to that bar when the columns share its row.
+    var expansionHost: UINavigationItem {
+        usesTopRow ? detail.navigationItem : navigationItem
+    }
+
+    func updateHeaderPlacement() {
+        guard traitCollection.userInterfaceIdiom == .pad,
+              let navigationController, navigationController.topViewController === self,
+              let window = view.window else { return }
+        let sidebar = splitSidebar
+        let topRow = window.bounds.width > window.bounds.height
+            && sidebar?.preferredLayout == .tile && sidebar?.isHidden == false
+        guard topRow != usesTopRow else { return }
+        let movesExpansion = expansionHost.rightBarButtonItem === expansionButton
+        if movesExpansion { expansionHost.setRightBarButton(nil, animated: false) }
+        usesTopRow = topRow
+        if movesExpansion { expansionHost.setRightBarButton(expansionButton, animated: false) }
+        // Allow room for the glass above the controls without drawing over the status icons.
+        splitBelowTabs.constant = topRow ? -10 : 0
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        updateHeaderPlacement()
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // On iPad the outer bar shares its row with Home and Chat. Leave that row above both columns.
+        // Reserve the outer bar for the iPad tabs until they move into the sidebar.
         let usesOuterNavigationBar = navigationController?.isNavigationBarHidden == false
-        let topInset = usesOuterNavigationBar && traitCollection.userInterfaceIdiom != .pad
+        let topInset = usesOuterNavigationBar && (traitCollection.userInterfaceIdiom != .pad || usesTopRow)
             ? -(navigationController?.navigationBar.bounds.height ?? 0)
             : 0
         if additionalSafeAreaInsets.top != topInset {
@@ -513,10 +540,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 animated: selection.isSelected && sidebarTransition == nil
             )
         }
-        // The expansion control belongs to the stationary vertical toolbar.
+        // Install the expansion control before the columns start moving.
         if detailNavigation.transitionCoordinator == nil {
             AppInstrumentation.shared.measure("open.toolbar") {
-                navigationItem.setRightBarButton(
+                expansionHost.setRightBarButton(
                     expansionItem,
                     animated: false
                 )
@@ -697,9 +724,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         )
     }
 
-    /// Shows the detail size control in the vertical toolbar.
+    /// Restores the expansion control after returning to the conversation.
     func showExpansionButton() {
-        navigationItem.setRightBarButton(expansionItem, animated: false)
+        expansionHost.setRightBarButton(expansionItem, animated: false)
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
     }
 
@@ -733,7 +760,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         selection.isSelected = false
         endBubbleResize()
         updateScrollIndicator()
-        navigationItem.setRightBarButton(nil, animated: false)
+        expansionHost.setRightBarButton(nil, animated: false)
         setDetailExpanded(false)
         updateColumnGeometry()
     }
@@ -751,14 +778,14 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             setDetailTitle(conversation.title)
             showConversation(id)
             messages.restoreScrollPositionOnNextLayout(scrollPosition)
-            navigationItem.setRightBarButton(expansionItem, animated: false)
+            expansionHost.setRightBarButton(expansionItem, animated: false)
         }
     }
 
     func refreshRestoredDetailToolbar() {
         DispatchQueue.main.async { [weak self] in
             guard let self, isConversationOnTop else { return }
-            navigationItem.setRightBarButton(nil, animated: false)
+            expansionHost.setRightBarButton(nil, animated: false)
             showExpansionButton()
         }
     }
@@ -778,7 +805,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         guard isConversationOnTop, detailNavigation.transitionCoordinator == nil else { return }
 
         let destination = MeetingPlaceViewController()
-        navigationItem.setRightBarButton(nil, animated: false)
+        expansionHost.setRightBarButton(nil, animated: false)
         detailNavigation.pushViewController(destination, animated: true)
     }
 

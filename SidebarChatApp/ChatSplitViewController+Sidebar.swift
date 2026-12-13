@@ -78,6 +78,7 @@ extension ChatSplitViewController {
         }
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
+            updateHeaderPlacement()
             if sidebar.isHidden {
                 showPendingConversation()
             } else if !keepsSelection, sidebar.preferredLayout == .tile || hasSelectionSummary {

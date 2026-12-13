@@ -41,7 +41,7 @@ extension ChatSplitViewController {
             self?.hideContact()
         }
         contactOrigin = detailIsExpanded ? .expanded : .split
-        navigationItem.setRightBarButton(nil, animated: false)
+        expansionHost.setRightBarButton(nil, animated: false)
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         searchBarAligner.list = list.view
         searchBarAligner.start(contact: true)

@@ -4,7 +4,23 @@ import argparse
 from pathlib import Path
 import time
 
-from verify import Journey, require
+from verify import Journey, center_y, require
+
+
+def check_tiled_header(entries, contact=None):
+    toggle = Journey.element(entries, "Hide Sidebar", "Button")
+    heading = Journey.element(entries, "Conversations", "Heading")
+    select = Journey.element(entries, "Select", "Button")
+    controls = [heading, select]
+    if contact:
+        controls.append(Journey.element(entries, contact, "Button"))
+    for frame in controls:
+        require(abs(center_y(frame) - center_y(toggle)) <= 2,
+                f"Align the Chat headers with the sidebar control: {frame} vs {toggle}")
+    search = Journey.element(entries, "Search Conversations", "TextField")
+    require(heading["x"] + heading["width"] <= select["x"]
+            and select["y"] + select["height"] <= search["y"],
+            "Keep Select beside the heading and search below it")
 
 
 def main():
@@ -32,6 +48,8 @@ def main():
         require(max(item["y"] + item["height"] for item in [*tabs, toggle])
                 <= min(item["y"] for item in [title, heading, select, search]),
                 "Keep both column headers clear of the tabs")
+        require(select["y"] - (toggle["y"] + toggle["height"]) <= select["height"],
+                "Leave no empty toolbar row between the tabs and the column headers")
         require(heading["x"] + heading["width"] <= select["x"]
                 and select["x"] + select["width"] <= row["x"] + row["width"] <= title["x"],
                 "Keep Select and the contact button on their own sides of the divider")
@@ -52,9 +70,8 @@ def main():
         journey.wait(name + "-returned", check_header)
 
     def check_tiled(entries, contact):
-        journey.element(entries, "Hide Sidebar", "Button")
+        check_tiled_header(entries, contact)
         sidebar = journey.element(entries, "Chat", "StaticText")
-        journey.element(entries, "Select", "Button")
         row = journey.element(entries, "Alex Morgan", "StaticText")
         title = journey.element(entries, contact, "Button")
         composer = journey.element(entries, "Message", "TextArea")
@@ -70,6 +87,7 @@ def main():
     if journey.wait("home", lambda entries: any(e.get("label") == "Toggle sidebar" for e in entries)):
         tap("show", "Toggle sidebar")
     tap("chat", "Chat", "StaticText")
+    journey.wait("tiled-list", check_tiled_header)
     for name, contact in (("tiled", "Alex Morgan"), ("switched", "Jamie Chen")):
         row = journey.wait(name + "-row", lambda entries: journey.element(entries, contact, "StaticText"))
         journey.tap(row)
@@ -79,6 +97,11 @@ def main():
     tap("tiled-select", "Select")
     tap("tiled-done", "Done")
     journey.wait("tiled-restored", lambda entries: check_tiled(entries, "Jamie Chen"))
+    tap("tiled-title", "Jamie Chen")
+    tap("tiled-contact", "Close")
+    tap("tiled-expand", "Expand Conversation")
+    tap("tiled-collapse", "Show Conversations")
+    journey.wait("tiled-after-collapse", lambda entries: check_tiled(entries, "Jamie Chen"))
     tap("hide", "Hide Sidebar")
     verify_controls("landscape")
     rotate("portrait")

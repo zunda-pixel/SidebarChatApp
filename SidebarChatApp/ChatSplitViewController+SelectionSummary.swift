@@ -57,12 +57,12 @@ extension ChatSplitViewController {
             self.selectionSummary.controller = summary
             self.dividerHandle.attachDetailHalf(to: summary?.view ?? self.detailNavigation.view)
             if summary != nil {
-                self.navigationItem.setRightBarButton(nil, animated: false)
+                self.expansionHost.setRightBarButton(nil, animated: false)
                 if hidesSidebar { self.splitSidebar?.isHidden = true }
                 self.separator.isHidden = false
             } else {
                 if !animate { self.split.setViewController(self.detailNavigation, for: .secondary) }
-                self.navigationItem.setRightBarButton(
+                self.expansionHost.setRightBarButton(
                     self.selection.isSelected ? self.expansionItem : nil,
                     animated: false
                 )
