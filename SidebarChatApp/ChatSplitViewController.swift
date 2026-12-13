@@ -68,10 +68,24 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     /// which is a 0.34 s perceptual duration.
     private let sidebarSpringDuration: TimeInterval = 0.34
     var hingePosition: CGFloat?
-    private lazy var expansionButton = UIBarButtonItem(
-        image: nil,
-        primaryAction: UIAction { [weak self] _ in self?.toggleDetailExpansion() }
-    )
+    private lazy var expansionButton: UIBarButtonItem = {
+        let action = UIAction { [weak self] _ in self?.toggleDetailExpansion() }
+        guard traitCollection.userInterfaceIdiom == .pad else {
+            return UIBarButtonItem(image: nil, primaryAction: action)
+        }
+        // Keep the bar's glass and a single image view. Replacing the bar item's
+        // symbol directly can fade both arrows out while the pane is moving.
+        let button = UIButton(type: .custom)
+        // The navigation bar adds 4 pt on each side for the circular glass.
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: 36),
+            button.heightAnchor.constraint(equalToConstant: 36)
+        ])
+        button.tintColor = .label
+        button.setPreferredSymbolConfiguration(.init(pointSize: 20, weight: .medium), forImageIn: .normal)
+        button.addAction(action, for: .touchUpInside)
+        return UIBarButtonItem(customView: button)
+    }()
     var selectionSummary = SelectionSummary()
     var showsDetailColumn: Bool { selection.isSelected || hasSelectionSummary }
     var isConversationOnTop: Bool {
@@ -638,7 +652,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         searchBarAligner.list = list.view
         searchBarAligner.start()
-        let reversing = detailSizeTransition != nil
         let transition = beginDetailResize()
         updateScrollIndicator()
         updateNavigationTitles()
@@ -663,12 +676,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             searchBarAligner.finish()
             if finished && selection.isSelected {
                 separator.isHidden = expanded
-                if reversing, traitCollection.userInterfaceIdiom == .pad, isConversationOnTop {
-                    // UIKit can leave the local button's image hidden after a reversal.
-                    expansionHost.setRightBarButton(nil, animated: false)
-                    detailNavigation.navigationBar.layoutIfNeeded()
-                    showExpansionButton()
-                }
             }
         }
     }
@@ -749,10 +756,15 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         let imageName = detailIsExpanded
             ? "arrow.down.right.and.arrow.up.left"
             : "arrow.up.left.and.arrow.down.right"
-        expansionButton.image = UIImage(systemName: imageName)
-        expansionButton.accessibilityLabel = detailIsExpanded
-            ? "Show Conversations"
-            : "Expand Conversation"
+        let image = UIImage(systemName: imageName)
+        let label = detailIsExpanded ? "Show Conversations" : "Expand Conversation"
+        if let button = expansionButton.customView as? UIButton {
+            button.setImage(image, for: .normal)
+            button.accessibilityLabel = label
+        } else {
+            expansionButton.image = image
+            expansionButton.accessibilityLabel = label
+        }
     }
 
     func closeConversationImmediately() {

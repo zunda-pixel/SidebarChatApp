@@ -87,6 +87,31 @@ def verify_ipad_expanded(path):
     print(f"Expanded conversation avatar stayed visible across {len(positions)} frames")
 
 
+def verify_resize_icon(path):
+    # The glass remains visible even when UIKit fades out the symbol. Measure
+    # only the dark strokes inside its center, away from the glass perimeter.
+    command = [
+        "ffmpeg", "-v", "error", "-noautorotate", "-i", path, "-vf",
+        "hflip,vflip,scale=834:1210,crop=24:24:790:42",
+        "-fps_mode", "passthrough", "-enc_time_base", "1:60000",
+        "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1",
+    ]
+    data = subprocess.check_output(command)
+    size = 24 * 24
+    if len(data) < 30 * size:
+        raise ValueError("Record the resize in light appearance")
+    for frame, start in enumerate(range(0, len(data), size)):
+        # Allow the lighter pressed state while requiring both arrowheads to remain visible.
+        pixels = data[start:start + size]
+        for corner in (0, 12):
+            ink = sum(pixels[y * 24 + x] < 128
+                      for y in range(corner, corner + 12)
+                      for x in range(corner, corner + 12))
+            if ink < 20:
+                raise ValueError(f"Resize symbol faded out at frame {frame}")
+    print(f"Resize symbol visible across {len(data) // size} frames")
+
+
 def verify_ipad_resize(path):
     """11-inch iPad Pro, portrait-upside-down, half-width list, expand then restore."""
     positions = []
@@ -107,6 +132,7 @@ def verify_ipad_resize(path):
         # At 60 fps the 0.3 s ease-in-out travels about 40 pt per frame at peak.
         if not -2 <= travel <= 60:
             raise ValueError(f"Avatar reversed or jumped at frame {i}: {left} -> {right} pt")
+    verify_resize_icon(path)
     print(f"Continuous expansion and restoration across {len(positions)} frames")
 
 
