@@ -153,10 +153,14 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         addChild(split)
         split.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(split.view)
+        // Keep scrolling content inside the columns, below the iPad tab strip.
+        let belowTabs = traitCollection.userInterfaceIdiom == .pad
+        let top = belowTabs ? view.safeAreaLayoutGuide.topAnchor : view.topAnchor
+        if belowTabs { split.view.clipsToBounds = true }
         NSLayoutConstraint.activate([
             splitLeading,
             splitTrailing,
-            split.view.topAnchor.constraint(equalTo: view.topAnchor),
+            split.view.topAnchor.constraint(equalTo: top),
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
@@ -176,6 +180,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         listColumn.setContentScrollView(list.collectionView, for: .bottom)
         list.didMove(toParent: listColumn)
         list.installSelectionControls(in: listColumn)
+        guard list.usesSelectionToolbar else { return }
         // The detail exits behind the toolbar. Keep Select anchored to the visible list edge.
         let selectBar = list.selectBar
         guard let bar = listColumn.navigationController?.navigationBar else { return }
@@ -232,7 +237,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     private func updateListBarContainer(searchIsActive: Bool) {
         // Focused search includes a close button and no longer uses the resting field width.
         if searchIsActive { searchBarAligner.stop() }
-        guard let primary = listColumn.navigationController else { return }
+        guard list.usesSelectionToolbar, let primary = listColumn.navigationController else { return }
         let behavior: UIBarContainerBehavior = searchIsActive
             && showsDetailColumn ? .automatic : .local
         guard primary.barContainerBehavior != behavior else { return }
@@ -294,9 +299,9 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // The outer navigation bar owns the header in both sidebar positions.
+        // On iPad the outer bar shares its row with Home and Chat. Leave that row above both columns.
         let usesOuterNavigationBar = navigationController?.isNavigationBarHidden == false
-        let topInset = usesOuterNavigationBar
+        let topInset = usesOuterNavigationBar && traitCollection.userInterfaceIdiom != .pad
             ? -(navigationController?.navigationBar.bounds.height ?? 0)
             : 0
         if additionalSafeAreaInsets.top != topInset {
@@ -313,7 +318,8 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     func updateNavigationTitles() {
         let group = tabBarController.flatMap { tabs in
-            allowsSidebarButtonOverride && tabs.sidebar.isAvailable && tabs.sidebar.isHidden
+            allowsSidebarButtonOverride && tabs.traitCollection.userInterfaceIdiom != .pad
+                && tabs.sidebar.isAvailable && tabs.sidebar.isHidden
                 ? sidebarToggleBarButtonItemGroup(for: tabs)
                 : nil
         }

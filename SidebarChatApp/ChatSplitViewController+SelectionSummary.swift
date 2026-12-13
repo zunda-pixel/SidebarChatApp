@@ -130,7 +130,7 @@ extension ChatSplitViewController {
     }
 
     func prepareSelectionToolbarTransition() {
-        guard selectionSummary.toolbar == nil,
+        guard list.usesSelectionToolbar, selectionSummary.toolbar == nil,
               let navigation = listColumn.navigationController else { return }
         let transition = SelectionToolbarTransition(
             toolbar: navigation.toolbar,

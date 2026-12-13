@@ -163,12 +163,14 @@ final class ChatListViewController: UICollectionViewController,
         return idsChanged
     }
 
+    var usesSelectionToolbar: Bool {
+        presentation == .split && traitCollection.userInterfaceIdiom != .pad
+    }
+
     func installSelectionControls(in host: UIViewController) {
         selectionHost = host
         host.definesPresentationContext = true
-        host.navigationItem.preferredSearchBarPlacement = presentation == .stack
-            ? .stacked
-            : .integrated
+        host.navigationItem.preferredSearchBarPlacement = usesSelectionToolbar ? .integrated : .stacked
         host.navigationItem.hidesSearchBarWhenScrolling = presentation == .stack
         updateNavigationItems(animated: false)
     }
@@ -177,7 +179,7 @@ final class ChatListViewController: UICollectionViewController,
         guard let host = selectionHost else { return }
         let item = host.navigationItem
         if updatesToolbar { updateSelectionToolbar(animated: animated) }
-        if presentation == .split {
+        if usesSelectionToolbar {
             item.setRightBarButtonItems([selectBarSpace], animated: false)
             selectBar.topItem?.setRightBarButton(
                 isInSelectionMode ? doneItem : selectItem,
@@ -204,16 +206,17 @@ final class ChatListViewController: UICollectionViewController,
         item.searchBarPlacementBarButtonItem.identifier = toolbarTransitionIdentifier
         trashItem.identifier = toolbarTransitionIdentifier
         if !isInSelectionMode {
-            item.searchBarPlacementAllowsToolbarIntegration = presentation == .split
+            item.searchBarPlacementAllowsToolbarIntegration = usesSelectionToolbar
             item.searchController = searchControls.controller
             searchControls.controller.searchBar.text = search.text
         }
-        let toolbarItems: [UIBarButtonItem] = switch presentation {
-        case .stack: []
-        case .split: isInSelectionMode ? [
-                .flexibleSpace(),
-                trashItem
-            ] : [item.searchBarPlacementBarButtonItem]
+        let toolbarItems: [UIBarButtonItem]
+        if usesSelectionToolbar {
+            toolbarItems = isInSelectionMode
+                ? [.flexibleSpace(), trashItem]
+                : [item.searchBarPlacementBarButtonItem]
+        } else {
+            toolbarItems = []
         }
         // Keep the outgoing search view attached until UIKit matches the toolbar items.
         host.setToolbarItems(toolbarItems, animated: animated)
