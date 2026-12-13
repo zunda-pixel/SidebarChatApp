@@ -450,6 +450,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 detailIsExpanded ? layout.expandedDetailWidth : layout.splitDetailWidth
             )
         }
+        // Lock the offscreen list before relaxing the secondary minimum. Each setter
+        // lays out immediately, so an unconstrained list can briefly crush the message rows.
+        if detailIsExpanded, traitCollection.userInterfaceIdiom == .pad,
+           split.maximumPrimaryColumnWidth != layout.maximumPrimaryWidth {
+            split.maximumPrimaryColumnWidth = layout.maximumPrimaryWidth
+        }
         if split.minimumSecondaryColumnWidth != layout.minimumSecondaryWidth {
             split.minimumSecondaryColumnWidth = layout.minimumSecondaryWidth
         }
