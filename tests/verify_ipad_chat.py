@@ -7,6 +7,21 @@ import time
 from verify import Journey, center_y, require
 
 
+def check_column_height(entries, screen, *, contact=False):
+    # The list can slide away for the inspector. The message pane and its
+    # neighbor must still fill the window behind the status bar.
+    columns = [item for item in entries if item["role"] == "Group"
+               and item["frame"]["height"] > screen["height"] / 2]
+    require(len(columns) >= 2, "Expected split Chat columns")
+    if contact:
+        require(any(item.get("uniqueId") == "Contact details" for item in columns),
+                "Expected the contact inspector beside the conversation")
+    for item in columns:
+        frame = item["frame"]
+        require(abs(frame["y"]) <= 1 and abs(frame["height"] - screen["height"]) <= 1,
+                f"Extend each column to the screen edges, including the status bar: {frame}")
+
+
 def sidebar_control(entries, *, opened):
     require(not any(item.get("role") == "RadioButton" and item.get("label") in ("Home", "Chat")
                     for item in entries), "Keep Home and Chat in the sidebar only")
@@ -55,6 +70,7 @@ def main():
 
     def check_header(entries):
         check_chat_header(entries, opened=False, contact="Jamie Chen")
+        check_column_height(entries, journey.screen)
         title = journey.element(entries, "Jamie Chen", "Button")
         heading = journey.element(entries, "Conversations", "Heading")
         select = journey.element(entries, "Select", "Button")
@@ -69,18 +85,30 @@ def main():
                 "Keep search between the header and the first row")
         return select
 
+    def verify_contact(name):
+        tap(name + "-title", "Jamie Chen")
+
+        def contact_close(entries):
+            close = journey.element(entries, "Close", "Button")
+            check_column_height(entries, journey.screen, contact=True)
+            return close
+
+        close = journey.wait(name + "-contact", contact_close)
+        journey.run("screenshot", "--output", str(args.output / f"{name}-contact.png"))
+        journey.tap(close)
+
     def verify_controls(name):
         select = journey.wait(name, check_header)
         journey.run("screenshot", "--output", str(args.output / f"{name}.png"))
         journey.tap(select)
         tap(name + "-done", "Done")
         journey.wait(name + "-restored", check_header)
-        tap(name + "-title", "Jamie Chen")
-        tap(name + "-contact", "Close")
+        verify_contact(name)
         journey.wait(name + "-returned", check_header)
 
     def check_tiled(entries, contact):
         check_chat_header(entries, opened=True, contact=contact)
+        check_column_height(entries, journey.screen)
         sidebar = journey.element(entries, "Chat", "StaticText")
         row = journey.element(entries, "Alex Morgan", "StaticText")
         title = journey.element(entries, contact, "Button")
@@ -109,8 +137,7 @@ def main():
     tap("tiled-select", "Select")
     tap("tiled-done", "Done")
     journey.wait("tiled-restored", lambda entries: check_tiled(entries, "Jamie Chen"))
-    tap("tiled-title", "Jamie Chen")
-    tap("tiled-contact", "Close")
+    verify_contact("tiled")
     tap("tiled-expand", "Expand Conversation")
     tap("tiled-collapse", "Show Conversations")
     journey.wait("tiled-after-collapse", lambda entries: check_tiled(entries, "Jamie Chen"))

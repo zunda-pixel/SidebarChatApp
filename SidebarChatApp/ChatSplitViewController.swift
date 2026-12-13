@@ -153,20 +153,30 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         addChild(split)
         split.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(split.view)
-        let isPad = traitCollection.userInterfaceIdiom == .pad
-        // Allow the iPad title glass to extend above the safe area while clipping
-        // scrolling messages before they reach the status icons.
-        if isPad { split.view.clipsToBounds = true }
-        let top = isPad
-            ? split.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: -10)
-            : split.view.topAnchor.constraint(equalTo: view.topAnchor)
+        // Extend every column under the status bar. The local navigation bars
+        // use the safe area to position their controls.
         NSLayoutConstraint.activate([
             splitLeading,
             splitTrailing,
-            top,
+            split.view.topAnchor.constraint(equalTo: view.topAnchor),
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
+
+        // Keep the status text legible over scrolling content without covering
+        // the navigation bars or giving the conversation a scroll edge effect.
+        if traitCollection.userInterfaceIdiom == .pad {
+            let material = StatusBarMaterial(effect: UIBlurEffect(style: .systemThinMaterial))
+            material.isUserInteractionEnabled = false
+            material.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(material)
+            NSLayoutConstraint.activate([
+                material.topAnchor.constraint(equalTo: view.topAnchor),
+                material.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+                material.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                material.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+            ])
+        }
     }
 
     private func installList() {
@@ -863,6 +873,21 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         messages.alignComposerTrailing(composerTrailing)
         messages.didMove(toParent: detail)
         updateExpansionButton()
+    }
+}
+
+private final class StatusBarMaterial: UIVisualEffectView {
+    private let gradient = CAGradientLayer()
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != gradient.bounds.size else { return }
+        let maskView = UIView(frame: bounds)
+        gradient.frame = maskView.bounds
+        gradient.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
+        gradient.locations = [0, 0.6, 1]
+        maskView.layer.addSublayer(gradient)
+        mask = maskView
     }
 }
 
