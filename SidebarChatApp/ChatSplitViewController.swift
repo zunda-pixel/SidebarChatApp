@@ -265,6 +265,11 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         updateNavigationTitles()
     }
 
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        clearRetainedConversationIfTiledInPortrait()
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         allowsSidebarButtonOverride = false

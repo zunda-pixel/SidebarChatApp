@@ -231,6 +231,21 @@ def main():
     journey.run("screenshot", "--output", str(args.output / "portrait-list.png"))
     journey.tap(row)
     journey.wait("portrait-selected", check_header)
+
+    tap("portrait-multi", "Select")
+    tap("portrait-check", "Alex Morgan", "StaticText")
+    tap("portrait-multi-sidebar", "Toggle sidebar")
+
+    def checked_with_sidebar(entries):
+        sidebar_control(entries, opened=True)
+        trash = next((e for e in entries if e.get("label") == "Delete Selected Conversations"), None)
+        require(trash and trash.get("value") == "1 conversation selected",
+                "Keep the checked row while clearing the underlying conversation")
+        return journey.element(entries, "Done", "Button")
+
+    journey.tap(journey.wait("portrait-checked", checked_with_sidebar))
+    journey.tap(journey.wait("portrait-after-done", portrait_list))
+    journey.wait("portrait-reselected", check_header)
     rotate("landscape-left")
     tap("open-contact-before-sidebar", "Jamie Chen")
     journey.wait("contact-before-sidebar", lambda entries: check_contact_layout(entries, journey.screen))
@@ -246,6 +261,17 @@ def main():
     journey.wait("home-list", lambda entries: journey.element(entries, "Item 1", "StaticText"))
     tap("return-chat", "Chat", "StaticText")
     journey.wait("returned-chat", lambda entries: check_tiled(entries, "Jamie Chen"))
+    tap("landscape-home", "Home", "StaticText")
+    journey.wait("landscape-home-list", lambda entries: journey.element(entries, "Item 1", "StaticText"))
+    rotate("portrait")
+    if journey.wait("portrait-home", lambda entries: any(e.get("label") == "Toggle sidebar" for e in entries)):
+        tap("portrait-home-open", "Toggle sidebar")
+    tap("portrait-return-chat", "Chat", "StaticText")
+    journey.tap(journey.wait("portrait-after-home", portrait_list))
+    journey.wait("portrait-after-home-selected", check_header)
+    rotate("landscape-left")
+    tap("open-again", "Toggle sidebar")
+    journey.wait("tiled-again", lambda entries: check_tiled(entries, "Jamie Chen"))
     tap("hide-again", "Hide Sidebar")
     journey.wait("wide-restored", check_header)
     tap("search", "Search Conversations", "TextField")

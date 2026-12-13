@@ -30,6 +30,18 @@ extension ChatSplitViewController {
         return sidebar.preferredLayout != .tile || !hasRoomForSidebarOnSelection
     }
 
+    // Home can open the sidebar while Chat is offscreen. During multiple selection
+    // the conversation is also retained behind the count until Done. Only a tiled
+    // sidebar reduces Chat's width; an edge overlay leaves the conversation intact.
+    func clearRetainedConversationIfTiledInPortrait() {
+        guard selection.isSelected, traitCollection.userInterfaceIdiom == .pad,
+              let window = viewIfLoaded?.window, window.bounds.width <= window.bounds.height,
+              let sidebar = splitSidebar, !sidebar.isHidden, sidebar.preferredLayout == .tile,
+              view.bounds.width < window.bounds.width else { return }
+        if showsContact { hideContact() }
+        closeConversationImmediately()
+    }
+
     func adaptSidebarAfterResize() {
         guard traitCollection.userInterfaceIdiom == .pad, showsDetailColumn,
               sidebarTransition == nil, let sidebar = splitSidebar else { return }
@@ -127,6 +139,8 @@ extension ChatSplitViewController {
             }
             if !selection.isSelected {
                 clearDetailContent()
+            } else if hasSelectionSummary {
+                clearRetainedConversationIfTiledInPortrait()
             }
             view.layoutIfNeeded()
             titleAligner.stop()
