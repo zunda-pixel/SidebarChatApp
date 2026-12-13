@@ -5,6 +5,7 @@ Record Jamie Chen opening and closing in landscape-left, light appearance,
 with default or extra-small text. Works in split and expanded conversations.
 """
 import argparse
+import subprocess
 from verify_contact_video import frames, pixel, is_received_bubble
 
 
@@ -50,6 +51,43 @@ def geometry(frame):
     raise ValueError("Received bubbles must remain visible beside the title")
 
 
+def verify_ipad_expanded(path):
+    """11-inch iPad Pro, sim-use landscape-right, default text, light appearance."""
+    # The white band clips the avatar first. Inspect its diameter in every
+    # original frame, including the first frame of the sidebar departure.
+    width, height = 400, 8
+    command = [
+        "ffmpeg", "-v", "error", "-noautorotate", "-i", path, "-vf",
+        f"transpose=cclock,scale=1210:834,crop={width}:{height}:0:50",
+        "-fps_mode", "passthrough", "-enc_time_base", "1:60000",
+        "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+    ]
+    data = subprocess.check_output(command)
+    positions = []
+    sidebar_overlap = 0
+    size = width * height * 3
+    for start in range(0, len(data), size):
+        # Use the center strip so a compressed edge pixel can't change the diameter.
+        strip = data[start:start + size]
+        colors = zip(strip[::3], strip[1::3], strip[2::3])
+        avatar = [i % width for i, color in enumerate(colors) if is_title_avatar(color)]
+        if not avatar:
+            raise ValueError(f"Expanded conversation avatar missing at frame {len(positions)}")
+        left = min(avatar)
+        diameter = max(avatar) - left + 1
+        if abs(diameter - 36) > 2:
+            # The moving gray sidebar can overlap the rim. A white cut inside
+            # the conversation is a different defect from that native overlap.
+            neighbor = pixel(strip, width * (height // 2) + left - 5, 0)
+            if not (left > 26 and 18 <= diameter < 34 and 205 <= min(neighbor) <= 240):
+                raise ValueError(f"Avatar clipped inside the conversation at frame {len(positions)}")
+            sidebar_overlap += 1
+        positions.append(left)
+    if len(positions) < 30 or positions[0] < 300 or min(positions) > 28:
+        raise ValueError("Record from the expanded conversation beside the sidebar through contact opening")
+    print(f"No white band across {len(positions)} frames, sidebar touched avatar in {sidebar_overlap}")
+
+
 def verify(path, tolerance):
     samples = [geometry(frame) for frame in frames(path)]
     if len(samples) < 30:
@@ -75,9 +113,13 @@ def verify(path, tolerance):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('recording')
+    parser.add_argument('--ipad-expanded', action='store_true', help=verify_ipad_expanded.__doc__)
     parser.add_argument('--tolerance', type=float, default=6)
     args = parser.parse_args()
     try:
-        verify(args.recording, args.tolerance)
+        if args.ipad_expanded:
+            verify_ipad_expanded(args.recording)
+        else:
+            verify(args.recording, args.tolerance)
     except ValueError as error:
         parser.exit(1, str(error) + '\n')

@@ -67,8 +67,11 @@ extension ChatSplitViewController {
             UINavigationController(rootViewController: contact),
             for: .inspector
         )
-        guard detailIsExpanded, hingePosition == nil else {
-            setDetailExpanded(false)
+        // Keep the conversation list offscreen as the iPad sidebar slides. Switching
+        // to a hidden primary mid-resize clips the conversation at its old offset.
+        let keepsExpansion = detailIsExpanded && isLandscapePad
+        guard detailIsExpanded, hingePosition == nil, !keepsExpansion else {
+            if !keepsExpansion { setDetailExpanded(false) }
             startTitleAlignment(followingPane: true)
             let previousTrailingEdge = messages.trailingEdge
             split.show(.inspector)
@@ -161,7 +164,7 @@ extension ChatSplitViewController {
         if origin.restoreSidebar, selection.isSelected, isLandscapePad, conversationSidebarLayout == .tile {
             splitSidebar?.isHidden = false
         }
-        if restoresExpansion && hingePosition == nil {
+        if restoresExpansion && !detailIsExpanded && hingePosition == nil {
             // The reverse: push the split's trailing edge out until the inspector is off screen so the contact
             // slides away while the conversation widens, then return to the expanded layout, which
             // looks identical, without animating it.
