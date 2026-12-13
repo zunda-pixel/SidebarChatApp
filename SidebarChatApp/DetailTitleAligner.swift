@@ -7,12 +7,13 @@ import UIKit
 @MainActor
 final class DetailTitleAligner: NSObject {
     enum Handoff: Equatable {
-        case conversation, contact, divider
+        case conversation, contact, divider, resize
 
         var eventName: StaticString {
             switch self {
             case .conversation: ChatEvent.openHostRestore.signpost
             case .contact: ChatEvent.contactHostRestore.signpost
+            case .resize: ChatEvent.resizeHostRestore.signpost
             case .divider: ChatEvent.dividerHostRestore.signpost
             }
         }
@@ -93,7 +94,7 @@ final class DetailTitleAligner: NSObject {
             update.requiresContinuousUpdates = true
             contactLink = update
             update.isEnabled = true
-            if handoff == .conversation || handoff == .divider {
+            if handoff != .contact {
                 // Attach the live title before its first moving frame.
                 AppInstrumentation.shared.measure("title.prepare") { correctTitle() }
                 CATransaction.flush()

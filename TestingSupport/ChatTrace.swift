@@ -17,6 +17,7 @@ struct ChatEvent: Sendable {
     static let detailSize = ChatEvent("transition.detailSize")
     static let openHostRestore = ChatEvent("title.openHostRestore")
     static let contactHostRestore = ChatEvent("title.hostRestore")
+    static let resizeHostRestore = ChatEvent("title.resizeHostRestore")
     static let dividerHostRestore = ChatEvent("title.dividerHostRestore")
     static let messageSize = ChatEvent("message.size")
     static let messageDisplay = ChatEvent("message.display")

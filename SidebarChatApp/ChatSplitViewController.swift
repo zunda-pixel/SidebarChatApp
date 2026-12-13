@@ -356,8 +356,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     }
 
     var columnLayout: ChatColumnLayout {
-        // Keep the hidden list and its negative leading offset fixed as the sidebar moves.
-        let offscreenWidth = detailIsExpanded && isLandscapePad ? split.primaryColumnWidth : nil
+        // Keep the full list width as it slides offscreen. UIKit can otherwise shrink
+        // the primary column mid-expansion and change the leading offset at completion.
+        let offscreenWidth = detailIsExpanded && traitCollection.userInterfaceIdiom == .pad
+            ? split.primaryColumnWidth : nil
         return ChatColumnLayout(
             fullWidth: conversationSidebarLayout == .tile
                 ? view.bounds.width : (view.window?.bounds.width ?? view.bounds.width),
@@ -617,7 +619,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     func toggleDetailExpansion() {
         guard selection.isSelected else { return }
-        titleAligner.stop()
+        // Keep the live title on the pane during a resize, including a reversal.
+        if traitCollection.userInterfaceIdiom == .pad && hingePosition == nil {
+            startTitleAlignment(followingPane: true, handoff: .resize)
+        } else {
+            titleAligner.stop()
+        }
         let expanded = !detailIsExpanded
         if hingePosition != nil {
             setDetailExpanded(expanded)
@@ -625,6 +632,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         }
         searchBarAligner.list = list.view
         searchBarAligner.start()
+        let reversing = detailSizeTransition != nil
         let transition = beginDetailResize()
         updateScrollIndicator()
         updateNavigationTitles()
@@ -649,6 +657,12 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             searchBarAligner.finish()
             if finished && selection.isSelected {
                 separator.isHidden = expanded
+                if reversing, traitCollection.userInterfaceIdiom == .pad, isConversationOnTop {
+                    // UIKit can leave the local button's image hidden after a reversal.
+                    expansionHost.setRightBarButton(nil, animated: false)
+                    detailNavigation.navigationBar.layoutIfNeeded()
+                    showExpansionButton()
+                }
             }
         }
     }
