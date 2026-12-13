@@ -162,21 +162,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
-
-        // Keep the status text legible over scrolling content without covering
-        // the navigation bars or giving the conversation a scroll edge effect.
-        if traitCollection.userInterfaceIdiom == .pad {
-            let material = StatusBarMaterial(effect: UIBlurEffect(style: .systemThinMaterial))
-            material.isUserInteractionEnabled = false
-            material.translatesAutoresizingMaskIntoConstraints = false
-            view.addSubview(material)
-            NSLayoutConstraint.activate([
-                material.topAnchor.constraint(equalTo: view.topAnchor),
-                material.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-                material.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                material.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-            ])
-        }
     }
 
     private func installList() {
@@ -873,21 +858,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         messages.alignComposerTrailing(composerTrailing)
         messages.didMove(toParent: detail)
         updateExpansionButton()
-    }
-}
-
-private final class StatusBarMaterial: UIVisualEffectView {
-    private let gradient = CAGradientLayer()
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        guard bounds.size != gradient.bounds.size else { return }
-        let maskView = UIView(frame: bounds)
-        gradient.frame = maskView.bounds
-        gradient.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
-        gradient.locations = [0, 0.6, 1]
-        maskView.layer.addSublayer(gradient)
-        mask = maskView
     }
 }
 
