@@ -6,9 +6,13 @@ extension ChatSplitViewController {
     /// While hidden, reserve the native sidebar minimum. When tiled, use its actual width.
     /// A half-width list should leave at least 400 pt for the conversation.
     var conversationSidebarLayout: UITabBarController.Sidebar.Layout {
+        // When returning from Home, Chat isn't attached yet. Use the tab
+        // controller's window until the live column width is available.
+        let content = viewIfLoaded
         guard traitCollection.userInterfaceIdiom == .pad,
-              let window = viewIfLoaded?.window else { return .overlap }
-        let availableWidth = min(view.bounds.width, window.bounds.width - ChatColumnLayout.minimumListWidth)
+              let window = content?.window ?? tabBarController?.viewIfLoaded?.window else { return .overlap }
+        let maximumWidth = window.bounds.width - ChatColumnLayout.minimumListWidth
+        let availableWidth = min(content?.bounds.width ?? maximumWidth, maximumWidth)
         return availableWidth >= 800 ? .tile : .overlap
     }
 
@@ -78,7 +82,6 @@ extension ChatSplitViewController {
         }
         animator.addAnimations { [weak self] in
             guard let self, sidebarTransition == transition else { return }
-            updateHeaderPlacement()
             if sidebar.isHidden {
                 showPendingConversation()
             } else if !keepsSelection, sidebar.preferredLayout == .tile || hasSelectionSummary {

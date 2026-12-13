@@ -67,6 +67,15 @@ final class ConversationTabBarController: UITabBarController {
         return usesSidebar ? .sidebar : .tabBar
     }
 
+    private func applyPlacement(_ placement: UITabBarController.Sidebar.Placement) {
+        sidebar.preferredPlacement = placement
+        // On iPad a closed sidebar otherwise collapses into the top tab strip.
+        // Keep the system tab bar available in compact windows without a sidebar.
+        if traitCollection.userInterfaceIdiom == .pad {
+            setTabBarHidden(placement == .sidebar, animated: false)
+        }
+    }
+
     override func willTransition(
         to newCollection: UITraitCollection,
         with coordinator: any UIViewControllerTransitionCoordinator
@@ -95,7 +104,7 @@ final class ConversationTabBarController: UITabBarController {
         rotatingPlacement = target
         let keepsSidebarClosed = chat?.hasConversationContent == true
         if target == .sidebar, keepsSidebarClosed { sidebar.isHidden = true }
-        sidebar.preferredPlacement = target
+        applyPlacement(target)
         applyChatTransition?()
         if !coordinator.animate(
             alongsideTransition: { [weak self] _ in
@@ -122,7 +131,7 @@ final class ConversationTabBarController: UITabBarController {
             widthClass: traitCollection.horizontalSizeClass
         )
         if sidebar.preferredPlacement != placement {
-            sidebar.preferredPlacement = placement
+            applyPlacement(placement)
             (selectedViewController as? ChatTabViewController)?.schedulePresentationUpdate()
         }
     }

@@ -292,7 +292,9 @@ final class ChatTabViewController: UINavigationController, UITabBarController.Si
                 UIView.animate(withDuration: 0) { self.chat.showContact(named: name) }
             }
             setViewControllers([chat], animated: false)
-            tabBarController?.setTabBarHidden(false, animated: false)
+            if traitCollection.userInterfaceIdiom != .pad {
+                tabBarController?.setTabBarHidden(false, animated: false)
+            }
             sidebar.preferredLayout = state.conversation == nil ? .tile : chat.conversationSidebarLayout
             if state.conversation != nil {
                 sidebar.isHidden = true

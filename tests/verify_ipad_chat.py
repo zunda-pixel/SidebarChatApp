@@ -7,10 +7,26 @@ import time
 from verify import Journey, center_y, require
 
 
-def check_tiled_header(entries, contact=None):
-    toggle = Journey.element(entries, "Hide Sidebar", "Button")
+def sidebar_control(entries, *, opened):
+    require(not any(item.get("role") == "RadioButton" and item.get("label") in ("Home", "Chat")
+                    for item in entries), "Keep Home and Chat in the sidebar only")
+    buttons = [item for item in entries if item.get("role") == "Button"
+               and item.get("label") in ("Hide Sidebar", "Toggle sidebar")]
+    require(len(buttons) == 1, "Show exactly one sidebar control")
+    if opened:
+        for name in ("Home", "Chat"):
+            Journey.element(entries, name, "StaticText")
+    toggle = Journey.element(entries, "Hide Sidebar" if opened else "Toggle sidebar", "Button")
+    if not opened:
+        require(toggle["x"] < 32, "Put the sidebar toggle at the leading edge")
+    return toggle
+
+
+def check_chat_header(entries, *, opened, contact=None):
+    toggle = sidebar_control(entries, opened=opened)
     heading = Journey.element(entries, "Conversations", "Heading")
     select = Journey.element(entries, "Select", "Button")
+    require(toggle["x"] + toggle["width"] <= heading["x"], "Keep the heading clear of the toggle")
     controls = [heading, select]
     if contact:
         controls.append(Journey.element(entries, contact, "Button"))
@@ -38,18 +54,12 @@ def main():
         time.sleep(1)
 
     def check_header(entries):
-        tabs = [journey.element(entries, label, "RadioButton") for label in ("Home", "Chat")]
-        toggle = journey.element(entries, "Toggle sidebar", "Button")
+        check_chat_header(entries, opened=False, contact="Jamie Chen")
         title = journey.element(entries, "Jamie Chen", "Button")
         heading = journey.element(entries, "Conversations", "Heading")
         select = journey.element(entries, "Select", "Button")
         search = journey.conversation_search_field(entries)["frame"]
         row = journey.element(entries, "Alex Morgan", "StaticText")
-        require(max(item["y"] + item["height"] for item in [*tabs, toggle])
-                <= min(item["y"] for item in [title, heading, select, search]),
-                "Keep both column headers clear of the tabs")
-        require(select["y"] - (toggle["y"] + toggle["height"]) <= select["height"],
-                "Leave no empty toolbar row between the tabs and the column headers")
         require(heading["x"] + heading["width"] <= select["x"]
                 and select["x"] + select["width"] <= row["x"] + row["width"] <= title["x"],
                 "Keep Select and the contact button on their own sides of the divider")
@@ -70,7 +80,7 @@ def main():
         journey.wait(name + "-returned", check_header)
 
     def check_tiled(entries, contact):
-        check_tiled_header(entries, contact)
+        check_chat_header(entries, opened=True, contact=contact)
         sidebar = journey.element(entries, "Chat", "StaticText")
         row = journey.element(entries, "Alex Morgan", "StaticText")
         title = journey.element(entries, contact, "Button")
@@ -84,10 +94,12 @@ def main():
         return row["x"]
 
     rotate("landscape-left")
-    if journey.wait("home", lambda entries: any(e.get("label") == "Toggle sidebar" for e in entries)):
-        tap("show", "Toggle sidebar")
+    if journey.wait("home", lambda entries: any(e.get("label") == "Hide Sidebar" for e in entries)):
+        tap("hide-home", "Hide Sidebar")
+    journey.tap(journey.wait("home-closed", lambda entries: sidebar_control(entries, opened=False)))
+    journey.wait("home-open", lambda entries: sidebar_control(entries, opened=True))
     tap("chat", "Chat", "StaticText")
-    journey.wait("tiled-list", check_tiled_header)
+    journey.wait("tiled-list", lambda entries: check_chat_header(entries, opened=True))
     for name, contact in (("tiled", "Alex Morgan"), ("switched", "Jamie Chen")):
         row = journey.wait(name + "-row", lambda entries: journey.element(entries, contact, "StaticText"))
         journey.tap(row)
@@ -106,9 +118,18 @@ def main():
     verify_controls("landscape")
     rotate("portrait")
     verify_controls("portrait")
+    tap("portrait-open", "Toggle sidebar")
+    journey.wait("portrait-overlay", lambda entries: sidebar_control(entries, opened=True))
+    journey.run("screenshot", "--output", str(args.output / "portrait-overlay.png"))
+    tap("portrait-hide", "Hide Sidebar")
+    journey.wait("portrait-returned-from-overlay", check_header)
     rotate("landscape-left")
     tap("reopen", "Toggle sidebar")
     journey.wait("retiled", lambda entries: check_tiled(entries, "Jamie Chen"))
+    tap("return-home", "Home", "StaticText")
+    journey.wait("home-list", lambda entries: journey.element(entries, "Item 1", "StaticText"))
+    tap("return-chat", "Chat", "StaticText")
+    journey.wait("returned-chat", lambda entries: check_tiled(entries, "Jamie Chen"))
     tap("hide-again", "Hide Sidebar")
     journey.wait("wide-restored", check_header)
     tap("search", "Search Conversations", "TextField")

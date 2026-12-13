@@ -54,8 +54,6 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         greaterThanOrEqualToConstant: 0
     )
     private(set) var detailSizeTransition: UUID?
-    private var usesTopRow = false
-    private lazy var splitBelowTabs = split.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
     private lazy var splitLeading = split.view.leadingAnchor.constraint(equalTo: view.leadingAnchor)
     private lazy var splitTrailing = split.view.trailingAnchor.constraint(
         equalTo: view.trailingAnchor
@@ -156,11 +154,16 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         split.view.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(split.view)
         let isPad = traitCollection.userInterfaceIdiom == .pad
+        // Allow the iPad title glass to extend above the safe area while clipping
+        // scrolling messages before they reach the status icons.
         if isPad { split.view.clipsToBounds = true }
+        let top = isPad
+            ? split.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: -10)
+            : split.view.topAnchor.constraint(equalTo: view.topAnchor)
         NSLayoutConstraint.activate([
             splitLeading,
             splitTrailing,
-            isPad ? splitBelowTabs : split.view.topAnchor.constraint(equalTo: view.topAnchor),
+            top,
             split.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
         split.didMove(toParent: self)
@@ -300,35 +303,14 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
     // An expansion item in the outer bar makes UIKit route accessibility hits
     // on Select to that bar when the columns share its row.
     var expansionHost: UINavigationItem {
-        usesTopRow ? detail.navigationItem : navigationItem
-    }
-
-    func updateHeaderPlacement() {
-        guard traitCollection.userInterfaceIdiom == .pad,
-              let navigationController, navigationController.topViewController === self,
-              let window = view.window else { return }
-        let sidebar = splitSidebar
-        let topRow = window.bounds.width > window.bounds.height
-            && sidebar?.preferredLayout == .tile && sidebar?.isHidden == false
-        guard topRow != usesTopRow else { return }
-        let movesExpansion = expansionHost.rightBarButtonItem === expansionButton
-        if movesExpansion { expansionHost.setRightBarButton(nil, animated: false) }
-        usesTopRow = topRow
-        if movesExpansion { expansionHost.setRightBarButton(expansionButton, animated: false) }
-        // Allow room for the glass above the controls without drawing over the status icons.
-        splitBelowTabs.constant = topRow ? -10 : 0
-    }
-
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        updateHeaderPlacement()
+        traitCollection.userInterfaceIdiom == .pad ? detail.navigationItem : navigationItem
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        // Reserve the outer bar for the iPad tabs until they move into the sidebar.
+        // The two columns own their navigation bars and share the top row.
         let usesOuterNavigationBar = navigationController?.isNavigationBarHidden == false
-        let topInset = usesOuterNavigationBar && (traitCollection.userInterfaceIdiom != .pad || usesTopRow)
+        let topInset = usesOuterNavigationBar
             ? -(navigationController?.navigationBar.bounds.height ?? 0)
             : 0
         if additionalSafeAreaInsets.top != topInset {
@@ -345,7 +327,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
 
     func updateNavigationTitles() {
         let group = tabBarController.flatMap { tabs in
-            allowsSidebarButtonOverride && tabs.traitCollection.userInterfaceIdiom != .pad
+            allowsSidebarButtonOverride
                 && tabs.sidebar.isAvailable && tabs.sidebar.isHidden
                 ? sidebarToggleBarButtonItemGroup(for: tabs)
                 : nil
@@ -356,7 +338,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
                 original.item.primaryAction = original.action
             }
             nativeSidebarAction = nil
-            if let item = group?.barButtonItems.first {
+            if traitCollection.userInterfaceIdiom != .pad, let item = group?.barButtonItems.first {
                 nativeSidebarAction = (item, item.primaryAction)
                 item.primaryAction = openTiledSidebarAction
             }
