@@ -78,7 +78,10 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         selection.isSelected && detailNavigation.topViewController === detail
     }
 
-    enum ContactOrigin { case split, expanded }
+    struct ContactOrigin {
+        let wasExpanded: Bool
+        var restoreSidebar: Bool
+    }
 
     var contactOrigin: ContactOrigin? {
         didSet {
@@ -398,6 +401,7 @@ final class ChatSplitViewController: UIViewController, UINavigationControllerDel
         coordinator.animate(alongsideTransition: nil) { [weak self] _ in
             self?.isTransitioningSize = false
             self?.adaptSidebarAfterResize()
+            self?.updateContactListVisibility()
             self?.updateListResizing()
         }
     }

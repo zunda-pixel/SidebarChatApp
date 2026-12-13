@@ -54,6 +54,8 @@ extension ChatSplitViewController {
         _ sidebar: UITabBarController.Sidebar,
         animator: any UITabBarController.Sidebar.Animating
     ) {
+        // A manual reopen takes precedence over the pre-inspector sidebar state.
+        if !sidebar.isHidden { contactOrigin?.restoreSidebar = false }
         searchBarAligner.list = list.view
         searchBarAligner.start()
         let transition = UUID()

@@ -3,6 +3,21 @@ import UIKit
 /// The contact inspector beside the conversation. Opening it from an expanded conversation slides
 /// the inspector in from past the trailing edge, so the conversation narrows only from that edge.
 extension ChatSplitViewController {
+    // Use the window, since a tiled sidebar also changes the split's own width.
+    private var isLandscapePad: Bool {
+        guard traitCollection.userInterfaceIdiom == .pad, let window = view.window else { return false }
+        return window.bounds.width > window.bounds.height
+    }
+
+    func updateContactListVisibility() {
+        guard traitCollection.userInterfaceIdiom == .pad, contactOrigin?.wasExpanded == false else { return }
+        if isLandscapePad {
+            if !split.isShowing(.primary) { split.show(.primary) }
+        } else if split.isShowing(.primary) {
+            split.hide(.primary)
+        }
+    }
+
     /// The contact inspector's content. UIKit keeps its column inside the visible area as the split
     /// widens, so the slide moves the content instead.
     private var contactInspectorColumn: UIView? {
@@ -40,7 +55,10 @@ extension ChatSplitViewController {
         let contact = ContactDetailViewController(name: name) { [weak self] in
             self?.hideContact()
         }
-        contactOrigin = detailIsExpanded ? .expanded : .split
+        let hidesSidebar = isLandscapePad && splitSidebar?.isHidden == false
+        contactOrigin = ContactOrigin(wasExpanded: detailIsExpanded, restoreSidebar: hidesSidebar)
+        if hidesSidebar { splitSidebar?.isHidden = true }
+        updateContactListVisibility()
         expansionHost.setRightBarButton(nil, animated: false)
         navigationController?.setNeedsUpdateOfVerticalBarConfiguration()
         searchBarAligner.list = list.view
@@ -136,9 +154,13 @@ extension ChatSplitViewController {
     }
 
     func hideContact() {
+        guard let origin = contactOrigin else { return }
         searchBarAligner.start(contact: true)
-        let restoresExpansion = contactOrigin == .expanded && selection.isSelected
+        let restoresExpansion = origin.wasExpanded && selection.isSelected
         contactOrigin = nil
+        if origin.restoreSidebar, selection.isSelected, isLandscapePad, conversationSidebarLayout == .tile {
+            splitSidebar?.isHidden = false
+        }
         if restoresExpansion && hingePosition == nil {
             // The reverse: push the split's trailing edge out until the inspector is off screen so the contact
             // slides away while the conversation widens, then return to the expanded layout, which

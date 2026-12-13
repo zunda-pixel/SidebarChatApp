@@ -54,6 +54,27 @@ def check_chat_header(entries, *, opened, contact=None):
             "Keep Select beside the heading and search below it")
 
 
+def check_contact_layout(entries, screen, *, expanded=False):
+    check_column_height(entries, screen, contact=True)
+    title = Journey.element(entries, "Jamie Chen", "Button")
+    composer = Journey.element(entries, "Message", "TextArea")
+    inspector = next(item["frame"] for item in entries if item.get("uniqueId") == "Contact details")
+    if expanded or screen["height"] > screen["width"]:
+        require(not any(item.get("label") in ("Conversations", "Search Conversations", "Select")
+                        for item in entries), "Hide the conversation list beside the contact")
+        leading = 0
+    else:
+        sidebar_control(entries, opened=False)
+        row = Journey.element(entries, "Alex Morgan", "StaticText")
+        require(abs(row["x"]) <= 1, "Keep the list at the leading edge without the Home/Chat sidebar")
+        leading = row["x"] + row["width"]
+    require(leading <= title["x"] <= leading + 32
+            and leading <= composer["x"] <= leading + 48
+            and 0 <= inspector["x"] - composer["x"] - composer["width"] <= 48,
+            "Use the space beside the contact for the selected conversation")
+    return Journey.element(entries, "Close", "Button")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--device", required=True)
@@ -85,16 +106,19 @@ def main():
                 "Keep search between the header and the first row")
         return select
 
-    def verify_contact(name):
+    def verify_contact(name, *, expanded=False):
         tap(name + "-title", "Jamie Chen")
 
         def contact_close(entries):
-            close = journey.element(entries, "Close", "Button")
-            check_column_height(entries, journey.screen, contact=True)
-            return close
+            return check_contact_layout(entries, journey.screen, expanded=expanded)
 
         close = journey.wait(name + "-contact", contact_close)
         journey.run("screenshot", "--output", str(args.output / f"{name}-contact.png"))
+        if name == "portrait":
+            rotate("landscape-left")
+            journey.wait("contact-rotated-landscape", contact_close)
+            rotate("portrait")
+            close = journey.wait("contact-rotated-portrait", contact_close)
         journey.tap(close)
 
     def verify_controls(name):
@@ -138,7 +162,10 @@ def main():
     tap("tiled-done", "Done")
     journey.wait("tiled-restored", lambda entries: check_tiled(entries, "Jamie Chen"))
     verify_contact("tiled")
+    journey.wait("tiled-after-contact", lambda entries: check_tiled(entries, "Jamie Chen"))
     tap("tiled-expand", "Expand Conversation")
+    verify_contact("expanded", expanded=True)
+    journey.wait("expanded-after-contact", lambda entries: sidebar_control(entries, opened=True))
     tap("tiled-collapse", "Show Conversations")
     journey.wait("tiled-after-collapse", lambda entries: check_tiled(entries, "Jamie Chen"))
     tap("hide", "Hide Sidebar")

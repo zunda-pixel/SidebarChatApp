@@ -190,7 +190,9 @@ final class ChatMessagesViewController: UICollectionViewController,
     /// Keep their outgoing contents on the pane's animated trailing edge instead.
     func animateTrailingEdge(from previous: CGFloat) {
         collectionView.layoutIfNeeded()
-        guard let resize = view.layer.animation(forKey: "bounds.size") as? CABasicAnimation else {
+        // UIKit already animates the cells with the resizing iPad columns.
+        guard traitCollection.userInterfaceIdiom != .pad,
+              let resize = view.layer.animation(forKey: "bounds.size") as? CABasicAnimation else {
             return
         }
         let delta = previous - trailingEdge
