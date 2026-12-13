@@ -55,7 +55,7 @@ extension ChatSplitViewController {
         let contact = ContactDetailViewController(name: name) { [weak self] in
             self?.hideContact()
         }
-        let hidesSidebar = isLandscapePad && splitSidebar?.isHidden == false
+        let hidesSidebar = traitCollection.userInterfaceIdiom == .pad && splitSidebar?.isHidden == false
         contactOrigin = ContactOrigin(wasExpanded: detailIsExpanded, restoreSidebar: hidesSidebar)
         if hidesSidebar { splitSidebar?.isHidden = true }
         updateContactListVisibility()

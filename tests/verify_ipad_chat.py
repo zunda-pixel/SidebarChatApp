@@ -207,10 +207,29 @@ def main():
     rotate("portrait")
     verify_controls("portrait")
     tap("portrait-open", "Toggle sidebar")
-    journey.wait("portrait-overlay", lambda entries: sidebar_control(entries, opened=True))
-    journey.run("screenshot", "--output", str(args.output / "portrait-overlay.png"))
+    journey.wait("portrait-conversation", lambda entries: check_tiled(entries, "Jamie Chen"))
+    journey.run("screenshot", "--output", str(args.output / "portrait-conversation.png"))
     tap("portrait-hide", "Hide Sidebar")
-    journey.wait("portrait-returned-from-overlay", check_header)
+    journey.wait("portrait-returned", check_header)
+    tap("portrait-deselect", "Jamie Chen", "StaticText")
+    tap("portrait-list-hide", "Hide Sidebar")
+    tap("portrait-list-open", "Toggle sidebar")
+
+    def portrait_list(entries):
+        check_chat_header(entries, opened=True)
+        sidebar = journey.element(entries, "Chat", "StaticText")
+        search = journey.element(entries, "Search Conversations", "TextField")
+        row = journey.element(entries, "Jamie Chen", "StaticText")
+        require(sidebar["x"] + sidebar["width"] <= row["x"] <= search["x"],
+                "Keep the list and search beside the portrait sidebar")
+        require(abs(row["x"] + row["width"] - journey.screen["width"]) <= 1,
+                "Fill the remaining portrait width with the list")
+        return row
+
+    row = journey.wait("portrait-list", portrait_list)
+    journey.run("screenshot", "--output", str(args.output / "portrait-list.png"))
+    journey.tap(row)
+    journey.wait("portrait-selected", check_header)
     rotate("landscape-left")
     tap("open-contact-before-sidebar", "Jamie Chen")
     journey.wait("contact-before-sidebar", lambda entries: check_contact_layout(entries, journey.screen))

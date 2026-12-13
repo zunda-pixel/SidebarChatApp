@@ -123,6 +123,20 @@ final class ConversationTabBarController: UITabBarController {
         }
     }
 
+    // In portrait UIKit can present a modal sidebar even when the layout is .tile.
+    // Keep the selected controller interactive beside it in regular iPad windows.
+    private func updateSidebarPresentation(for placement: UITabBarController.Sidebar.Placement) {
+        guard traitCollection.userInterfaceIdiom == .pad,
+              let configuration = visualStyle(of: self)?.configuration,
+              configuration.responds(to: #selector(getter: TabBarControllerAdaptiveConfiguration.supportsOverlaySidebarMode)),
+              configuration.responds(to: #selector(setter: TabBarControllerAdaptiveConfiguration.supportsOverlaySidebarMode))
+        else { return }
+        let allowsOverlay = placement != .sidebar || view.bounds.width > view.bounds.height
+        if configuration.supportsOverlaySidebarMode != allowsOverlay {
+            configuration.supportsOverlaySidebarMode = allowsOverlay
+        }
+    }
+
     override func viewWillLayoutSubviews() {
         super.viewWillLayoutSubviews()
         if incomingWidthClass == traitCollection.horizontalSizeClass { incomingWidthClass = nil }
@@ -130,6 +144,7 @@ final class ConversationTabBarController: UITabBarController {
             for: view.bounds.size,
             widthClass: traitCollection.horizontalSizeClass
         )
+        updateSidebarPresentation(for: placement)
         if sidebar.preferredPlacement != placement {
             applyPlacement(placement)
             (selectedViewController as? ChatTabViewController)?.schedulePresentationUpdate()

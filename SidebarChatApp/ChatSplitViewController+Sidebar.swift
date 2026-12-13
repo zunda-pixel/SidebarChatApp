@@ -3,22 +3,31 @@ import UIKit
 
 /// The tiled sidebar can stay beside both Chat columns on a wide iPad.
 extension ChatSplitViewController {
+    // A manual reopen in portrait tiles the sidebar even when selecting a row
+    // would automatically close it to give the conversation more room.
+    var conversationSidebarLayout: UITabBarController.Sidebar.Layout {
+        if traitCollection.userInterfaceIdiom == .pad,
+           let window = viewIfLoaded?.window ?? tabBarController?.viewIfLoaded?.window,
+           window.bounds.width <= window.bounds.height { return .tile }
+        return hasRoomForSidebarOnSelection ? .tile : .overlap
+    }
+
     /// While hidden, reserve the native sidebar minimum. When tiled, use its actual width.
     /// A half-width list should leave at least 400 pt for the conversation.
-    var conversationSidebarLayout: UITabBarController.Sidebar.Layout {
+    var hasRoomForSidebarOnSelection: Bool {
         // When returning from Home, Chat isn't attached yet. Use the tab
         // controller's window until the live column width is available.
         let content = viewIfLoaded
         guard traitCollection.userInterfaceIdiom == .pad,
-              let window = content?.window ?? tabBarController?.viewIfLoaded?.window else { return .overlap }
+              let window = content?.window ?? tabBarController?.viewIfLoaded?.window else { return false }
         let maximumWidth = window.bounds.width - ChatColumnLayout.minimumListWidth
         let availableWidth = min(content?.bounds.width ?? maximumWidth, maximumWidth)
-        return availableWidth >= 800 ? .tile : .overlap
+        return availableWidth >= 800
     }
 
     var hidesSidebarForDetail: Bool {
         guard let sidebar = splitSidebar, !sidebar.isHidden else { return false }
-        return sidebar.preferredLayout != .tile || conversationSidebarLayout != .tile
+        return sidebar.preferredLayout != .tile || !hasRoomForSidebarOnSelection
     }
 
     func adaptSidebarAfterResize() {
