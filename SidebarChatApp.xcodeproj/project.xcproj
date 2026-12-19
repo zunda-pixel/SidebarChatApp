@@ -13,9 +13,9 @@
   "packages": [
     {
       "kind": "remote",
-      "repository": "https://github.com/zunda-pixel/UIKitCorePrivate",
+      "repository": "https://github.com/zunda-pixel/ApplePrivateAPI",
       "version": {
-        "version": "0.0.21",
+        "version": "0.1.1",
       },
     },
     {
@@ -58,7 +58,7 @@
       ],
       "package-product-members": [
         {
-          "package": "UIKitCorePrivate",
+          "package": "ApplePrivateAPI",
           "product-name": "UIKitCorePrivate",
           "build-phase": { "build-phase": "frameworks" },
         },

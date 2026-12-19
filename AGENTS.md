@@ -22,7 +22,7 @@ For each animation change, identify its trigger, moving elements, stationary anc
 
 ## Regression rules
 
-Commit each completed fix. Use `sim-use` for simulator or device interaction. Keep changes to UIKit private access in UIKitCorePrivate and call the package from the app. Keep the package pinned to its published tag.
+Commit each completed fix. Use `sim-use` for simulator or device interaction. Keep changes to UIKit private access in the UIKitCorePrivate module of [ApplePrivateAPI](https://github.com/zunda-pixel/ApplePrivateAPI) (the repository was named UIKitCorePrivate until December 19, 2026) and call the package from the app. Keep the package pinned to its published tag.
 
 When evaluating a new UIKit private API, first use separate experimental code to check the target runtime with `NSClassFromString` or `responds(to:)`, as appropriate. Call the API in the experiment and verify the expected behavior. Add the API to UIKitCorePrivate only after that behavior is verified.
 
