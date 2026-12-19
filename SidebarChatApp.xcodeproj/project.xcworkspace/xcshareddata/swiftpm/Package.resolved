@@ -1,6 +1,15 @@
 {
-  "originHash" : "57d2fbd380bcb28007d794c1b3e30570a57e5c52a872e09555b4f9f7d5abbce7",
+  "originHash" : "40f29efb1ba646f6ced3962f0be8c4764e931c635c308d309ecd8aa100fb33ad",
   "pins" : [
+    {
+      "identity" : "appleprivateapi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/zunda-pixel/ApplePrivateAPI",
+      "state" : {
+        "revision" : "c1ed57f5e153057a1d60ca89ea294597e4d6dbce",
+        "version" : "0.1.1"
+      }
+    },
     {
       "identity" : "swift-algorithms",
       "kind" : "remoteSourceControl",
@@ -134,15 +143,6 @@
       "state" : {
         "revision" : "640e5755b5826f4437eaeedd366fd776737db62c",
         "version" : "1.9.0"
-      }
-    },
-    {
-      "identity" : "uikitcoreprivate",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/zunda-pixel/UIKitCorePrivate",
-      "state" : {
-        "revision" : "74218efcad888c0f23c89c1931c0318b70c7d4e4",
-        "version" : "0.0.21"
       }
     }
   ],
