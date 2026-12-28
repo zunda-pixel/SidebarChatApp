@@ -147,6 +147,11 @@ extension ChatScene {
             sidebarRect = .zero
         }
 
+        if movesChatSidebarButton {
+            iconButton("sidebar", "sidebar.left", x: movingChatSidebarButtonX,
+                       label: "Toggle sidebar", z: 85, layer: .shellOverlay)
+        }
+
         if !usesSidebar {
             let pushed = section == .home ? homePush.value : detail.value
             if pushed < 0.999 {
@@ -313,6 +318,25 @@ extension ChatScene {
 
     // MARK: Sidebar and tabs
 
+    var chatSidebarProgress: CGFloat {
+        var side = usesSidebar ? sidebar.value : 0
+        if isPad && !portraitPad && section == .chat {
+            side *= 1 - contact.value
+        }
+        return clamp(side, 0, 1)
+    }
+
+    /// One sidebar button travels between the list header and the open sidebar.
+    var movesChatSidebarButton: Bool {
+        guard section == .chat, usesSidebar, isSplit else { return false }
+        let p = chatSidebarProgress
+        return p > 0.001 && p < 0.999 && expansion.value <= 0.001
+    }
+
+    var movingChatSidebarButtonX: CGFloat {
+        mix(max(0, safe.leading) + 20, sidebarWidth - 64, chatSidebarProgress)
+    }
+
     func drawSidebar(_ r: CGRect, overlay: Bool) {
         let base: RenderLayer = overlay ? .pageTransition : .baseChrome
         let controls: RenderLayer = overlay ? .shellOverlay : .glassChrome
@@ -321,7 +345,9 @@ extension ChatScene {
             box(r, palette.sidebar, layer: base)
             box(rect(r.maxX - 0.5, 0, 0.5, r.height), palette.separator, layer: base)
         }
-        iconButton("sidebar", "sidebar.left", x: r.maxX - 64, label: "Toggle sidebar", z: z, layer: controls)
+        if overlay || !movesChatSidebarButton {
+            iconButton("sidebar", "sidebar.left", x: r.maxX - 64, label: "Toggle sidebar", z: z, layer: controls)
+        }
         let items: [(String, String, String, AppSection)] = [
             ("nav:home", "house", "Home", .home),
             ("nav:chat", "bubble.left", "Chat", .chat)
@@ -456,9 +482,18 @@ extension ChatScene {
         let compactInlineSearch = !isSplit && !selecting && focused != .search && (compactSearchVisible || !query.isEmpty)
         let scopeHeight: CGFloat = showingScope ? 56 : 0
         let contentTop = top + 68 + scopeHeight + (compactInlineSearch ? 52 : 0)
-        let leading = max(r.minX, safe.leading)
-        let trailing = min(r.maxX, right)
+        var leading = max(r.minX, safe.leading)
+        var trailing = min(r.maxX, right)
         let splitOpen = isSplit && detail.value > 0.001
+        let slidingList = isSplit && (
+            expansion.value > 0 || (contact.value > 0 && !(isPad && !portraitPad))
+        )
+        if slidingList {
+            // Keep the list's content at its settled layout and move it with the list.
+            let start = usesSidebar ? sidebarWidth * chatSidebarProgress : 0
+            leading = r.minX + max(0, safe.leading - start)
+            trailing = r.maxX - max(0, start + r.width - right)
+        }
 
         listScroll.maximum = max(0, contentTop + CGFloat(results.count) * rowH + 120 - H)
 
@@ -570,10 +605,15 @@ extension ChatScene {
             }
             let hiddenAmount = 1 - visibleSidebar
             if hiddenAmount > 0.001 {
-                ctx.withOpacity(Float(hiddenAmount)) {
-                    iconButton("sidebar", "sidebar.left", x: x, label: "Toggle sidebar")
+                if !movesChatSidebarButton {
+                    ctx.withOpacity(Float(hiddenAmount)) {
+                        iconButton("sidebar", "sidebar.left", x: x, label: "Toggle sidebar")
+                    }
                 }
                 x += 60 * hiddenAmount
+            }
+            if movesChatSidebarButton {
+                x = max(x, movingChatSidebarButtonX + 60)
             }
         }
 

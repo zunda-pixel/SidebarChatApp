@@ -246,6 +246,53 @@ final class ChatSceneTests: XCTestCase {
         XCTAssertEqual(scene.searchResults().count, 1)
     }
 
+    func testListContentSlidesWithListDuringExpansionAndContact() throws {
+        try start()
+        try tap("nav:chat")
+        try tap("row:1")
+        let initial = try XCTUnwrap(scene.elements.last { $0.id == "search" }).rect
+        let initialList = scene.listRect
+
+        for action in ["expand", "title"] {
+            scene.perform(action, at: .zero)
+            for phase in 0..<2 {
+                for _ in 0..<4 {
+                    harness.step(frames: 1, dt: 1.0 / 60.0)
+                    try harness.renderFrame()
+                    let offset = scene.listRect.minX - initialList.minX
+                    let search = try XCTUnwrap(scene.elements.last { $0.id == "search" }).rect
+                    let expected = initial.offsetBy(dx: offset, dy: 0)
+                    XCTAssertEqual(search.minX, max(0, expected.minX), accuracy: 1, "\(action) phase \(phase)")
+                    XCTAssertEqual(search.maxX, expected.maxX, accuracy: 1, "\(action) phase \(phase)")
+                    let title = try XCTUnwrap(scene.elements.last { $0.id == "listTitle" }).rect
+                    XCTAssertEqual(title.minX, max(0, 80 + offset), accuracy: 1, "\(action) phase \(phase)")
+                }
+                if phase == 0 { scene.perform(action, at: .zero) }
+            }
+            try settle()
+        }
+    }
+
+    func testSidebarTransitionShowsOneButtonClearOfListTitle() throws {
+        try start()
+        try tap("nav:chat")
+        try tap("row:1")
+        scene.closeConversation(showSidebar: true)
+        for phase in 0..<2 {
+            for _ in 0..<5 {
+                harness.step(frames: 1, dt: 1.0 / 60.0)
+                try harness.renderFrame()
+                let buttons = scene.elements.filter { $0.id == "sidebar" && $0.interactive }
+                XCTAssertEqual(buttons.count, 1, "phase \(phase)")
+                let button = try XCTUnwrap(buttons.first).rect
+                let title = try XCTUnwrap(scene.elements.last { $0.id == "listTitle" }).rect
+                XCTAssertLessThanOrEqual(button.maxX, title.minX, "phase \(phase)")
+            }
+            if phase == 0 { scene.openConversation(2) }
+        }
+        try settle()
+    }
+
     func testInterruptedTransitionSettlesAndStopsRendering() throws {
         try start()
         try tap("nav:chat")
