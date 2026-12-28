@@ -844,7 +844,7 @@ public final class ChatScene: ZeroKitSceneController {
 
     func measure(_ m: Message, paneWidth: CGFloat) -> MessagePlacement {
         let available = max(40, paneWidth - 40)
-        let maxBubble = max(60, available * 0.78)
+        let maxBubble = max(60, floor(min(paneWidth * 0.80, available)))
         let key = MeasureKey(id: m.id, width: Int((maxBubble * 2).rounded()), font: Int((fontScale * 100).rounded()))
         if let cached = measurements[key] { return cached }
         guard let atlas else {

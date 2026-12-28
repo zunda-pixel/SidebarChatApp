@@ -66,8 +66,10 @@ extension ChatScene {
                            tint: palette.light ? rgb(0xFDFDFD, 0.72) : rgb(0x1F1F1F, 0.72),
                            border: palette.light ? rgb(0x000000, 0.08) : rgb(0xFFFFFF, 0.14),
                            layer: layer)
-        box(r, palette.light ? rgb(0xFDFDFD, 0.78) : rgb(0x1F1F1F, 0.78), radius: corner,
-            border: palette.light ? rgb(0x000000, 0.07) : rgb(0xFFFFFF, 0.12), borderWidth: 0.5, layer: layer)
+        ctx.withOrderedGroup(layer: layer) {
+            box(r, palette.light ? rgb(0xFDFDFD, 0.90) : rgb(0x1F1F1F, 0.88), radius: corner,
+                border: palette.light ? rgb(0x000000, 0.07) : rgb(0xFFFFFF, 0.12), borderWidth: 0.5, layer: layer)
+        }
     }
 
     func iconButton(_ id: String, _ name: String, x: CGFloat, y: CGFloat? = nil, label: String,
