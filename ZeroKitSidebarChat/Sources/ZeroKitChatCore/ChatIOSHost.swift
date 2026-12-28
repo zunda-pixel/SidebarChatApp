@@ -128,9 +128,10 @@ final class ChatIOSAdapter: ZeroKitIOSPageController, ZeroKitIOSMarkedTextInputD
         defer { lastStepTime = now }
         var elapsed = dt
         if let last = lastStepTime, now >= last, now - last <= 0.1 {
-            // The canvas clamps short intervals; advance by the time that actually elapsed.
-            let speed = canvas?.debugTimeScale ?? 1
-            elapsed = Float(now - last) * speed
+            // Remove the canvas's interval clamping while preserving its animation speed.
+            let actual = Float(now - last)
+            let clamped = max(Float(1.0 / 240.0), min(Float(1.0 / 20.0), actual))
+            elapsed = dt * actual / clamped
         }
         scene.animationRecorder?.frameTime = now
         return scene.step(dt: elapsed, viewportPt: viewportPt, now: now)
