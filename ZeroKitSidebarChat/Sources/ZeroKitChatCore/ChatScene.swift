@@ -163,7 +163,7 @@ public final class ChatScene: ZeroKitSceneController {
     var headerCenter: CGFloat { top + 24 }
     var left: CGFloat { safe.leading }
     var right: CGFloat { viewport.width - safe.trailing }
-    var bottomGap: CGFloat { max(16, min(28, safe.bottom > 0 ? safe.bottom - 6 : 16)) }
+    var bottomGap: CGFloat { max(28, safe.bottom > 0 ? safe.bottom - 6 : 28) }
 
     func index(_ id: Int?) -> Int? {
         guard let id else { return nil }
