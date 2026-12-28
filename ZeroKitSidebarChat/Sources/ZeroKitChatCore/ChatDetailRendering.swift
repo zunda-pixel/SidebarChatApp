@@ -518,6 +518,9 @@ extension ChatScene {
             self.hit("popup.dismiss", screen, "Dismiss menu", z: 100)
 
             var anchor = self.popupAnchor
+            let bottom = self.keyboard.value > 0
+                ? min(self.viewport.height - self.safe.bottom, self.viewport.height - self.keyboard.value)
+                : self.viewport.height - self.safe.bottom
             var items: [(String, String, String, Bool)] = []
             switch p {
             case .message(let cid, let mid):
@@ -526,7 +529,7 @@ extension ChatScene {
                     let measured = self.measure(m, paneWidth: max(120, self.messagePaneWidth))
                     let menuHeight: CGFloat = 100
                     anchor.size = CGSize(width: measured.width, height: min(measured.height, self.viewport.height * 0.55))
-                    anchor.origin.y = clamp(anchor.minY, self.top, self.viewport.height - self.safe.bottom - menuHeight - anchor.height - 20)
+                    anchor.origin.y = clamp(anchor.minY, self.top, bottom - menuHeight - anchor.height - 20)
                     self.ctx.withOrderedGroup(layer: .shellGlassChrome) {
                         self.clipped(measured.height > anchor.height ? anchor : anchor.insetBy(dx: -2, dy: -2)) {
                             self.drawBubble(measured, in: anchor, layer: .shellGlassChrome, lifted: true)
@@ -571,12 +574,9 @@ extension ChatScene {
             } else {
                 preferredX = anchor.minX + (anchor.width > menuWidth ? 12 : 0)
             }
-            var bottom = self.viewport.height - self.safe.bottom
-            if case .editInput = p, let focused = self.focused, self.keyboard.value > 0 {
-                bottom = min(bottom, self.viewport.height - self.keyboard.value)
-                if let current = self.elements.last(where: { $0.id == self.fieldKey(focused) }) {
-                    anchor = current.rect
-                }
+            if case .editInput = p, let focused = self.focused, self.keyboard.value > 0,
+               let current = self.elements.last(where: { $0.id == self.fieldKey(focused) }) {
+                anchor = current.rect
             }
             var menuY = anchor.maxY + 8
             if case .message = p {

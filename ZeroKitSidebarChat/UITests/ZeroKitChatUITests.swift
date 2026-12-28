@@ -162,7 +162,9 @@ final class ZeroKitChatUITests: ZeroKitUITestSupport {
         #expect(copy.frame.minY < delete.frame.minY)
         try await settle()
         try dismissMenu()
-        #expect(message("Will do. See you Saturday!").exists)
+        try wait("Restore the message after dismissing its menu") {
+            self.message("Will do. See you Saturday!").exists
+        }
 
         try longPress(message("Will do. See you Saturday!"))
         try tap("popup:copy")
@@ -181,7 +183,16 @@ final class ZeroKitChatUITests: ZeroKitUITestSupport {
         try expectValue("composer", "Will do. See you Saturday!")
 
         try longPress(message("See you at two!"))
+        let deleteMessage = try show("popup:delete")
+        try await settle()
+        if keyboard.exists {
+            let visibleKeyboard = keyboard.frame.intersection(app.windows.firstMatch.frame)
+            if !visibleKeyboard.isNull && !visibleKeyboard.isEmpty {
+                #expect(deleteMessage.frame.maxY <= visibleKeyboard.minY)
+            }
+        }
         try tap("popup:delete")
+        try gone("popup:delete")
         try wait("Remove the deleted message") { !self.message("See you at two!").exists }
         try await settle()
         try await showConversationList()

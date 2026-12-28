@@ -71,7 +71,22 @@ class ZeroKitUITestSupport {
 
     func dismissMenu() throws {
         let dismiss = try show("popup.dismiss")
-        dismiss.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        let frame = dismiss.frame
+        let controls = ["popup:copy", "popup:delete", "popup:cancel", "popup:paste", "popup:all"]
+            .map { element($0) }
+            .filter { $0.exists }
+            .map { $0.frame.insetBy(dx: -8, dy: -8) }
+        let candidates = [
+            CGPoint(x: frame.midX, y: frame.minY + frame.height * 0.15),
+            CGPoint(x: frame.minX + frame.width * 0.95, y: frame.midY),
+            CGPoint(x: frame.minX + frame.width * 0.05, y: frame.midY),
+            CGPoint(x: frame.midX, y: frame.midY),
+            CGPoint(x: frame.minX + frame.width * 0.95, y: frame.minY + frame.height * 0.15),
+        ]
+        let target = try #require(candidates.first { candidate in
+            !controls.contains { $0.contains(candidate) }
+        }, "Find a point outside the menu")
+        point(target.x, target.y).tap()
         try gone("popup.dismiss")
     }
 

@@ -335,6 +335,16 @@ final class ChatSceneTests: XCTestCase {
         scene.onPaste = { "Copied message" }
         try tap("popup:paste")
         XCTAssertEqual(scene.conversation(0)?.draft.text, "Copied message")
+
+        let messages = try XCTUnwrap(scene.conversation(0)?.visibleMessages)
+        let latest = try XCTUnwrap(messages.last)
+        let bubble = try XCTUnwrap(scene.messageRects[latest.id])
+        scene.showPopup(.message(conversation: 0, message: latest.id), anchor: bubble)
+        try settle()
+        let delete = try XCTUnwrap(scene.elements.last { $0.id == "popup:delete" }).rect
+        XCTAssertLessThanOrEqual(delete.maxY, 1024 - 498)
+        try tap("popup:delete")
+        XCTAssertEqual(scene.conversation(0)?.visibleMessages.map(\.id), messages.dropLast().map(\.id))
     }
 
     func testInterruptedTransitionSettlesAndStopsRendering() throws {
