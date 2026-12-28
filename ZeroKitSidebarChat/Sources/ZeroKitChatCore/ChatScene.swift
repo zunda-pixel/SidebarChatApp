@@ -824,8 +824,10 @@ public final class ChatScene: ZeroKitSceneController {
                 self[keyPath: key].snap(self[keyPath: key].target)
                 active = true
             } else {
-                let pane = key == \.sidebar || key == \.detail || key == \.expansion || key == \.contact
-                if self[keyPath: key].step(d, response: pane ? 24 : 16) {
+                let pane = key == \.sidebar || key == \.detail || key == \.expansion
+                // Let the list and its divider leave with the contact over a slightly longer slide.
+                let response: CGFloat = key == \.contact ? 18 : (pane ? 24 : 16)
+                if self[keyPath: key].step(d, response: response) {
                     active = true
                 }
             }
