@@ -1,0 +1,89 @@
+name: ZeroKitSidebarChat
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  ZeroKitSidebarChat:
+    path: .
+  SnapshotTesting:
+    url: https://github.com/pointfreeco/swift-snapshot-testing
+    exactVersion: 1.19.7
+targets:
+  ZeroKitSidebarChatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+        excludes:
+          - __Snapshots__
+    dependencies:
+      - target: ZeroKitSidebarChat
+      - package: SnapshotTesting
+        product: SnapshotTesting
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ZeroKitSidebarChatUITests
+        PRODUCT_NAME: ZeroKitSidebarChatUITests
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ZeroKitSidebarChat
+        CODE_SIGN_STYLE: Automatic
+        # UI tests import Testing directly; SnapshotTesting also links it.
+        TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS: ""
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+          - "@loader_path/Frameworks"
+  ZeroKitSidebarChat:
+    type: application
+    platform: iOS
+    sources:
+      - iOS
+    dependencies:
+      - package: ZeroKitSidebarChat
+        product: ZeroKitChatCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ZeroKitSidebarChat
+        PRODUCT_NAME: ZeroKitSidebarChat
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: ZeroKit Chat
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone: YES
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: iOS/Info.plist
+      properties:
+        CFBundleDisplayName: ZeroKit Chat
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+schemes:
+  ZeroKitSidebarChat:
+    build:
+      targets:
+        ZeroKitSidebarChat: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - ZeroKitSidebarChatUITests

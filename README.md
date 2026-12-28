@@ -52,6 +52,8 @@ https://github.com/user-attachments/assets/1900b657-fd88-4c9b-8e9d-368776611867
 
 Open `SidebarChatApp.xcodeproj` in Xcode and run the `SidebarChatApp` scheme.
 
+[ZeroKitSidebarChat](ZeroKitSidebarChat/README.md) is a separate version of the app rendered with ZeroKit.
+
 - [AGENTS.md](AGENTS.md) lists the behavior rules and how each one is verified.
 - `python3 tests/verify.py` checks the source rules.
 - `python3 tests/ui_snapshots.py` runs the UI and screen snapshot tests.
