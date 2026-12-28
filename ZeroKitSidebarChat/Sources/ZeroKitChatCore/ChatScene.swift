@@ -130,6 +130,7 @@ public final class ChatScene: ZeroKitSceneController {
     var contactRect = CGRect.zero
     var sidebarRect = CGRect.zero
     var composerRect = CGRect.zero
+    var messagePaneWidth: CGFloat = 400
     var dividerX: CGFloat?
     var editors: [String: EditorPlacement] = [:]
     var editorManualScroll: [String: CGFloat] = [:]
@@ -185,7 +186,11 @@ public final class ChatScene: ZeroKitSceneController {
 
     func configure(size: CGSize) {
         guard size.width > 0, size.height > 0 else { return }
+        let wasPortraitPad = portraitPad
         viewport = size
+        if mode != nil && !wasPortraitPad && portraitPad && sidebarOpen && section == .chat && selected != nil {
+            clearConversationForPortraitSidebar()
+        }
         let next: LayoutMode = (isPad && size.width >= 600) || (!isPad && size.width >= 600 && size.width > size.height)
             ? .split : .compact
         if mode != next {
@@ -193,9 +198,6 @@ public final class ChatScene: ZeroKitSceneController {
             mode = next
             if next == .split {
                 sidebarOpen = first || (selected == nil && !selecting) || (isPad && sidebarOpen)
-                if !first && isPad && size.width - sidebarWidth >= 800 && selected != nil {
-                    // Preserve the iPad sidebar when the remaining chat area is wide enough.
-                }
                 sidebar.snap(sidebarOpen ? 1 : 0)
                 if portraitPad && sidebarOpen && !first {
                     clearConversationForPortraitSidebar()
@@ -211,9 +213,6 @@ public final class ChatScene: ZeroKitSceneController {
     }
 
     func clearConversationForPortraitSidebar() {
-        if selecting {
-            // Preserve checked rows during multiple selection.
-        }
         selected = nil
         expanded = false
         contactOpen = false
@@ -328,9 +327,6 @@ public final class ChatScene: ZeroKitSceneController {
     func toggleExpanded() {
         guard selected != nil else { return }
         expanded.toggle()
-        if expanded && isPad && sidebarOpen {
-            // The expanded conversation uses the whole window.
-        }
         set(\.expansion, expanded ? 1 : 0)
         changed()
     }
@@ -460,7 +456,7 @@ public final class ChatScene: ZeroKitSceneController {
         conversations[i].reading = .latest
         conversations[i].scroll = Scroll()
         if !reduceMotion {
-            let width = max(120, detailRect.width)
+            let width = max(120, messagePaneWidth)
             let measured = measure(message, paneWidth: width)
             var shift = conversations[i].sendShift
             switch previousLatest {
@@ -767,9 +763,6 @@ public final class ChatScene: ZeroKitSceneController {
             } else if self[keyPath: key].step(d) {
                 active = true
             }
-        }
-        if !dividerDragging && dividerReturn.value != 0 || (!dividerDragging && dividerReturn.isActive) {
-            // The divider spring stores the displayed width while returning from an overscroll.
         }
         if rowSwipe.value == 0 && rowSwipe.target == 0 && gesture?.kind != .rowSwipe { swipedRow = nil }
         if popup == nil && popupAnimation.value == 0 { displayedPopup = nil }

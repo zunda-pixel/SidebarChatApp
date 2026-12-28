@@ -61,10 +61,13 @@ extension ChatScene {
 
     func glass(_ r: CGRect, radius: CGFloat? = nil, layer: RenderLayer = .glassChrome) {
         guard r.width > 1, r.height > 1 else { return }
-        ctx.addLiquidGlass(r, radiusPt: Float(radius ?? min(r.width, r.height) / 2),
+        let corner = radius ?? min(r.width, r.height) / 2
+        ctx.addLiquidGlass(r, radiusPt: Float(corner),
                            tint: palette.light ? rgb(0xFDFDFD, 0.72) : rgb(0x1F1F1F, 0.72),
                            border: palette.light ? rgb(0x000000, 0.08) : rgb(0xFFFFFF, 0.14),
                            layer: layer)
+        box(r, palette.light ? rgb(0xFDFDFD, 0.78) : rgb(0x1F1F1F, 0.78), radius: corner,
+            border: palette.light ? rgb(0x000000, 0.07) : rgb(0xFFFFFF, 0.12), borderWidth: 0.5, layer: layer)
     }
 
     func iconButton(_ id: String, _ name: String, x: CGFloat, y: CGFloat? = nil, label: String,
@@ -119,12 +122,14 @@ extension ChatScene {
         dividerX = nil
         box(CGRect(origin: .zero, size: viewport), palette.background)
 
-        let W = viewport.width
         let H = viewport.height
         let c = contact.value
         var side = usesSidebar ? sidebar.value : 0
         if isPad && !portraitPad && section == .chat {
             side *= (1 - c)
+        }
+        if section == .chat {
+            side *= (1 - clamp(expansion.value, 0, 1))
         }
         let sideX = sidebarWidth * side
 

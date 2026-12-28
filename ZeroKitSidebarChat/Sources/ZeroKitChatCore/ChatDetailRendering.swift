@@ -69,14 +69,16 @@ extension ChatScene {
                 let y = alignedOrigin.y + CGFloat(line.yPt)
                 guard y + lineH >= area.minY - 1, y <= area.maxY + 1 else { continue }
                 let ns = line.text as NSString
+                let glyphAtlas = ctx.atlas
+                let fontSize = 17 * fontScale
                 func span(_ range: Range<Int>) -> (CGFloat, CGFloat)? {
                     let lo = max(range.lowerBound, line.utf16Range.lowerBound)
                     let hi = min(range.upperBound, line.utf16Range.upperBound)
                     guard hi > lo else { return nil }
                     let a = min(ns.length, lo - line.utf16Range.lowerBound)
                     let b = min(ns.length, hi - line.utf16Range.lowerBound)
-                    let x1 = ctx.atlas.xOffset(in: line.text, utf16Index: a, role: .regular, sizePt: 17 * fontScale)
-                    let x2 = ctx.atlas.xOffset(in: line.text, utf16Index: b, role: .regular, sizePt: 17 * fontScale)
+                    let x1 = glyphAtlas.xOffset(in: line.text, utf16Index: a, role: .regular, sizePt: fontSize)
+                    let x2 = glyphAtlas.xOffset(in: line.text, utf16Index: b, role: .regular, sizePt: fontSize)
                     return (alignedOrigin.x + min(x1, x2), abs(x2 - x1))
                 }
                 if isFocused, !e.selectionUTF16.isEmpty, let s = span(e.selectionUTF16) {
@@ -117,9 +119,7 @@ extension ChatScene {
         box(r, palette.background)
         hit("messages", r, "Messages", role: .scrollArea, z: 5)
 
-        let leading = max(r.minX, r.minX < 0 ? 0 : r.minX) 
-        let contentLeft = max(r.minX + 20, safe.leading + 20 > r.minX + 20 && r.minX <= 0 ? safe.leading + 20 : r.minX + 20)
-        _ = leading
+        let contentLeft = r.minX + 20 + clamp(safe.leading - r.minX, 0, safe.leading)
         let contentRight = paneTrailing(r) - 20
         let contentWidth = max(40, contentRight - contentLeft)
 
@@ -137,7 +137,8 @@ extension ChatScene {
         let composer = rect(contentLeft, bottom - composerHeight, contentWidth, composerHeight)
         composerRect = composer
 
-        let placements = c.messages.map { measure($0, paneWidth: r.width) }
+        messagePaneWidth = contentWidth + 40
+        let placements = c.messages.map { measure($0, paneWidth: messagePaneWidth) }
         let spacing: CGFloat = 12
         var positions: [CGFloat] = []
         var total: CGFloat = 0
@@ -463,12 +464,12 @@ extension ChatScene {
             case .message(let cid, let mid):
                 items = [("copy", "Copy", "doc.on.doc", false), ("delete", "Delete", "trash", true)]
                 if let c = self.conversation(cid), let m = c.messages.first(where: { $0.id == mid }) {
-                    let measured = self.measure(m, paneWidth: max(120, self.detailRect.width))
+                    let measured = self.measure(m, paneWidth: max(120, self.messagePaneWidth))
                     let menuHeight: CGFloat = 100
                     anchor.size = CGSize(width: measured.width, height: min(measured.height, self.viewport.height * 0.55))
                     anchor.origin.y = clamp(anchor.minY, self.top, self.viewport.height - self.safe.bottom - menuHeight - anchor.height - 20)
                     self.ctx.withOrderedGroup(layer: .shellGlassChrome) {
-                        self.clipped(anchor) {
+                        self.clipped(measured.height > anchor.height ? anchor : anchor.insetBy(dx: -2, dy: -2)) {
                             self.drawBubble(measured, in: anchor, layer: .shellGlassChrome, lifted: true)
                         }
                     }

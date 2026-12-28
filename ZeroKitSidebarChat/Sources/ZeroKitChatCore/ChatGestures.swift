@@ -93,7 +93,6 @@ extension ChatScene {
         let now = CACurrentMediaTime()
         let dx = p.x - g.start.x
         let dy = p.y - g.start.y
-        let deltaX = p.x - g.last.x
         let deltaY = p.y - g.last.y
 
         if g.kind == .pending {
