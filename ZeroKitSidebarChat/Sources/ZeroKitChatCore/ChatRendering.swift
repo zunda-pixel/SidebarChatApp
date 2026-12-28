@@ -53,6 +53,8 @@ extension ChatScene {
              value: String? = nil, selected: Bool = false, enabled: Bool = true, interactive: Bool = true) {
         let c = (clipStack.last ?? CGRect(origin: .zero, size: viewport)).intersection(r)
         guard !c.isNull, c.width > 0, c.height > 0 else { return }
+        // A dismissing menu remains visible briefly, but its controls no longer receive input.
+        if drawingDismissedPopup { return }
         elements.append(Element(id: id, rect: c, z: z, interactive: interactive && enabled))
         ctx.registerHit(HitRegion(id: id, rectPt: c, zOrder: z, role: role, label: label, value: value,
                                   isSelected: selected, isEnabled: enabled, isInteractive: interactive,
@@ -582,7 +584,7 @@ extension ChatScene {
                 if !hidden { drawRow() }
             }
             hit(id, rect(row.minX, row.minY, max(0, row.width + swipe), row.height), c.name,
-                role: .row, z: 10, value: result.preview, selected: isSelected || isChecked)
+                role: .button, z: 10, value: result.preview, selected: isSelected || isChecked)
         }
 
         if results.isEmpty {

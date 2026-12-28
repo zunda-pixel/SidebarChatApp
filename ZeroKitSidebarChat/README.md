@@ -26,6 +26,26 @@ To save rendered screenshots while running the tests:
 ZEROKIT_CHAT_SNAPSHOTS=/tmp/zerokit-chat-snapshots swift test
 ```
 
+## UI and snapshot tests
+
+The `ZeroKitSidebarChatUITests` target contains Swift Testing suites. `ZeroKitChatUITests` exercises navigation, messaging, search, deletion, contacts and pane resizing. `ZeroKitSnapshotTests` compares screenshots with the images in `UITests/__Snapshots__/`.
+
+Run both suites in portrait and landscape, in light and dark appearance:
+
+```sh
+python3 ui_tests.py --device <simulator-udid>
+```
+
+Select a configuration or suite with:
+
+```sh
+python3 ui_tests.py --device <simulator-udid> --orientation portrait --appearance light --only ZeroKitChatUITests
+```
+
+References are stored separately for each device model, orientation and appearance. A missing or different reference fails the test. To record references for a new simulator or an intended visual change, add `--record`, review the resulting images, and run again without `--record`.
+
+The UI tests launch with `ZEROKIT_UI_TESTING=1`, which starts at the default list width and preserves the user's saved divider position.
+
 ## Animation Testing
 
 ZeroKit Chat records the geometry of the elements it draws and writes traces in the Animation Testing format. The runner compiles the original check definitions from `../SidebarChatApp/AnimationScenario+*.swift` and evaluates all 17 scenarios with those checks and tolerances.

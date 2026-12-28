@@ -411,7 +411,7 @@ extension ChatScene {
             ctx.withOrderedGroup(layer: base) {
                 box(r, palette.grouped, radius: sheet ? 28 : 0, layer: base)
                 box(rect(r.minX, 0, 0.5, H), palette.separator, layer: base)
-                hit("contact", r, "Contact details", role: .scrollArea, z: z - 5)
+                hit("contact", r, "Contact details", role: .scrollArea, z: sheet ? 70 : z - 5)
 
                 let end = r.maxX - safe.trailing
                 let x = r.minX + 20
@@ -602,6 +602,8 @@ extension ChatScene {
         if active {
             body()
         } else {
+            drawingDismissedPopup = true
+            defer { drawingDismissedPopup = false }
             ctx.withHitsDisabled { body() }
         }
     }

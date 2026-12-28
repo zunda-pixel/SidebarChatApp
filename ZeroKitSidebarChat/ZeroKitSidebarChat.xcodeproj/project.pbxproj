@@ -7,18 +7,44 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		573B3238FEB07C279C71F150 /* ZeroKitUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFBDD3150CCBCE90817D5626 /* ZeroKitUITestSupport.swift */; };
+		5813053DBD6393C00B0FC58F /* ZeroKitChatUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41181E5815872CA8D8EC4F8F /* ZeroKitChatUITests.swift */; };
 		603DABC30D256E0C6DC9ECD5 /* ZeroKitChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF83580054767F8F4F328EFB /* ZeroKitChatApp.swift */; };
+		6497766693631B1F3BFBBB80 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = C8626EDAC9125F7FF0B38FBD /* SnapshotTesting */; };
+		80EB4B6B17C599CE8B908A38 /* ZeroKitSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB6EEE71A36D867E90A15D28 /* ZeroKitSnapshotTests.swift */; };
 		8C97899F62F23B10B4126CE6 /* ZeroKitChatCore in Frameworks */ = {isa = PBXBuildFile; productRef = C60BB53CA2BD08681F2C5657 /* ZeroKitChatCore */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		1E41FB7049E749F72C14C590 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1A354B843A9AEDF0DD7DDB4F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E5AEF0E9D8A4BFCD1ED9555B;
+			remoteInfo = ZeroKitSidebarChat;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		3436967DE6500F77636F9CD5 /* ZeroKitSidebarChat */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ZeroKitSidebarChat; path = .; sourceTree = SOURCE_ROOT; };
+		41181E5815872CA8D8EC4F8F /* ZeroKitChatUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroKitChatUITests.swift; sourceTree = "<group>"; };
 		5C0F97A41DFBD8B72CD7E378 /* ZeroKitSidebarChat.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ZeroKitSidebarChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AFBDD3150CCBCE90817D5626 /* ZeroKitUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroKitUITestSupport.swift; sourceTree = "<group>"; };
 		B603257764555E54F07075CE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		B6F53FA5AA4AED208B541B76 /* ZeroKitSidebarChatUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ZeroKitSidebarChatUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CB6EEE71A36D867E90A15D28 /* ZeroKitSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroKitSnapshotTests.swift; sourceTree = "<group>"; };
 		CF83580054767F8F4F328EFB /* ZeroKitChatApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroKitChatApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		7D064B548C792B0283B4F9F8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6497766693631B1F3BFBBB80 /* SnapshotTesting in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C904DA8C185E25B39F782B85 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -35,6 +61,7 @@
 			children = (
 				E710987CCDB7F008B2D9DE2B /* iOS */,
 				783A50705A8F2FA05D4470CB /* Packages */,
+				8E2DF46258BD2E4212BA00CA /* UITests */,
 				4AB8E0DC30EDC755555DCAA1 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -43,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				5C0F97A41DFBD8B72CD7E378 /* ZeroKitSidebarChat.app */,
+				B6F53FA5AA4AED208B541B76 /* ZeroKitSidebarChatUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -53,6 +81,16 @@
 				3436967DE6500F77636F9CD5 /* ZeroKitSidebarChat */,
 			);
 			name = Packages;
+			sourceTree = "<group>";
+		};
+		8E2DF46258BD2E4212BA00CA /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				41181E5815872CA8D8EC4F8F /* ZeroKitChatUITests.swift */,
+				CB6EEE71A36D867E90A15D28 /* ZeroKitSnapshotTests.swift */,
+				AFBDD3150CCBCE90817D5626 /* ZeroKitUITestSupport.swift */,
+			);
+			path = UITests;
 			sourceTree = "<group>";
 		};
 		E710987CCDB7F008B2D9DE2B /* iOS */ = {
@@ -67,6 +105,26 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		8F0F2EEB73C4DB5AE5F325F4 /* ZeroKitSidebarChatUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3DB6E71DAD178575A1225CE6 /* Build configuration list for PBXNativeTarget "ZeroKitSidebarChatUITests" */;
+			buildPhases = (
+				FAB56FDA343DE945ACFA6266 /* Sources */,
+				7D064B548C792B0283B4F9F8 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				84D5742F29CF45EFBE94F296 /* PBXTargetDependency */,
+			);
+			name = ZeroKitSidebarChatUITests;
+			packageProductDependencies = (
+				C8626EDAC9125F7FF0B38FBD /* SnapshotTesting */,
+			);
+			productName = ZeroKitSidebarChatUITests;
+			productReference = B6F53FA5AA4AED208B541B76 /* ZeroKitSidebarChatUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		E5AEF0E9D8A4BFCD1ED9555B /* ZeroKitSidebarChat */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 40D19B782046F9BCAF3A6F03 /* Build configuration list for PBXNativeTarget "ZeroKitSidebarChat" */;
@@ -95,6 +153,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					8F0F2EEB73C4DB5AE5F325F4 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = E5AEF0E9D8A4BFCD1ED9555B;
+					};
 					E5AEF0E9D8A4BFCD1ED9555B = {
 						ProvisioningStyle = Automatic;
 					};
@@ -110,6 +172,7 @@
 			mainGroup = 318C570D7A21732BAA901078;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				BDCFD97A36917368880A3330 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
 				D6CFEFAB69E9C94133F265CB /* XCLocalSwiftPackageReference "." */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -117,6 +180,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				8F0F2EEB73C4DB5AE5F325F4 /* ZeroKitSidebarChatUITests */,
 				E5AEF0E9D8A4BFCD1ED9555B /* ZeroKitSidebarChat */,
 			);
 		};
@@ -131,7 +195,25 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		FAB56FDA343DE945ACFA6266 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5813053DBD6393C00B0FC58F /* ZeroKitChatUITests.swift in Sources */,
+				80EB4B6B17C599CE8B908A38 /* ZeroKitSnapshotTests.swift in Sources */,
+				573B3238FEB07C279C71F150 /* ZeroKitUITestSupport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		84D5742F29CF45EFBE94F296 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E5AEF0E9D8A4BFCD1ED9555B /* ZeroKitSidebarChat */;
+			targetProxy = 1E41FB7049E749F72C14C590 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		07BCDCB264511AD832A93FEC /* Debug */ = {
@@ -223,6 +305,27 @@
 			};
 			name = Debug;
 		};
+		148C1A1C1D0BC0B0F5A5E3CE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ZeroKitSidebarChatUITests;
+				PRODUCT_NAME = ZeroKitSidebarChatUITests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
+				TEST_TARGET_NAME = ZeroKitSidebarChat;
+			};
+			name = Release;
+		};
 		5D1BEAD95E0DEA78D8727DDD /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -248,6 +351,27 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		618E28C3D9F1F3E16CC30860 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.ZeroKitSidebarChatUITests;
+				PRODUCT_NAME = ZeroKitSidebarChatUITests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS = "";
+				TEST_TARGET_NAME = ZeroKitSidebarChat;
+			};
+			name = Debug;
 		};
 		7A5191D5D7E6AA4D2F9F05E2 /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -308,6 +432,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		3DB6E71DAD178575A1225CE6 /* Build configuration list for PBXNativeTarget "ZeroKitSidebarChatUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				618E28C3D9F1F3E16CC30860 /* Debug */,
+				148C1A1C1D0BC0B0F5A5E3CE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		40D19B782046F9BCAF3A6F03 /* Build configuration list for PBXNativeTarget "ZeroKitSidebarChat" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -335,10 +468,26 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		BDCFD97A36917368880A3330 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-snapshot-testing";
+			requirement = {
+				kind = exactVersion;
+				version = 1.19.7;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		C60BB53CA2BD08681F2C5657 /* ZeroKitChatCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ZeroKitChatCore;
+		};
+		C8626EDAC9125F7FF0B38FBD /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BDCFD97A36917368880A3330 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

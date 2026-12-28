@@ -20,7 +20,7 @@ final class ChatHostViewController: UIViewController {
     private var animationTesting: ChatIOSAnimationTesting?
 
     override func loadView() {
-        let root = UIView()
+        let root = ChatIOSRootView()
         root.backgroundColor = .systemBackground
         view = root
         do {
@@ -30,13 +30,20 @@ final class ChatHostViewController: UIViewController {
             self.canvas = canvas
             self.adapter = adapter
             scene.isPad = UIDevice.current.userInterfaceIdiom == .pad
-            scene.persistWidth = true
-            let saved = UserDefaults.standard.double(forKey: "ZeroKitChatListWidthFraction")
-            if saved > 0 { scene.listFraction = CGFloat(saved) }
+            if ProcessInfo.processInfo.environment["ZEROKIT_UI_TESTING"] == "1" {
+                // UI tests start at the reference width and leave the saved width unchanged.
+                scene.persistWidth = false
+                scene.listFraction = 0.42
+            } else {
+                scene.persistWidth = true
+                let saved = UserDefaults.standard.double(forKey: "ZeroKitChatListWidthFraction")
+                if saved > 0 { scene.listFraction = CGFloat(saved) }
+            }
             canvas.controller = adapter
             canvas.frame = root.bounds
             canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             root.addSubview(canvas)
+            root.canvas = canvas
             if let testing = ChatIOSAnimationTesting(scene: scene) {
                 animationTesting = testing
                 adapter.animationTesting = testing
@@ -107,6 +114,24 @@ final class ChatHostViewController: UIViewController {
     }
 }
 
+/// Exposes the canvas controls above the text-input view, which UIKit treats as a single text area.
+@MainActor
+final class ChatIOSRootView: UIView {
+    weak var canvas: ZeroKitIOSCanvasView?
+
+    override var accessibilityElements: [Any]? {
+        get {
+            guard let canvas else { return super.accessibilityElements }
+            let elements = canvas.accessibilityElements ?? []
+            if canvas.isFirstResponder {
+                return elements + [canvas]
+            }
+            return elements
+        }
+        set { super.accessibilityElements = newValue }
+    }
+}
+
 @MainActor
 final class ChatIOSAdapter: ZeroKitIOSPageController, ZeroKitIOSMarkedTextInputDelegate {
     let scene: ChatScene
@@ -123,6 +148,7 @@ final class ChatIOSAdapter: ZeroKitIOSPageController, ZeroKitIOSMarkedTextInputD
     }
 
     private var lastStepTime: CFTimeInterval?
+    private var wasAnimating = false
 
     func step(dt: Float, viewportPt: CGSize, safeArea: UIEdgeInsets, now: CFTimeInterval) -> Bool {
         defer { lastStepTime = now }
@@ -134,7 +160,11 @@ final class ChatIOSAdapter: ZeroKitIOSPageController, ZeroKitIOSMarkedTextInputD
             elapsed = dt * actual / clamped
         }
         scene.animationRecorder?.frameTime = now
-        return scene.step(dt: elapsed, viewportPt: viewportPt, now: now)
+        let active = scene.step(dt: elapsed, viewportPt: viewportPt, now: now)
+        // Render once more when an animation ends so the settled layout and controls are published.
+        let needsFinalFrame = wasAnimating && !active
+        wasAnimating = active
+        return active || needsFinalFrame
     }
 
     func buildScene(ctx: RenderContext, viewportPt: CGSize, safeArea: UIEdgeInsets, scale: Float,

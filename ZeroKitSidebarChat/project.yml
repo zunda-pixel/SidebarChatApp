@@ -7,7 +7,36 @@ options:
 packages:
   ZeroKitSidebarChat:
     path: .
+  SnapshotTesting:
+    url: https://github.com/pointfreeco/swift-snapshot-testing
+    exactVersion: 1.19.7
 targets:
+  ZeroKitSidebarChatUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+        excludes:
+          - __Snapshots__
+    dependencies:
+      - target: ZeroKitSidebarChat
+      - package: SnapshotTesting
+        product: SnapshotTesting
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ZeroKitSidebarChatUITests
+        PRODUCT_NAME: ZeroKitSidebarChatUITests
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: ZeroKitSidebarChat
+        CODE_SIGN_STYLE: Automatic
+        # UI tests import Testing directly; SnapshotTesting also links it.
+        TESTING_FRAMEWORK_MODULE_ALIAS_FLAGS: ""
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/Frameworks"
+          - "@loader_path/Frameworks"
   ZeroKitSidebarChat:
     type: application
     platform: iOS
@@ -54,3 +83,7 @@ schemes:
         ZeroKitSidebarChat: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - ZeroKitSidebarChatUITests

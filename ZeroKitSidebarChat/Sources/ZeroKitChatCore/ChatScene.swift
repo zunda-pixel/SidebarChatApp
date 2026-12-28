@@ -117,6 +117,7 @@ public final class ChatScene: ZeroKitSceneController {
 
     var popup: Popup?
     var displayedPopup: Popup?
+    var drawingDismissedPopup = false
     var popupAnchor = CGRect.zero
     var deletionAnchor = CGRect.zero
 

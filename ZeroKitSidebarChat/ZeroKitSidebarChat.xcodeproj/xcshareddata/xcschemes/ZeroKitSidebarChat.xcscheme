@@ -40,7 +40,20 @@
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "8F0F2EEB73C4DB5AE5F325F4"
+               BuildableName = "ZeroKitSidebarChatUITests.xctest"
+               BlueprintName = "ZeroKitSidebarChatUITests"
+               ReferencedContainer = "container:ZeroKitSidebarChat.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"

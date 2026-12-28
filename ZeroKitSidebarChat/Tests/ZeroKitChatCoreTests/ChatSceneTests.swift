@@ -293,6 +293,27 @@ final class ChatSceneTests: XCTestCase {
         try settle()
     }
 
+    func testDismissedMenuImmediatelyReleasesUnderlyingControls() throws {
+        try start(CGSize(width: 402, height: 874))
+        try tap("nav:chat")
+        try tap("row:0")
+        let message = try XCTUnwrap(scene.messageRects[27])
+        let p = CGPoint(x: message.midX, y: message.midY)
+        for _ in 0..<2 {
+            _ = scene.handlePointerDown(pointPt: p, clickCount: 1, modifiers: [])
+            harness.step(frames: 40, dt: 1.0 / 60.0)
+            scene.handlePointerUp(pointPt: p, cancelled: false)
+            XCTAssertEqual(scene.popup, .message(conversation: 0, message: 27))
+            try settle()
+            scene.dismissPopup()
+            _ = scene.step(dt: 1.0 / 60.0, viewportPt: scene.viewport, now: 0)
+            try harness.renderFrame()
+            XCTAssertNotNil(scene.displayedPopup)
+            XCTAssertEqual(scene.element(at: p)?.id, "message:27")
+            XCTAssertFalse(scene.elements.contains { $0.id == "popup.dismiss" || $0.id.hasPrefix("popup:") })
+        }
+    }
+
     func testInterruptedTransitionSettlesAndStopsRendering() throws {
         try start()
         try tap("nav:chat")
