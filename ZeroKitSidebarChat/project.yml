@@ -1,0 +1,56 @@
+name: ZeroKitSidebarChat
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  ZeroKitSidebarChat:
+    path: .
+targets:
+  ZeroKitSidebarChat:
+    type: application
+    platform: iOS
+    sources:
+      - iOS
+    dependencies:
+      - package: ZeroKitSidebarChat
+        product: ZeroKitChatCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ZeroKitSidebarChat
+        PRODUCT_NAME: ZeroKitSidebarChat
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: ZeroKit Chat
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone: YES
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: iOS/Info.plist
+      properties:
+        CFBundleDisplayName: ZeroKit Chat
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+schemes:
+  ZeroKitSidebarChat:
+    build:
+      targets:
+        ZeroKitSidebarChat: all
+    run:
+      config: Debug
