@@ -571,13 +571,20 @@ extension ChatScene {
             } else {
                 preferredX = anchor.minX + (anchor.width > menuWidth ? 12 : 0)
             }
+            var bottom = self.viewport.height - self.safe.bottom
+            if case .editInput = p, let focused = self.focused, self.keyboard.value > 0 {
+                bottom = min(bottom, self.viewport.height - self.keyboard.value)
+                if let current = self.elements.last(where: { $0.id == self.fieldKey(focused) }) {
+                    anchor = current.rect
+                }
+            }
             var menuY = anchor.maxY + 8
             if case .message = p {
                 // Message actions always appear below the lifted bubble.
-            } else if menuY + menuHeight > self.viewport.height - self.safe.bottom - 8 {
+            } else if menuY + menuHeight > bottom - 8 {
                 menuY = anchor.minY - menuHeight - 8
             }
-            menuY = clamp(menuY, self.safe.top + 8, self.viewport.height - self.safe.bottom - menuHeight - 8)
+            menuY = clamp(menuY, self.safe.top + 8, bottom - menuHeight - 8)
             let menu = rect(clamp(preferredX, minX, maxX), menuY, menuWidth, menuHeight)
 
             self.ctx.withOpacity(Float(progress)) {

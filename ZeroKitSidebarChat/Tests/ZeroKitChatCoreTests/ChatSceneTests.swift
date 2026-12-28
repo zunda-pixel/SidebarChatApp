@@ -314,6 +314,29 @@ final class ChatSceneTests: XCTestCase {
         }
     }
 
+    func testComposerMenuStaysAboveKeyboard() throws {
+        try start(CGSize(width: 1366, height: 1024), pad: true)
+        try tap("nav:chat")
+        try tap("row:0")
+        let composer = try XCTUnwrap(scene.elements.last { $0.id == "composer" }).rect
+        scene.focus(.composer(0))
+        scene.showPopup(.editInput, anchor: composer)
+        scene.keyboardHeight = 498
+        scene.keyboard.snap(498)
+        try settle()
+
+        for id in ["popup:copy", "popup:paste", "popup:all"] {
+            let item = try XCTUnwrap(scene.elements.last { $0.id == id })
+            XCTAssertLessThanOrEqual(item.rect.maxY, 1024 - 498)
+            XCTAssertGreaterThanOrEqual(item.rect.minY, scene.safe.top)
+        }
+        let paste = try XCTUnwrap(scene.elements.last { $0.id == "popup:paste" }).rect
+        XCTAssertLessThanOrEqual(paste.maxY, scene.composerRect.minY)
+        scene.onPaste = { "Copied message" }
+        try tap("popup:paste")
+        XCTAssertEqual(scene.conversation(0)?.draft.text, "Copied message")
+    }
+
     func testInterruptedTransitionSettlesAndStopsRendering() throws {
         try start()
         try tap("nav:chat")

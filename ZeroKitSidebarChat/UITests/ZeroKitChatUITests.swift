@@ -168,6 +168,15 @@ final class ZeroKitChatUITests: ZeroKitUITestSupport {
         try tap("popup:copy")
         try gone("popup:copy")
         try longPress(try show("composer"))
+        let paste = try show("popup:paste")
+        try await settle()
+        let keyboard = app.keyboards.firstMatch
+        if keyboard.exists {
+            let visibleKeyboard = keyboard.frame.intersection(app.windows.firstMatch.frame)
+            if !visibleKeyboard.isNull && !visibleKeyboard.isEmpty {
+                #expect(paste.frame.maxY <= visibleKeyboard.minY)
+            }
+        }
         try tap("popup:paste")
         try expectValue("composer", "Will do. See you Saturday!")
 
