@@ -437,8 +437,9 @@ extension ChatScene {
         let sel = clamp(selection.value, 0, 1)
         let rowH: CGFloat = 76 + 44 * (fontScale - 1)
         let showingScope = !selecting && (focused == .search || !query.isEmpty || (!isSplit && compactSearchVisible))
+        let compactInlineSearch = !isSplit && !selecting && focused != .search && (compactSearchVisible || !query.isEmpty)
         let scopeHeight: CGFloat = showingScope ? 56 : 0
-        let contentTop = top + 68 + scopeHeight
+        let contentTop = top + 68 + scopeHeight + (compactInlineSearch ? 52 : 0)
         let leading = max(r.minX, safe.leading)
         let trailing = min(r.maxX, right)
         let splitOpen = isSplit && detail.value > 0.001
@@ -581,8 +582,12 @@ extension ChatScene {
                 role: .heading, z: 30, interactive: false)
         }
 
+        if compactInlineSearch {
+            drawSearch(rect(leading + 20, top + 60, max(0, trailing - leading - 40), 44))
+        }
+
         if showingScope {
-            let scopeRect = rect(leading + 20, top + 60, max(0, trailing - leading - 40), 44)
+            let scopeRect = rect(leading + 20, top + 60 + (compactInlineSearch ? 52 : 0), max(0, trailing - leading - 40), 44)
             box(scopeRect, palette.light ? rgb(0xEEEEF0) : rgb(0x1C1C1E), radius: 12, layer: .glassChrome)
             for (i, s) in [SearchScope.userName, .messages].enumerated() {
                 let cell = rect(scopeRect.minX + 2 + CGFloat(i) * (scopeRect.width - 4) / 2,
@@ -620,7 +625,7 @@ extension ChatScene {
                 symbol("xmark", close.midX, close.midY, size: 16, layer: .glassChrome)
                 hit("searchClose", close, "Close search", z: 35)
             }
-            if isSplit || compactSearchVisible || !query.isEmpty {
+            if isSplit {
                 drawSearch(sr)
             }
         }

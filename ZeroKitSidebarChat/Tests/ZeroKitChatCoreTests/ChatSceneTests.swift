@@ -218,6 +218,34 @@ final class ChatSceneTests: XCTestCase {
         XCTAssertFalse(scene.sidebarOpen)
     }
 
+    func testCompactSearchAppearsBelowTitleClearOfTabs() throws {
+        try start(CGSize(width: 402, height: 874))
+        try tap("nav:chat")
+        XCTAssertFalse(scene.elements.contains { $0.id == "search" })
+        try drag(CGPoint(x: 200, y: 200), CGPoint(x: 200, y: 400))
+        XCTAssertTrue(scene.compactSearchVisible)
+
+        let search = try XCTUnwrap(scene.elements.last { $0.id == "search" }).rect
+        let title = try XCTUnwrap(scene.elements.last { $0.id == "listTitle" }).rect
+        let scope = try XCTUnwrap(scene.elements.last { $0.id == "scope:messages" }).rect
+        let row = try XCTUnwrap(scene.elements.last { $0.id == "row:0" }).rect
+        let tab = try XCTUnwrap(scene.elements.last { $0.id == "nav:chat" }).rect
+        XCTAssertGreaterThanOrEqual(search.minY, title.maxY)
+        XCTAssertLessThanOrEqual(search.maxY, scope.minY)
+        XCTAssertLessThanOrEqual(scope.maxY, row.minY)
+        XCTAssertFalse(search.intersects(tab))
+        try snapshot("phone-search")
+
+        try tap("search")
+        scene.insert("Jamie", into: .search)
+        try settle()
+        XCTAssertEqual(scene.searchResults().map { $0.conversation.name }, ["Jamie Chen"])
+        try tap("searchClose")
+        let closed = try XCTUnwrap(scene.elements.last { $0.id == "search" }).rect
+        XCTAssertEqual(closed.minY, search.minY, accuracy: 1)
+        XCTAssertEqual(scene.searchResults().count, 1)
+    }
+
     func testInterruptedTransitionSettlesAndStopsRendering() throws {
         try start()
         try tap("nav:chat")
