@@ -17,6 +17,7 @@ import uuid
 HERE = Path(__file__).resolve().parent
 APP = HERE.parent
 ROOT = APP.parent
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tests" / "animation"))
 from measurement import callback_suite, combine_report  # noqa: E402
 
