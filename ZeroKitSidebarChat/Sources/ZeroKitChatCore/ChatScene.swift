@@ -189,7 +189,9 @@ public final class ChatScene: ZeroKitSceneController {
         let wasPortraitPad = portraitPad
         viewport = size
         if mode != nil && !wasPortraitPad && portraitPad && sidebarOpen && section == .chat && selected != nil {
-            clearConversationForPortraitSidebar()
+            // Preserve the open conversation by hiding the sidebar in portrait.
+            sidebarOpen = false
+            sidebar.snap(0)
         }
         let next: LayoutMode = (isPad && size.width >= 600) || (!isPad && size.width >= 600 && size.width > size.height)
             ? .split : .compact
@@ -291,7 +293,11 @@ public final class ChatScene: ZeroKitSceneController {
             return
         }
         blur()
-        sidebarOpen.toggle()
+        if isPad && !portraitPad && section == .chat && contactOpen {
+            sidebarOpen = true
+        } else {
+            sidebarOpen.toggle()
+        }
         set(\.sidebar, sidebarOpen ? 1 : 0)
         if sidebarOpen {
             if isPad {
@@ -318,6 +324,9 @@ public final class ChatScene: ZeroKitSceneController {
         blur()
         popup = nil
         section = next
+        if next == .chat && portraitPad && isSplit && sidebarOpen && selected != nil {
+            clearConversationForPortraitSidebar()
+        }
         overlaySidebarOpen = false
         set(\.overlaySidebar, 0)
         tabMinimize.snap(0)
@@ -412,7 +421,11 @@ public final class ChatScene: ZeroKitSceneController {
     }
 
     func unmark(_ field: InputField) {
-        edit(field) { $0.unmarkText() }
+        if field == .search {
+            search.unmarkText()
+        } else {
+            edit(field) { $0.unmarkText() }
+        }
     }
 
     func editor(_ field: InputField) -> TextEditorState {
@@ -726,10 +739,15 @@ public final class ChatScene: ZeroKitSceneController {
         guard let placement = editors[fieldKey(f)], let atlas else { return }
         let local = CGPoint(x: point.x - placement.origin.x, y: point.y - placement.origin.y)
         let offset = placement.layout.utf16Offset(atLocalPoint: local, atlas: atlas)
-        edit(f) { e in
+        let move = { (e: inout TextEditorState) in
             e.unmarkText()
             let o = min(max(0, offset), e.utf16Length)
             e.setSelection(utf16Range: o..<o)
+        }
+        if f == .search {
+            move(&search)
+        } else {
+            edit(f, move)
         }
     }
 

@@ -128,9 +128,6 @@ extension ChatScene {
         if isPad && !portraitPad && section == .chat {
             side *= (1 - c)
         }
-        if section == .chat {
-            side *= (1 - clamp(expansion.value, 0, 1))
-        }
         let sideX = sidebarWidth * side
 
         if section == .home {
@@ -231,7 +228,7 @@ extension ChatScene {
         var listX = start
         if e > 0 {
             listX = start - (listWidth + 1) * e
-            boundary = mix(boundary, 0, e)
+            boundary = mix(boundary, start, e)
         }
         if contactHiding > 0 {
             let before = boundary
@@ -547,7 +544,11 @@ extension ChatScene {
 
         var x = leading + 20
         if usesSidebar {
-            let hiddenAmount = 1 - clamp(sidebar.value, 0, 1)
+            var visibleSidebar = clamp(sidebar.value, 0, 1)
+            if isPad && !portraitPad && section == .chat {
+                visibleSidebar *= 1 - clamp(contact.value, 0, 1)
+            }
+            let hiddenAmount = 1 - visibleSidebar
             if hiddenAmount > 0.001 {
                 ctx.withOpacity(Float(hiddenAmount)) {
                     iconButton("sidebar", "sidebar.left", x: x, label: "Toggle sidebar")
