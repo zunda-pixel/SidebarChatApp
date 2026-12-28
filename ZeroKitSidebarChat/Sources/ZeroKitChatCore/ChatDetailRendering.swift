@@ -6,6 +6,7 @@ import ZeroKitCore
 extension ChatScene {
     func drawSearch(_ r: CGRect, layer: RenderLayer = .glassChrome, z: Int = 32) {
         guard r.width > 0 else { return }
+        animationRecorder?.observe("search", r)
         glass(r, layer: layer)
         symbol("magnifyingglass", r.minX + 22, r.midY, size: 17, color: palette.label, layer: layer)
         let clearWidth: CGFloat = search.text.isEmpty ? 0 : 36
@@ -116,6 +117,7 @@ extension ChatScene {
     func drawDetail(_ r: CGRect) {
         guard let i = index(displayed) else { return }
         let H = viewport.height
+        animationRecorder?.observe("detail", r)
         box(r, palette.background)
         hit("messages", r, "Messages", role: .scrollArea, z: 5)
 
@@ -138,7 +140,9 @@ extension ChatScene {
         composerRect = composer
 
         messagePaneWidth = contentWidth + 40
-        let placements = c.messages.map { measure($0, paneWidth: messagePaneWidth) }
+        let placements = messagePlacements(c, paneWidth: messagePaneWidth)
+        lastPlacements = placements
+        lastPlacementConversation = c.id
         let spacing: CGFloat = 12
         var positions: [CGFloat] = []
         var total: CGFloat = 0
@@ -155,11 +159,25 @@ extension ChatScene {
         total = max(0, total)
 
         let topLimit = top + 48 + 39.7
-        let messageBottom = composer.minY - 10
+        let messageBottom = composer.minY - 16
         let maximum = max(0, total - max(0, messageBottom - topLimit))
         conversations[i].scroll.maximum = maximum
 
-        switch c.reading {
+        if let anchor = historyBottomAnchor,
+           let j = c.messages.firstIndex(where: { $0.id == anchor }) {
+            if c.scroll.dragging || c.scroll.velocity != 0 {
+                historyBottomAnchor = nil
+            } else {
+                // Keep the bottom of the reading row 10 pt above the composer.
+                conversations[i].reading = .history(
+                    id: anchor,
+                    distanceFromBottom: placements[j].height - 6
+                )
+            }
+        }
+        let reading = conversations[i].reading
+
+        switch reading {
         case .latest:
             if conversations[i].scroll.offset > 0 { conversations[i].scroll.offset = 0 }
         case .oldest:
@@ -221,6 +239,16 @@ extension ChatScene {
                         }
                     }
                     messageRects[m.id] = bubble
+                    if let recorder = animationRecorder, recorder.samplesGeometry {
+                        let transformed = rect(center.x - bubble.width * scale / 2,
+                                               center.y - bubble.height * scale / 2,
+                                               bubble.width * scale, bubble.height * scale)
+                        recorder.observe("message.\(j)", transformed)
+                        recorder.observe("text.\(j)", rect(transformed.minX + 14 * scale,
+                                                           transformed.minY + 9 * scale,
+                                                           max(0, (bubble.width - 28) * scale),
+                                                           CGFloat(p.lines.count) * 21 * fontScale * scale))
+                    }
                     continue
                 }
 
@@ -228,6 +256,25 @@ extension ChatScene {
                 messageRects[m.id] = bubble
                 var hidden = false
                 if case .message(_, let mid) = popup, mid == m.id { hidden = true }
+                if let recorder = animationRecorder, recorder.samplesGeometry {
+                    let textRect = rect(bubble.minX + 14, bubble.minY + bubbleTextInset(p, height: bubble.height),
+                                        max(0, bubble.width - 28),
+                                        CGFloat(max(1, p.lines.count)) * 21 * fontScale)
+                    recorder.observe("message.\(j)", bubble, opacity: Double(1 - removal), hidden: hidden)
+                    recorder.observe("text.\(j)", textRect, opacity: Double(1 - removal), hidden: hidden)
+                    if !hidden && !m.deleted {
+                        let widest = p.lines.map { width($0, 17) }.max() ?? 0
+                        if widest > bubble.width - 28 + 1 || textRect.maxY > bubble.maxY + 1 {
+                            recorder.event("message.text.clipped", "instant", [
+                                "element": "message.\(j)",
+                                "textWidth": "\(Double(widest))",
+                                "bubbleWidth": "\(Double(bubble.width))",
+                                "textHeight": "\(Double(textRect.height))",
+                                "bubbleHeight": "\(Double(bubble.height))",
+                            ])
+                        }
+                    }
+                }
                 ctx.withOpacity(Float(1 - removal)) {
                     if !hidden {
                         drawBubble(p, in: bubble)
@@ -250,7 +297,7 @@ extension ChatScene {
         }
 
         // Update the history anchor after rendering so subsequent resizes preserve it.
-        if case .history = conversations[i].reading {
+        if case .history = conversations[i].reading, historyBottomAnchor == nil {
             if let j = placements.indices.first(where: { j in
                 !c.messages[j].deleted && startY + positions[j] + placements[j].height >= topLimit
             }) {
@@ -262,6 +309,7 @@ extension ChatScene {
         if meetingProgress < 0.999 {
             clipped(visibleMessageArea) {
                 glass(composer)
+                animationRecorder?.observe("composer", composer)
                 let area = rect(composer.minX + 16, composer.minY + 8,
                                 inputWidth, composer.height - 16)
                 drawEditor(.composer(c.id), area: area, placeholder: "Message", multiline: true)
@@ -285,6 +333,11 @@ extension ChatScene {
                 let title = rect(titleX, top, titleWidth, 48)
                 glass(title)
                 avatar(title.minX + 6, title.minY + 6, 36, layer: .glassChrome)
+                if let recorder = animationRecorder, recorder.samplesGeometry {
+                    recorder.observe("title.detail", title)
+                    recorder.observe("title.content", rect(title.minX + 6, title.minY + 6,
+                                                           max(0, title.width - 12), 36))
+                }
                 text(c.name, x: title.minX + 52, y: title.midY - 10 * fontScale, role: .semibold,
                      maxWidth: max(0, title.width - 76), layer: .glassChrome)
                 symbol("chevron.right", title.maxX - 16, title.midY, size: 12, color: palette.secondary, layer: .glassChrome)
@@ -320,10 +373,16 @@ extension ChatScene {
         if lifted && !palette.light && !m.outgoing { fill = rgb(0x333335) }
         box(r, fill, radius: min(18, r.height / 2), layer: layer)
         let color = m.outgoing ? rgb(0xFFFFFF) : (m.meeting ? palette.blue : palette.label)
+        let inset = bubbleTextInset(p, height: r.height)
         for (j, line) in p.lines.enumerated() {
-            text(line, x: r.minX + 14, y: r.minY + 9 + CGFloat(j) * 21 * fontScale,
+            text(line, x: r.minX + 14, y: r.minY + inset + CGFloat(j) * 21 * fontScale,
                  color: color, maxWidth: max(5, r.width - 26), layer: layer)
         }
+    }
+
+    func bubbleTextInset(_ p: MessagePlacement, height: CGFloat) -> CGFloat {
+        let textHeight = CGFloat(max(1, p.lines.count)) * 21 * fontScale
+        return min(9, max(0, (height - textHeight) / 2))
     }
 
     func drawScrollbar(_ s: Scroll, r: CGRect, reversed: Bool = false) {

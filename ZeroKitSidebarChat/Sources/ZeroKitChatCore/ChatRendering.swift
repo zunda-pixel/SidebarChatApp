@@ -110,6 +110,7 @@ extension ChatScene {
     public func buildScene(ctx: RenderContext, input: ZeroKitFrameInput) {
         self.ctx = ctx
         atlas = ctx.atlas
+        animationRecorder?.beginFrame()
         safe = input.safeArea
         reduceMotion = ctx.reduceMotion
         fontScale = CGFloat(ctx.textScale)
@@ -169,6 +170,7 @@ extension ChatScene {
             deferredPromotedSearch = nil
         }
         if displayedPopup != nil { drawPopup() }
+        animationRecorder?.afterFrame()
     }
 
     func listLimits(available: CGFloat) -> (CGFloat, CGFloat) {
@@ -243,8 +245,10 @@ extension ChatScene {
         var dx: CGFloat
         var dw: CGFloat
         if d < 1 && e == 0 && c == 0 {
-            // The incoming conversation keeps its settled width while sliding in.
-            dw = max(0, W - (start + listWidth))
+            // The conversation keeps its settled width while sliding in or out beside the sidebar.
+            let settledWidth = isPad ? available : W
+            let settledList = isPad ? listWidth : preferredListWidth(available: W)
+            dw = max(0, settledWidth - settledList)
             dx = mix(W, start + listWidth, d)
         } else {
             dx = boundary
@@ -259,7 +263,8 @@ extension ChatScene {
             listRect.size.width = listWidth
         }
 
-        let showDetail = d > 0.001 && (displayed != nil || selecting || selection.value > 0.001)
+        // Lay out a newly selected conversation at the screen edge before it slides in.
+        let showDetail = (d > 0 || selected != nil) && (displayed != nil || selecting || selection.value > 0.001)
         let listVisibleEnd = showDetail ? min(W, dx) : W
         if listVisibleEnd > start + 0.5 {
             clipped(rect(start, 0, listVisibleEnd - start, H)) {
@@ -278,11 +283,21 @@ extension ChatScene {
             }
             if e < 0.001 && contactHiding < 0.999 {
                 let x = dx
-                let fade = 1 - contactHiding
-                box(rect(x - 0.5, 0, 1, H), alpha(palette.separator, Float(fade)), layer: .promotedCard)
-                let grip = alpha(palette.label, Float(0.20 * fade))
-                box(rect(x - 3, H / 2 - 18, 3, 36), grip, radius: 1.5, layer: .promotedCard)
-                box(rect(x, H / 2 - 18, 3, 36), grip, radius: 1.5, layer: .promotedCard)
+                let divider = rect(x - 1, 0, 1, H)
+                box(divider, palette.separator, layer: .promotedCard)
+                let grip = alpha(palette.label, 0.20)
+                let capsule = rect(divider.midX - 3, H / 2 - 22, 6, 44)
+                clipped(rect(capsule.minX, capsule.minY, x - capsule.minX, capsule.height)) {
+                    box(capsule, grip, radius: 3, layer: .promotedCard)
+                }
+                clipped(rect(x, capsule.minY, capsule.maxX - x, capsule.height)) {
+                    box(capsule, grip, radius: 3, layer: .promotedCard)
+                }
+                if let recorder = animationRecorder, recorder.samplesGeometry {
+                    recorder.observe("divider", divider)
+                    recorder.observe("grip.list", capsule)
+                    recorder.observe("grip.detail", capsule)
+                }
                 if !expanded && (!contactOpen || !hidesListForContact) {
                     dividerX = x
                     hit("divider", rect(x - 22, 0, 44, H), "Resize conversation list", role: .slider, z: 25)
@@ -432,6 +447,7 @@ extension ChatScene {
     func drawList(_ r: CGRect) {
         let H = viewport.height
         box(r, palette.background)
+        animationRecorder?.observe("list", r)
         hit("list", r, "Conversations", role: .list, z: 0)
         let results = searchResults()
         let sel = clamp(selection.value, 0, 1)
@@ -526,6 +542,7 @@ extension ChatScene {
                 }
             }
 
+            animationRecorder?.row(c, preview: result.preview, selected: isSelected || isChecked)
             clipped(row) {
                 if !hidden { drawRow() }
             }
@@ -575,9 +592,20 @@ extension ChatScene {
             } else {
                 let b = pillButton("select", "Select", rightEdge: trailing - 20)
                 actionLeft = b.minX
+                if let recorder = animationRecorder, recorder.samplesGeometry {
+                    recorder.observe("select", b)
+                    let w = width("Select", 17)
+                    recorder.observe("select.label", rect(b.midX - w / 2, b.midY - 10 * fontScale, w, 21 * fontScale))
+                }
             }
+            let titleWidth = max(0, actionLeft - x - 8)
             text("Conversations", x: x, y: headerCenter - 10 * fontScale, size: 17, role: .semibold,
-                 maxWidth: max(0, actionLeft - x - 8), layer: .glassChrome)
+                 maxWidth: titleWidth, layer: .glassChrome)
+            if let recorder = animationRecorder, recorder.samplesGeometry, titleWidth > 4 {
+                recorder.observe("title.list", rect(x, headerCenter - 10 * fontScale,
+                                                    min(titleWidth, width("Conversations", 17, .semibold)),
+                                                    21 * fontScale))
+            }
             hit("listTitle", rect(x, top, max(1, actionLeft - x - 8), 48), "Conversations",
                 role: .heading, z: 30, interactive: false)
         }

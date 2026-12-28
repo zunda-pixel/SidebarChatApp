@@ -17,6 +17,7 @@ final class ChatHostViewController: UIViewController {
     private let scene = ChatScene()
     private var canvas: ZeroKitIOSCanvasView?
     private var adapter: ChatIOSAdapter?
+    private var animationTesting: ChatIOSAnimationTesting?
 
     override func loadView() {
         let root = UIView()
@@ -36,6 +37,11 @@ final class ChatHostViewController: UIViewController {
             canvas.frame = root.bounds
             canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             root.addSubview(canvas)
+            if let testing = ChatIOSAnimationTesting(scene: scene) {
+                animationTesting = testing
+                adapter.animationTesting = testing
+                testing.attach(canvas: canvas, controller: self)
+            }
 
             scene.onChange = { [weak canvas] in canvas?.requestRender() }
             scene.onFocus = { [weak canvas] field in
@@ -60,6 +66,16 @@ final class ChatHostViewController: UIViewController {
             label.text = "Unable to start Metal rendering: \(error.localizedDescription)"
             root.addSubview(label)
         }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        animationTesting?.appeared(scene: scene)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        animationTesting?.layout()
     }
 
     override func viewDidLoad() {
@@ -95,6 +111,7 @@ final class ChatHostViewController: UIViewController {
 final class ChatIOSAdapter: ZeroKitIOSPageController, ZeroKitIOSMarkedTextInputDelegate {
     let scene: ChatScene
     weak var canvas: ZeroKitIOSCanvasView?
+    weak var animationTesting: ChatIOSAnimationTesting?
     private var primary: ObjectIdentifier?
     private var touches: [ObjectIdentifier: CGPoint] = [:]
     private var multiStart: [ObjectIdentifier: CGPoint] = [:]
@@ -113,6 +130,7 @@ final class ChatIOSAdapter: ZeroKitIOSPageController, ZeroKitIOSMarkedTextInputD
                     isLightMode: Bool, activeTouchPt: CGPoint?, pressedID: String?) {
         let slow = canvas?.window?.layer.speed ?? 1
         canvas?.debugTimeScale = slow < 1 ? max(0.01, slow) : 1
+        let safeArea = animationTesting.flatMap { $0.referenceLayout ? $0.safeArea : nil } ?? safeArea
         scene.buildScene(ctx: ctx, input: ZeroKitFrameInput(
             viewportPt: viewportPt,
             safeArea: ZeroKitEdgeInsets(top: safeArea.top, leading: safeArea.left,

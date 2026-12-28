@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import QuartzCore
 import ZeroKitCore
 
 enum AppSection { case home, chat }
@@ -138,6 +139,14 @@ public final class ChatScene: ZeroKitSceneController {
     var measurements: [MeasureKey: MessagePlacement] = [:]
     var atlas: GlyphAtlas?
 
+    var animationRecorder: ChatAnimationRecorder?
+    var openingDriver: ChatOpeningDriver?
+    var pendingOpeningDriver: ChatOpeningDriver.Mode?
+    var historyBottomAnchor: Int?
+    var bubbleResize: BubbleResize?
+    var lastPlacements: [MessagePlacement] = []
+    var lastPlacementConversation: Int?
+
     var onChange: (() -> Void)?
     var onFocus: ((InputField?) -> Void)?
     var onCopy: ((String) -> Void)?
@@ -208,9 +217,17 @@ public final class ChatScene: ZeroKitSceneController {
                 overlaySidebarOpen = false
                 overlaySidebar.snap(0)
             }
-            detail.snap(selected != nil || (selecting && next == .split) ? 1 : 0)
+            let detailTarget: CGFloat = selected != nil || (selecting && next == .split) ? 1 : 0
+            if !first && detail.isActive && detail.target == detailTarget && !reduceMotion {
+                // Continue an interrupted opening or closing from its current position.
+                detail.target = detailTarget
+            } else {
+                detail.snap(detailTarget)
+            }
             expansion.snap(expanded ? 1 : 0)
             contact.snap(contactOpen ? 1 : 0)
+            bubbleResize = nil
+            if !first { animationRecorder?.recordRotationState() }
         }
     }
 
@@ -244,11 +261,15 @@ public final class ChatScene: ZeroKitSceneController {
         }
         blur()
         popup = nil
+        let wasSelected = selected != nil
+        let wasSidebarOpen = sidebarOpen
         selected = id
         displayed = id
         expanded = false
         contactOpen = false
         meetingOpen = false
+        historyBottomAnchor = nil
+        bubbleResize = nil
         contact.snap(0)
         meeting.snap(0)
         expansion.snap(0)
@@ -264,11 +285,22 @@ public final class ChatScene: ZeroKitSceneController {
                 set(\.sidebar, 0)
             }
         }
+        if !wasSelected {
+            if wasSidebarOpen && !sidebarOpen {
+                animationRecorder?.begin("transition.sidebar", ["opening": "false"])
+            } else {
+                animationRecorder?.begin("transition.open", ["conversation": conversations[i].name])
+            }
+            animationRecorder?.openingStarted()
+        }
         changed()
     }
 
     func closeConversation(showSidebar: Bool = false) {
         blur()
+        openingDriver = nil
+        bubbleResize = nil
+        historyBottomAnchor = nil
         selected = nil
         expanded = false
         contactOpen = false
@@ -281,6 +313,7 @@ public final class ChatScene: ZeroKitSceneController {
         if showSidebar && usesSidebar {
             sidebarOpen = true
             set(\.sidebar, 1)
+            animationRecorder?.begin("transition.sidebar", ["opening": "true"])
         }
         changed()
     }
@@ -335,17 +368,21 @@ public final class ChatScene: ZeroKitSceneController {
 
     func toggleExpanded() {
         guard selected != nil else { return }
+        beginBubbleResize()
         expanded.toggle()
         set(\.expansion, expanded ? 1 : 0)
+        animationRecorder?.begin("transition.detailSize", ["expanded": "\(expanded)"])
         changed()
     }
 
     func toggleContact() {
         guard selected != nil else { return }
         blur()
+        bubbleResize = nil
         contactOpen.toggle()
         if contactOpen { contactScroll = Scroll() }
         set(\.contact, contactOpen ? 1 : 0)
+        animationRecorder?.begin("transition.contact")
         changed()
     }
 
@@ -465,6 +502,7 @@ public final class ChatScene: ZeroKitSceneController {
         let message = Message(id: nextMessageID, text: text, outgoing: true, sentAt: Date())
         let previousLatest = conversations[i].reading
         conversations[i].messages.append(message)
+        animationRecorder?.event("message.send")
         conversations[i].draft = TextEditorState()
         conversations[i].reading = .latest
         conversations[i].scroll = Scroll()
@@ -764,7 +802,9 @@ public final class ChatScene: ZeroKitSceneController {
 
     public func step(dt: Float, viewportPt: CGSize, now: CFTimeInterval) -> Bool {
         configure(size: viewportPt)
-        let d = CGFloat(max(0, min(dt, 0.1)))
+        animationRecorder?.beforeStep()
+        let scale = animationRecorder.map { $0.animationSpeedFromHost ? 1 : $0.timeScale } ?? 1
+        let d = CGFloat(max(0, min(dt, 0.1))) / CGFloat(scale)
         var active = false
         let keys: [ReferenceWritableKeyPath<ChatScene, Spring>] = [
             \.sidebar, \.overlaySidebar, \.detail, \.expansion, \.contact, \.meeting,
@@ -775,13 +815,28 @@ public final class ChatScene: ZeroKitSceneController {
             if key == \.timestamps && gesture?.kind == .timestamp { continue }
             if key == \.rowSwipe && gesture?.kind == .rowSwipe { continue }
             if key == \.detail && gesture?.kind == .back { continue }
+            if let driver = openingDriver, case .scrub = driver.mode,
+               key == \.detail || key == \.sidebar {
+                active = true
+                continue
+            }
             if reduceMotion && self[keyPath: key].isActive {
                 self[keyPath: key].snap(self[keyPath: key].target)
                 active = true
-            } else if self[keyPath: key].step(d) {
-                active = true
+            } else {
+                let pane = key == \.sidebar || key == \.detail || key == \.expansion || key == \.contact
+                if self[keyPath: key].step(d, response: pane ? 24 : 16) {
+                    active = true
+                }
             }
         }
+        if let driver = openingDriver, case .reverse = driver.mode, driver.resumed, !detail.isActive {
+            animationRecorder?.completeDriver(self)
+        }
+        if bubbleResize != nil && !expansion.isActive { bubbleResize = nil }
+        animationRecorder?.updateTransitions()
+        if animationRecorder?.isRecording == true { active = true }
+
         if rowSwipe.value == 0 && rowSwipe.target == 0 && gesture?.kind != .rowSwipe { swipedRow = nil }
         if popup == nil && popupAnimation.value == 0 { displayedPopup = nil }
         if selected == nil && !selecting && detail.value == 0 { displayed = nil }
@@ -851,6 +906,8 @@ public final class ChatScene: ZeroKitSceneController {
             return MessagePlacement(message: m, lines: [m.text], width: min(maxBubble, 200), height: 40)
         }
         let size = 17 * fontScale
+        let measuring = animationRecorder?.isRecording == true
+        let measurementStart = measuring ? CACurrentMediaTime() : 0
         let lines = atlas.wrapLines(text: m.text, role: .regular, sizePt: size, maxWidthPt: max(16, maxBubble - 28)).map(\.text)
         let textWidth = lines.map { atlas.measureWidth(text: $0, role: .regular, sizePt: size) }.max() ?? 0
         let width = min(maxBubble, max(44, ceil(textWidth) + 28))
@@ -858,6 +915,13 @@ public final class ChatScene: ZeroKitSceneController {
         let result = MessagePlacement(message: m, lines: lines, width: width, height: height)
         if measurements.count > 3000 { measurements.removeAll(keepingCapacity: true) }
         measurements[key] = result
+        if measuring {
+            animationRecorder?.event("message.size", "measure", [
+                "message": "\(m.id)",
+                "maximumBubbleWidth": "\(Double(maxBubble))",
+                "fontScale": "\(Double(fontScale))",
+            ], duration: CACurrentMediaTime() - measurementStart)
+        }
         return result
     }
 }
