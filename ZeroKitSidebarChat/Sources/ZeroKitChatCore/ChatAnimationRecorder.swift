@@ -161,6 +161,7 @@ final class ChatAnimationRecorder {
     let timeScale: Double
     var animationSpeedFromHost = false
     var clock: () -> Double = { CACurrentMediaTime() }
+    var frameTime: Double?
     var environment = ChatTraceEnvironment()
     var rotate: (() -> Void)?
     var onFinish: ((Result<URL, Error>) -> Void)?
@@ -512,7 +513,9 @@ final class ChatAnimationRecorder {
     func afterFrame() {
         guard isRecording, let s = scene else { return }
         rows = currentRows
-        let t = now
+        // Use the display callback time so the sample corresponds to the animation step.
+        let t = frameTime.map { max(0, $0 - origin) } ?? now
+        frameTime = nil
         recordState(s)
         updateTransitions()
 

@@ -122,8 +122,18 @@ final class ChatIOSAdapter: ZeroKitIOSPageController, ZeroKitIOSMarkedTextInputD
         self.scene = scene
     }
 
+    private var lastStepTime: CFTimeInterval?
+
     func step(dt: Float, viewportPt: CGSize, safeArea: UIEdgeInsets, now: CFTimeInterval) -> Bool {
-        scene.step(dt: dt, viewportPt: viewportPt, now: now)
+        defer { lastStepTime = now }
+        var elapsed = dt
+        if let last = lastStepTime, now >= last, now - last <= 0.1 {
+            // The canvas clamps short intervals; advance by the time that actually elapsed.
+            let speed = canvas?.debugTimeScale ?? 1
+            elapsed = Float(now - last) * speed
+        }
+        scene.animationRecorder?.frameTime = now
+        return scene.step(dt: elapsed, viewportPt: viewportPt, now: now)
     }
 
     func buildScene(ctx: RenderContext, viewportPt: CGSize, safeArea: UIEdgeInsets, scale: Float,
